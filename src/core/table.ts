@@ -17,6 +17,7 @@ import {
   canChi,
   concealedTiles,
   createRound,
+  forbiddenDiscards,
   isManual,
   replayLog,
   seatView,
@@ -32,7 +33,7 @@ import {
   type WinRecord,
 } from './round'
 import type { MatchState } from './match'
-import { isFuriten, type Call, type SeatAlgorithm } from './policy'
+import { availableCalls, isFuriten, type Call, type SeatAlgorithm } from './policy'
 import type { ParsedTile, RiverTile, TileId } from './tiles'
 import { INITIAL_HAND_SIZE, TILES_PER_KIND } from './wall'
 
@@ -106,6 +107,7 @@ export interface TableSnapshot {
   hands: ParsedTile[][]
   melds: Meld[][]
   nuki: ParsedTile[][]
+  forbiddenDiscards?: TileId[]
   riichi: boolean[]
   /** What each seat is actually being played by right now, read off the live `PlayerState` — the
    *  seat panel shows it, and folding's reveal gate keys "a seat somebody plays" off it. */
@@ -170,6 +172,7 @@ export function snapshotTable(core: TableCore, showReads = false): TableSnapshot
   const drawnTile = round.players[round.seat].drawn
   return {
     turn: round.turn,
+    forbiddenDiscards: forbiddenDiscards(round, options, round.seat),
     doraIndicators: [...round.doraIndicators],
     rivers: round.players.map((p) => [...p.river]),
     hands: round.players.map((p) => concealedTiles(p)),
@@ -424,6 +427,7 @@ export function replayTo(round: RecordedRound, rules: ReplayRules, at: number): 
     riichi: true,
     wins: true,
     calledKan: true,
+    noKuikae: true,
     claims:
       end ||
       next?.kind === 'call' ||
@@ -525,6 +529,8 @@ export function actionStats(job: StatsJob): ActionStats | null {
     })
 
   if (entry.kind === 'discard') {
+    // A historical house-rules/legacy kuikae is replayable, but has no legal price today.
+    if (forbiddenDiscards(core.round, core.options, seat)?.includes(entry.tile.id)) return null
     const priced = ({ tile, ev, dealIn }: DiscardEv): PricedDiscard => ({ tile, ev, dealIn })
     const models = price((opts) => {
       // mid-turn by construction: `replayTo` hands a discarding seat its fourteen
@@ -545,6 +551,8 @@ export function actionStats(job: StatsJob): ActionStats | null {
   const tile = core.round.discards.at(-1)!.tile.id
   const view = seatView(core.round, core.options, seat)
   const chi = canChi(core.round, core.options, seat, from)
+  if (core.options.noKuikae && !availableCalls(view.hand, tile, chi, view.calledKan, true).length)
+    return null
   const models = price((opts) => {
     const ranked = rankCalls(view, tile, chi, opts)
     const made = ranked.find(

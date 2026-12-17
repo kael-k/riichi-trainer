@@ -9,6 +9,7 @@ import {
   chooseDiscard,
   hasLiveTileForMeld,
   isFuriten,
+  kuikaeDiscards,
   KYUUSHU_KINDS,
   kyuushuKinds,
   waits,
@@ -95,6 +96,8 @@ export interface RoundOptions {
    *  flag at all, so an AI seat never takes a minkan regardless of its value. Chankan (ron on a
    *  kakan's added tile) is **not** modelled — `callKakan`'s own doc comment names the gap. */
   calledKan?: boolean
+  /** Tenhou no-swap calls. Match opts in; existing drills retain their own rules. */
+  noKuikae?: boolean
 }
 
 /** Whether the engine must stop and ask instead of deciding for `seat`. */
@@ -518,6 +521,20 @@ export function threatViews(state: RoundState): ThreatView[] {
   })
 }
 
+/** The call itself is the last log entry until its mandatory discard. Unlike pendingDraw
+ *  this also survives beginTurn consuming the no-draw flag, including when resuming a link. */
+export function forbiddenDiscards(
+  state: RoundState,
+  options: RoundOptions,
+  seat: number,
+): TileId[] | undefined {
+  if (!options.noKuikae) return undefined
+  const last = state.log.at(-1)
+  if (last?.kind !== 'call' || last.seat !== seat || last.call.kind === 'minkan') return undefined
+  const claimed = state.discards.at(-1)
+  return claimed && kuikaeDiscards(claimed.tile.id, last.call)
+}
+
 /** Builds `seat`'s `SeatView` (`core/algorithm.ts`) as `state` stands right now — call it again
  *  after the board moves on rather than reusing an old one, since `seen`/`threats`/`furiten` cache
  *  only their own first read (same discipline as `core/table.ts#analysisOf`'s `TableAnalysis`).
@@ -556,6 +573,8 @@ export function seatView(state: RoundState, options: RoundOptions, seat: number)
     sanma: options.sanma,
     kiriageMangan: options.kiriageMangan ?? false,
     calledKan: options.calledKan ?? false,
+    noKuikae: options.noKuikae,
+    forbiddenDiscards: forbiddenDiscards(state, options, seat),
     match: state.match,
     ev: player.ev,
     get seen() {
@@ -857,7 +876,14 @@ function replacementWin(
  *  (`[]`) on an illegal call — wrong turn, hand already ended, a claim pending, no north held —
  *  same "untrusted caller" posture as `finishTurn`/`answerClaim`, rather than throwing. */
 export function callKita(state: RoundState, options: RoundOptions, seat: number): RoundEvent[] {
-  if (state.ended || state.claim || seat !== state.seat || !options.sanma) return []
+  if (
+    state.ended ||
+    state.claim ||
+    seat !== state.seat ||
+    !options.sanma ||
+    forbiddenDiscards(state, options, seat)
+  )
+    return []
   const player = state.players[seat]
   if (player.hand.counts[NORTH] === 0) return []
   removeTile(player.hand, NORTH)
@@ -887,6 +913,7 @@ export function callAnkan(
     state.ended ||
     state.claim ||
     seat !== state.seat ||
+    forbiddenDiscards(state, options, seat) ||
     !hasLiveTileForMeld(state.liveWall.length)
   ) {
     return []
@@ -953,6 +980,7 @@ export function callKakan(
     state.ended ||
     state.claim ||
     seat !== state.seat ||
+    forbiddenDiscards(state, options, seat) ||
     !hasLiveTileForMeld(state.liveWall.length)
   ) {
     return []
@@ -1049,8 +1077,12 @@ function takeTurn(
 ): TileId | undefined {
   const player = state.players[seat]
   for (let guard = 0; guard < MAX_TURN_ACTIONS; guard++) {
-    const action = ALGORITHMS[algorithm].turn(seatView(state, options, seat))
-    if (action.kind === 'discard') return action.tile
+    const view = seatView(state, options, seat)
+    const action = ALGORITHMS[algorithm].turn(view)
+    if (action.kind === 'discard') {
+      if (view.forbiddenDiscards?.includes(action.tile)) break
+      return action.tile
+    }
     if (player.riichiAt !== undefined && action.kind !== 'kita') break
     const applied =
       action.kind === 'kita'
@@ -1070,7 +1102,12 @@ function takeTurn(
   // the loop stopped without a discard — an action the engine refused, a dead wall that ran out,
   // or the bound. The seat still owes a tile, so it borrows `'efficiency'`'s, exactly as a manual
   // seat caught by the branch below does.
-  return chooseDiscard(player.hand, seenBy(state, player), options.sanma).discard
+  return chooseDiscard(
+    player.hand,
+    seenBy(state, player),
+    options.sanma,
+    forbiddenDiscards(state, options, seat),
+  ).discard
 }
 
 /**
@@ -1098,6 +1135,8 @@ export function finishTurn(
 ): RoundEvent[] {
   if (state.ended || state.claim) return []
   const seat = state.seat
+  const forbidden = forbiddenDiscards(state, options, seat)
+  if (discard && forbidden?.includes(discard.tile.id)) return []
   const player = state.players[seat]
   const events: RoundEvent[] = []
 
@@ -1135,7 +1174,7 @@ export function finishTurn(
     // discard: the turn loop is not run for it, since a manual seat is never auto-kita'd or
     // auto-kanned.
     const picked =
-      decided ?? chooseDiscard(player.hand, seenBy(state, player), options.sanma).discard
+      decided ?? chooseDiscard(player.hand, seenBy(state, player), options.sanma, forbidden).discard
     tile = pickTile(player, picked)
     // not `picked.fromDrawn` — an algorithm decides at the kind level (`chooseDiscard` never sees
     // redness) and `pickTile` above always keeps a held red five over a duplicate plain one, which
@@ -1409,7 +1448,13 @@ export function claimOptions(
   if (tryWin(state, seat, options, tile, false, from)) claims.push({ kind: 'ron', from: [] })
   if (options.calls && player.riichiAt === undefined && hasLiveTileForMeld(state.liveWall.length)) {
     const chi = canChi(state, options, seat, from)
-    for (const call of availableCalls(player.hand, tile.id, chi, options.calledKan)) {
+    for (const call of availableCalls(
+      player.hand,
+      tile.id,
+      chi,
+      options.calledKan,
+      options.noKuikae,
+    )) {
       claims.push({ kind: call.kind, from: call.from })
     }
   }
@@ -1462,6 +1507,18 @@ export function answerClaim(
     // else has to be undone, and declining costs the seat nothing — unlike a passed ron, an
     // abortive draw nobody took leaves no furiten behind
     return answer.kind === 'abort' ? abortRound(state, claim.seat) : []
+  }
+  if (answer.kind === 'chi' || answer.kind === 'pon' || answer.kind === 'minkan') {
+    // Reject stale/unoffered melds before consuming the pending choice.
+    if (
+      !claim.options.some(
+        (c) =>
+          c.kind === answer.kind &&
+          c.from.length === answer.from.length &&
+          c.from.every((id, i) => id === answer.from[i]),
+      )
+    )
+      return []
   }
   // logged *before* `resolveReactions` runs, so a declining seat's pass sits ahead of whatever
   // entry a later seat's ron/call appends on the same discard
@@ -1561,7 +1618,9 @@ export function replayLog(
   }
   const originalAlgorithms = state.players.map((p) => p.algorithm)
   for (const player of state.players) player.algorithm = 'manual'
-  const replayOptions: RoundOptions = { ...options, claims: true }
+  // Read the actual recorded moves, including old local logs made before kuikae enforcement.
+  // Live play/resumed decisions use options.noKuikae again as soon as replay ends.
+  const replayOptions: RoundOptions = { ...options, claims: true, noKuikae: false }
   let i = state.log.length
 
   // drains every claim `state` is currently suspended on, feeding each seat's answer from the log
@@ -1666,6 +1725,21 @@ export function replayLog(
   }
 
   const restore = () => {
+    // Do not surface a legacy-only prompt when resuming a current-rules position.
+    const claim = state.claim
+    if (options.noKuikae && claim?.kind === 'discard') {
+      const legal = claimOptions(
+        state,
+        { ...replayOptions, noKuikae: true },
+        claim.seat,
+        claim.tile,
+        claim.from,
+      )
+      if (legal.length !== claim.options.length) {
+        claim.options = legal
+        if (!legal.length) reconsiderClaim(state, { ...replayOptions, noKuikae: true })
+      }
+    }
     for (const [seat, algorithm] of originalAlgorithms.entries()) {
       state.players[seat].algorithm = algorithm
     }

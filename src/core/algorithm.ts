@@ -91,6 +91,9 @@ export interface SeatView {
    *  never propose a kakan the engine would then refuse. Ankan needs no flag: it is legal under
    *  every ruleset this engine models. */
   readonly calledKan: boolean
+  /** Match rules: a chi/pon owes a discard (no intervening kan/kita) with these kinds excluded. */
+  readonly noKuikae?: boolean
+  readonly forbiddenDiscards?: readonly TileId[]
   /** Points, honba, riichi sticks, dealer seat, which round — the match this round sits inside.
    *  Live, not carry-in: a riichi declaration mid-round mutates `points`/`riichiSticks`, and this
    *  is the same object `RoundState.match` holds, not a snapshot taken at deal time. Nothing in
@@ -190,12 +193,25 @@ const efficiency: Algorithm = {
   // No kan: ukeire ranks the discards of whatever hand it is handed and has no opinion on whether
   // to change the hand's shape — the same reasoning `abort` below gives.
   turn: (view) => {
-    if (pullsNorth(view)) return { kind: 'kita' }
-    const { discard: tile } = chooseDiscard(view.hand, view.seen, view.sanma)
+    if (!view.forbiddenDiscards?.length && pullsNorth(view)) return { kind: 'kita' }
+    const { discard: tile } = chooseDiscard(
+      view.hand,
+      view.seen,
+      view.sanma,
+      view.forbiddenDiscards,
+    )
     return { kind: 'discard', tile, fromDrawn: tile === view.drawn?.id }
   },
   call: (view, tile, fromKamicha) =>
-    chooseCall(view.hand, view.melds, tile, fromKamicha, view.prevalentWind, view.seatWind),
+    chooseCall(
+      view.hand,
+      view.melds,
+      tile,
+      fromKamicha,
+      view.prevalentWind,
+      view.seatWind,
+      view.noKuikae,
+    ),
   riichi: () => true,
   win: () => true,
   // ukeire says nothing about whether a hand is worth playing at all — it ranks the discards of
@@ -206,7 +222,7 @@ const efficiency: Algorithm = {
 const defense: Algorithm = {
   // no kita and no kan: a folding seat is leaving the hand, not developing it or raising its stakes
   turn: (view) => {
-    const tile = chooseFold(view.hand, view.threats, view.seen, view.sanma)
+    const tile = chooseFold(view.hand, view.threats, view.seen, view.sanma, view.forbiddenDiscards)
     return { kind: 'discard', tile, fromDrawn: tile === view.drawn?.id }
   },
   // every meld opened is one more shape to defend a wait with, and a folding seat is trying to
@@ -223,8 +239,9 @@ const defense: Algorithm = {
  *  one turn it has nothing to tsumogiri: no `drawn` at all. Reachable only by flipping a seat to
  *  `tsumogiri` mid-hand right after it called (algorithms are live, so the flip can land
  *  between a pon and this seat's own next draw). */
-function lowestHeld(hand: Hand): TileId {
-  for (let id = 0; id < hand.counts.length; id++) if (hand.counts[id] > 0) return id
+function lowestHeld(hand: Hand, forbidden?: readonly TileId[]): TileId {
+  for (let id = 0; id < hand.counts.length; id++)
+    if (hand.counts[id] > 0 && !forbidden?.includes(id)) return id
   throw new Error('lowestHeld: empty hand')
 }
 
@@ -238,7 +255,7 @@ const tsumogiri: Algorithm = {
   turn: (view) =>
     view.drawn
       ? { kind: 'discard', tile: view.drawn.id, fromDrawn: true }
-      : { kind: 'discard', tile: lowestHeld(view.hand), fromDrawn: false },
+      : { kind: 'discard', tile: lowestHeld(view.hand, view.forbiddenDiscards), fromDrawn: false },
   call: () => null,
   riichi: () => false,
   win: () => false,
@@ -296,9 +313,10 @@ const ev: Algorithm = {
     // asking twice would double this seat's own most expensive call (~35ms a turn, and a whole
     // ranking of it at 2-shanten)
     const ranked = rankDiscards(view, opts)
-    const kan = bestKan(view, ranked[0])
+    const owesDiscard = Boolean(view.forbiddenDiscards?.length)
+    const kan = !owesDiscard && bestKan(view, ranked[0])
     if (kan) return kan
-    if (kitaWorthIt(view, opts)) return { kind: 'kita' }
+    if (!owesDiscard && kitaWorthIt(view, opts)) return { kind: 'kita' }
     const push = ranked[0]
     const fold = foldEv(view, opts)
     // a fold is a real branch, not the tail of the ranking: it gives up the win term entirely
