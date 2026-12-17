@@ -21,6 +21,7 @@ import { importTenhou } from './tenhouImport'
 import { tenhouTile } from './tenhouLog'
 import convlog from './testdata/convlog.json'
 import openRead from './testdata/houou-open-read.json'
+import tenpaiSurvival from './testdata/houou-tenpai-survival.json'
 import { MAN, NUM_TILE_TYPES, parseTenhou, PIN, SOU } from './tiles'
 import { DEAD_WALL_SIZE, INITIAL_HAND_SIZE, wallWithHands } from './wall'
 import {
@@ -639,6 +640,27 @@ describe('actionStats', () => {
       call: call.ev,
       best: { call: chi, ev: call.ev },
     })
+  })
+
+  it('keeps a strong chi but passes two marginal calls against threats in the frozen v79 replay', () => {
+    // The second round's 4p chi and 7p pon are what the former policy actually chose.
+    const imported = importTenhou(tenpaiSurvival)
+    if ('error' in imported) throw new Error(imported.error)
+    const { rules, rounds } = imported.game
+    for (const [roundIndex, at, kind] of [
+      [0, 25, 'chi'],
+      [1, 40, null],
+      [1, 59, null],
+    ] as const) {
+      const round = rounds[roundIndex]
+      expect(round.log[at].kind).toBe('call')
+      const stats = actionStats({ round, rules, at, hououObjective: 'placement' })
+      if (stats?.policy?.kind !== 'reaction') throw new Error('expected reaction policy')
+      expect(stats.policy.call?.kind ?? null).toBe(kind)
+      const margin = stats.policy.bestCallValue! - stats.policy.passValue
+      if (kind === null) expect(margin).toBeLessThanOrEqual(0)
+      else expect(margin).toBeGreaterThan(0)
+    }
   })
 
   it('explains the public read on the dealer in H4 without attributing it to statistics', () => {

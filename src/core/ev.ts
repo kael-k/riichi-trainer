@@ -20,7 +20,13 @@ import {
 import { settleRound } from './match'
 import { expectedResult, ranks, resultPoints, roundIndex } from './placement'
 import { availableCalls, kuikaeDiscards, shantenAfterCall, yakuRoute, type Call } from './policy'
-import { discardOutlooks, handOutlook, type Outlook, type ScoringContext } from './probability'
+import {
+  DEFAULT_EXACT_MAX_SHANTEN,
+  discardOutlooks,
+  handOutlook,
+  type Outlook,
+  type ScoringContext,
+} from './probability'
 import type { ScoringRules } from './score'
 import { isMenzen } from './yaku'
 import { shanten } from './shanten'
@@ -203,6 +209,24 @@ export function rankDiscards(view: SeatView, opts: EvOptions = {}): DiscardEv[] 
 
 type HououCuts = ReturnType<typeof hououCallCuts>
 
+/** Offense on a voluntary chi/pon and on its subsequent mandatory discard uses the same cuts.
+ *  If passing is within the exact horizon, do not let a collapsed-chain estimate outrank
+ *  an exact yaku-bearing cut. If the pass itself would be collapsed, or there are no exact cuts,
+ *  keep the fallback choices: otherwise we could favor a speculative pass over a comparable call.
+ *  Neither folding nor an exhaustive discard review goes through this shortlist. */
+function comparableHououCuts(
+  cuts: HououCuts,
+  maxShanten: number,
+  preCallShanten: number | undefined,
+): TileId[] {
+  if (preCallShanten === undefined || preCallShanten > maxShanten) return [...cuts.keys()]
+  const exact: TileId[] = []
+  for (const [tile, { distance }] of cuts) {
+    if (distance <= maxShanten) exact.push(tile)
+  }
+  return exact.length > 0 ? exact : [...cuts.keys()]
+}
+
 function pricedDiscards(view: SeatView, opts: EvOptions, plannedCuts?: HououCuts): DiscardEv[] {
   // a thirteen-tile hand has nothing to choose between, and taking a tile out of one leaves a
   // twelve-tile hand the DP can never complete — it would explore every future to no end
@@ -226,7 +250,7 @@ function pricedDiscards(view: SeatView, opts: EvOptions, plannedCuts?: HououCuts
       : undefined)
   const candidates =
     cuts?.size && (plannedCuts || !opts.exhaustive)
-      ? [...cuts.keys()]
+      ? comparableHououCuts(cuts, opts.maxShanten ?? DEFAULT_EXACT_MAX_SHANTEN, view.preCallShanten)
       : opts.exhaustive
         ? discardableTiles(view)
         : candidateUnion(view, combined, threats.length)
@@ -395,7 +419,7 @@ export function rankCalls(
       current
     )
       continue
-    const after = afterCall(view, call, tile, opts.model?.name === 'houou')
+    const after = afterCall(view, call, tile, opts.model?.name === 'houou', current)
     let cuts: HououCuts | undefined
     if (opts.model?.name === 'houou') {
       if (call.kind === 'minkan') {
@@ -507,6 +531,7 @@ function afterCall(
   call: Call,
   tile: ParsedTile,
   physicalCopies: boolean,
+  preCallShanten: number,
 ): SeatView {
   const counts = Uint8Array.from(view.hand.counts)
   const tiles: ParsedTile[] = [{ id: tile.id, red: physicalCopies && tile.red }]
@@ -520,6 +545,7 @@ function afterCall(
   }
   const meld: Meld = { kind: call.kind, tiles }
   return Object.create(view, {
+    preCallShanten: { value: preCallShanten, enumerable: true },
     forbiddenDiscards: {
       value: view.noKuikae ? kuikaeDiscards(tile.id, call) : undefined,
       enumerable: true,
@@ -778,9 +804,8 @@ function byValue(dora: readonly TileId[]): (a: DiscardEv, b: DiscardEv) => numbe
  * already discounted by the board's tsumo chance. Same horizon; only the phase of the first hazard
  * differs, which is the honest difference between throwing now and not.
  *
- * The `'tenpai'` term is identical either way on purpose: its `(1 − tsumoChance) ** drawsLeft` is
- * how likely the *hand* reaches the exhaustive draw, a property of the board and not of what this
- * seat does with its turn.
+ * Both branches apply the same board-level tsumo survival to the tenpai credit. Houou also
+ * requires the hand to survive the modeled discards, including the tile it may owe now.
  */
 function evTerms(
   tile: TileId | null,
@@ -834,12 +859,14 @@ function evTerms(
     tile === null
       ? 1 - board.tsumoChance
       : (1 - combined[tile].probability) * (1 - board.tsumoChance)
-  const later = laterCost(
-    turnRisks('push', view, combined, board, board.drawsLeft - (tile === null ? 0 : 1)),
+  const futureRisks = turnRisks(
+    'push',
+    view,
+    combined,
     board,
-    loss,
-    alive,
+    board.drawsLeft - (tile === null ? 0 : 1),
   )
+  const later = laterCost(futureRisks, board, loss, alive)
   if (later.points !== 0) {
     terms.push({
       kind: 'danger',
@@ -864,11 +891,16 @@ function evTerms(
   // `P_exhaustive × tenpai_payment`, the one term of that identity the give-up price cannot carry.
   // `soloTenpai` is free off the same DP traversal `soloWin` comes from, and under advance-only a
   // hand that reaches tenpai stays there, so `soloTenpai − soloWin` is "tenpai at the end, having
-  // not won". `reachesDraw` is `giveUpCost`'s own survival factor, restated so the two agree about
-  // how likely the hand is to get to the draw at all.
+  // not won". Houou applies the modeled deal-in survival as well as the board-level tsumo
+  // survival. Use conditional per-discard risks here, not `later.probability`, which already
+  // discounts each deal-in by the chance that an opponent did not tsumo first.
   const stillTenpai = Math.max(0, (outlook?.soloTenpai ?? 0) - win)
   if (stillTenpai > 0) {
-    const reachesDraw = (1 - board.tsumoChance) ** board.drawsLeft
+    let reachesDraw = (1 - board.tsumoChance) ** board.drawsLeft
+    if (model.name === 'houou' && threats.length > 0) {
+      if (tile !== null) reachesDraw *= 1 - combined[tile].probability
+      for (const risk of futureRisks) reachesDraw *= 1 - risk
+    }
     const swing = value(2 * NOTEN_PENALTY)
     const probability = stillTenpai * reachesDraw
     terms.push({ kind: 'tenpai', probability, value: swing, points: probability * swing })

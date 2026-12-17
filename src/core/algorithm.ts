@@ -74,6 +74,9 @@ export interface SeatView {
   /** Full public discard history, including tiles later claimed into melds. */
   readonly discardHistory?: readonly { seat: number; tile: RiverTile }[]
 
+  /** Shanten before the chi or pon that still owes its mandatory discard, if any. */
+  readonly preCallShanten?: number
+
   /** Board. */
   readonly prevalentWind: TileId
   readonly seatWind: TileId

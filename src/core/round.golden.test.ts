@@ -231,9 +231,9 @@ describe('match golden determinism', () => {
    * `golden-2`/`golden-6` after that; `golden-2`/`golden-8` after every decision point was priced;
    * `golden-2`/`golden-6`/`golden-16` when the candidate union stopped padding a quiet board with
    * its two lowest tile ids and a tie stopped resolving toward 1m; only 6 and 16 after Houou
-   * began evaluating routes after the compulsory discard. Each is the whole twenty-seed
-   * sweep re-run. What the test pins is the claim — the objective is a switch, not a label — never
-   * these particular walls.
+   * began evaluating routes after the compulsory discard; only 16 after the tenpai term stopped
+   * giving credit after a modeled deal-in. What the test pins is the claim — the objective is a
+   * switch, not a label — never these particular walls.
    */
   it('an ev seat playing for placement does not play the same hand as one playing for points', () => {
     const allLast = createMatch(false, {
@@ -252,6 +252,6 @@ describe('match golden determinism', () => {
         hash(serialize(playRound(seed, 4, evSeat('placement')).events)) !==
         hash(serialize(playRound(seed, 4, evSeat('points')).events)),
     )
-    expect(diverged).toEqual(['golden-6', 'golden-16'])
+    expect(diverged).toEqual(['golden-16'])
   })
 })

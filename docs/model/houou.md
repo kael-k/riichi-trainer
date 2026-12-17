@@ -83,6 +83,14 @@ can never count as a route to toitoi. These checks select offensive candidates; 
 decision can still pass, or fold rather than push. The statistical model keeps its original
 screen.
 
+For chi and pon, Houou uses the same offensive discard candidates before and after the call.
+When passing and at least one yaku-bearing post-call discard are both within the exact
+search horizon, it leaves out cuts that would require the collapsed fallback. On a recorded
+board the fallback had favored breaking a 2-shanten hand to 3-shanten after calling; pricing
+both exactly confirmed passing was better. If the pass or all post-call cuts are beyond the
+search limit, the fallback choices remain available. This does not restrict folding, exhaustive
+review, or ordinary draw turns.
+
 When a public discard is a red five, Houou includes that known dora in the hypothetical meld, just
 as in the real call. This can change the exact scored outcomes for the call, not the pass. Statistical
 call prices still use only the tile kind for the offer.
