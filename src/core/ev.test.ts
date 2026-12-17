@@ -93,7 +93,7 @@ function declared(tenhou: string, wallLeft: number): SeatView {
   const tiles = parseTenhou(tenhou)
   const view = viewOf(tenhou, [], { wallLeft })
   view.hand.counts[tiles[tiles.length - 1].id]--
-  return view
+  return { ...view, drawn: undefined, concealed: handToTiles(view.hand) }
 }
 
 /** The unseen pool as `ev.ts` derives it, for a test that has to undo the walk's own discounting. */
@@ -425,17 +425,11 @@ describe('the riichi declaration', () => {
     expect(riichiWorthIt(declared(TENPAI, 4), { model: houou })).toBe(false)
   })
 
-  // A KNOWN GAP, pinned here so it is a recorded limit rather than a surprise: this hand has no
-  // yaku at all without riichi, so declining leaves it unable to win by ron. The model compares
-  // the declaration against a dama branch it prices as if dama could win, because nothing in
-  // `Outlook` says whether the hand has a yaku of its own. Real play declares here.
-  it('declines a thin wait even when the hand has no yaku without the declaration', () => {
-    expect(riichiWorthIt(declared(THIN_TENPAI, 60), { model: houou })).toBe(false)
+  it('also values the extra han on a wide-open honour shanpon (sanshoku already allows dama ron)', () => {
+    expect(riichiWorthIt(declared(THIN_TENPAI, 60), { model: houou })).toBe(true)
   })
 
-  // The model whose uplift actually reads the hand value — `houou`'s is a measured points
-  // difference that ignores its argument, so the three tests above cannot see whether the value
-  // handed to `riichiUplift` is the conditional one or P(win) times it.
+  // The statistical path still hands riichiUplift the conditional value, not P(win) times it.
   //
   // This hand pays 10 633 when it lands (sanshoku + pinfu + tsumo + dora), so even the last draw
   // of the wall is worth a 1000 stick: 7.4% of it clears the stick with room to spare. That is the

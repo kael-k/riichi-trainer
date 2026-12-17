@@ -61,7 +61,7 @@ push was under-credited, quadratically worse the thinner the hand — hardest at
 which is the middle of the hand where the decisions are actually interesting, and it biased the whole
 decider toward folding.
 
-So the win term takes `score / soloWin`, the conditional value. The riichi decision reads the same
+So the win term takes `score / soloWin`, the conditional value. The statistical riichi decision reads the same
 helper for the same reason; the bug was invisible under the measured model, whose riichi uplift
 ignores the hand value it is handed, and showed only under the derived one.
 
@@ -200,6 +200,22 @@ cost, a riichi uplift, a win value, and a declaration of which ruleset it can sp
 A measured fold price against a derived deal-in cost would be a third model that nobody chose and
 whose terms do not decompose. So the rule is absolute, and a model that cannot speak about a board
 says so rather than silently substituting the other one's number.
+
+### Houou: riichi versus dama on the actual wait
+
+After the declaration discard, Houou scores each live wait separately for ron and tsumo, both
+with and without riichi. A wait with no dama ron yaku contributes no ordinary dama ron; furiten
+removes all ron, but not tsumo. The stick is lost on a non-win and returned on a win. The
+seat's configured objective values each outcome. A locked hand must discard nonwinning draws;
+dama may abandon the wait instead at the existing fold estimate.
+
+The relative number of ron opportunities per opponent is the pooled declared ron/tsumo **win
+count** ratio from `HOUOU_HAND_SCORE`, split by dealership and divided among three opponents.
+It is a heuristic proxy, **not** the probability an opponent discards a given tile. The projection
+keeps the public pool, hand and threat estimates fixed and uses this same exposure on both branches.
+It does not estimate how a particular player will respond to riichi, future changes to a dama wait,
+ippatsu, hidden ura, or last-tile yaku. The fold estimate is a snapshot, not an optimal defensive
+policy tree. This comparison only changes the Houou declaration decision.
 
 ### What the DP cannot reach
 

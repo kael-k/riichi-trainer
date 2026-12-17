@@ -544,7 +544,12 @@ export function forbiddenDiscards(
  *
  *  Exported for `core/table.ts#evOf`: the EV layer prices the seat the same way an algorithm sees
  *  it, and a screen showing that arithmetic must be reading the same view the decision does. */
-export function seatView(state: RoundState, options: RoundOptions, seat: number): SeatView {
+export function seatView(
+  state: RoundState,
+  options: RoundOptions,
+  seat: number,
+  declarationDiscard?: TileId,
+): SeatView {
   const player = state.players[seat]
   let seenCache: Uint8Array | undefined
   let threatsCache: ThreatView[] | undefined
@@ -579,14 +584,28 @@ export function seatView(state: RoundState, options: RoundOptions, seat: number)
     match: state.match,
     ev: player.ev,
     get seen() {
-      return (seenCache ??= seenBy(state, player))
+      if (!seenCache) {
+        seenCache = seenBy(state, player)
+        // finishTurn has removed this tile from the hand but not yet recorded it on the table.
+        if (declarationDiscard !== undefined) seenCache[declarationDiscard]++
+      }
+      return seenCache
     },
     get threats() {
       return (threatsCache ??= threatViews(state))
     },
     get furiten() {
-      return (furitenCache ??=
-        isFuriten(seatWaits(player, options.sanma), seat, state.discards) || player.missedWin)
+      if (furitenCache === undefined) {
+        const waitTiles = seatWaits(player, options.sanma)
+        // Temporary furiten expires on this discard. Permanent furiten includes it, even
+        // though the engine cannot append the river entry until its riichi flag is known.
+        furitenCache =
+          isFuriten(waitTiles, seat, state.discards) ||
+          (declarationDiscard === undefined
+            ? player.missedWin
+            : waitTiles.includes(declarationDiscard))
+      }
+      return furitenCache
     },
   }
 }
@@ -1198,7 +1217,14 @@ export function finishTurn(
   const declaring = canDeclareRiichi(state, options, seat)
     ? player.algorithm === 'manual'
       ? declareRiichi
-      : ALGORITHMS[player.algorithm].riichi(seatView(state, options, seat))
+      : ALGORITHMS[player.algorithm].riichi(
+          seatView(
+            state,
+            options,
+            seat,
+            player.algorithm === 'ev' && player.ev.model === 'houou' ? tile.id : undefined,
+          ),
+        )
     : false
   // the 1000 is not taken here: riichi is established only once the declaration tile survives
   // every ron, so `resolveReactions` deposits it
