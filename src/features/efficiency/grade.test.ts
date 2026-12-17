@@ -125,6 +125,70 @@ describe('grade', () => {
       expect([a.grade, b.grade]).toEqual(['ok', 'ok'])
     })
 
+    it('prefers more unseen copies only in an equal-gain, one-draw-each trade-off', () => {
+      const hand = handFrom('12345689m8p8s1155z')
+      // 7z is the initial indicator. The three 7p could be an opponent's exposed pon.
+      const seen = hand.counts.slice()
+      seen[HONOR + 6]++
+      const grade = (tile: number) =>
+        gradeAction(statsFor(hand, 'discard', tile, false, seen), 1, false)
+      const eightPin = PIN + 7
+      const eightSou = SOU + 7
+      expect(grade(eightPin).yours).toMatchObject({ shanten: 1, ukeireCount: 8 })
+      expect(grade(eightPin).yours.ukeireTiles).toEqual(grade(eightSou).yours.ukeireTiles)
+      expect([grade(eightPin).grade, grade(eightSou).grade]).toEqual(['ok', 'ok'])
+
+      seen[PIN + 6] += 3
+      expect(grade(eightPin).grade).toBe('ok')
+      const warned = grade(eightSou)
+      expect(warned.grade).toBe('warning')
+      expect(warned.missed).toBeUndefined()
+      expect(warned.shape).toEqual({
+        discard: eightPin,
+        draw: SOU + 6,
+        yours: { shanten: 1, ukeireCount: 8 },
+        better: { shanten: 1, ukeireCount: 12 },
+        tradeoff: { betterCopies: 4, yoursDraw: PIN + 6, yoursCopies: 1 },
+      })
+      expect(lostVs(warned.yours, warned.best)).toBe(0)
+      const [row] = efficiencyLogRows(warned, undefined, { id: eightSou, red: false })
+      expect(row).toMatchObject({
+        key: 'log.efficiency.discardShapePreference',
+        severity: 'warning',
+      })
+      expect(row.detail).toContainEqual({
+        key: 'log.efficiency.shapeVisibility',
+        params: {
+          alternate: '8p',
+          draw: '7s',
+          betterCopies: 4,
+          otherDraw: '7p',
+          yoursCopies: 1,
+          gain: 4,
+        },
+      })
+
+      seen[PIN + 6]++
+      // Once all four 7p are accounted for, the same choice strictly dominates.
+      const strict = grade(eightSou)
+      expect(strict.grade).toBe('warning')
+      expect(strict.shape).toMatchObject({ discard: eightPin, draw: SOU + 6 })
+      expect(strict.shape?.tradeoff).toBeUndefined()
+    })
+
+    it('does not use copy counts to rank unequal gains on a two-draw trade-off', () => {
+      const hand = handFrom('12345689m8p8s1155z')
+      const seen = hand.counts.slice()
+      // 7p would still favor 8s as a cut, but its resulting ukeire drops to 10. The 7s side is
+      // still worth 12, so the two-draw trade-off is no longer symmetric.
+      for (const tile of parseTenhou('66777p7z')) seen[tile.id]++
+      for (const tile of [PIN + 7, SOU + 7]) {
+        const result = gradeAction(statsFor(hand, 'discard', tile, false, seen), 1, false)
+        expect(result.yours).toMatchObject({ shanten: 1, ukeireCount: 8 })
+        expect(result.grade).toBe('ok')
+      }
+    })
+
     it('does not compare equal ukeire counts from different immediate draws', () => {
       const hand = handFrom('99m358899p799s116z')
       const stats = statsFor(hand, 'discard', PIN + 4) // 5p instead of 3p

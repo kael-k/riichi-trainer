@@ -287,6 +287,7 @@
     "verdictOk": "Best discard",
     "verdictWarning": "Not best discard",
     "verdictShape": "Same ukeire now; discarding {{alternate}} leaves more ways to improve",
+    "verdictShapePreference": "Shape preference: discard {{alternate}}",
     "verdictError": "Back in shanten"
   },
   "shanten": {
@@ -683,6 +684,8 @@
       "kanMistake": "Turn {{turn}}: kanned {{tile}} (ukeire {{yours}}); best was {{best}} (ukeire {{bestUkeire}}){{shantenSuffix}}",
       "missedKita": "Turn {{turn}}: a free kita on {{tile}} was passed up",
       "discardShape": "Turn {{turn}}: discarded {{tile}} — same ukeire ({{ukeire}}), but discarding {{alternate}} leaves more ways to improve.",
+      "discardShapePreference": "Turn {{turn}}: discarded {{tile}} — same immediate ukeire ({{ukeire}}). Shape preference: discard {{alternate}}.",
+      "shapeVisibility": "Drawing {{draw}} ({{betterCopies}} unseen) favors discarding {{alternate}}. Drawing {{otherDraw}} ({{yoursCopies}} unseen) favors your discard. Either advantage is {{gain}} more ukeire after the next discard.",
       "shapeUkeire": "For example, on a {{draw}} draw, the alternative gives {{betterUkeire}} ukeire after the next discard instead of {{yoursUkeire}}.",
       "shapeShanten": "For example, on a {{draw}} draw, the alternative reaches {{betterShanten}} shanten after the next discard instead of {{yoursShanten}}.",
       "missedKan": "Turn {{turn}}: a free kan on {{tile}} was passed up",

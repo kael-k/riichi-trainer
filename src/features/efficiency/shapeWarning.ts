@@ -15,6 +15,8 @@ export interface ShapeWarning {
   draw: TileId
   yours: FollowingOption
   better: FollowingOption
+  /** Both lines have one equally useful draw, but this one's useful draw is more available. */
+  tradeoff?: { betterCopies: number; yoursDraw: TileId; yoursCopies: number }
 }
 
 /** Only compare immediate ties with the same live draws (not just the same sum). */
@@ -51,7 +53,8 @@ function afterDraw(hand: Hand, seen: Uint8Array, tile: TileId, sanma: boolean): 
 }
 
 /** The trainer's narrow shape hint, not a new discard ranking or a prediction about the wall.
- *  A single worse neutral draw vetoes an alternative. Return one strict improvement as evidence. */
+ *  Prefer strict dominance. The only exception allows exactly one draw in each line's favor,
+ *  for the same ukeire gap, when more copies of the alternative's draw are unaccounted for. */
 export function findShapeWarning(
   hand: Hand,
   visible: Uint8Array,
@@ -84,22 +87,46 @@ export function findShapeWarning(
   // hypothetical next draw adds one seen copy, even if subsequently discarded.
   const chosen = afterDiscard(hand, yours.discard)
   const baseline: (FollowingOption | undefined)[] = []
+  let preference: ShapeWarning | undefined
   for (const alternative of alternatives) {
     const alternate = afterDiscard(hand, alternative.discard)
     let example: ShapeWarning | undefined
-    let dominates = true
+    let counterexample: { draw: TileId; gap: number } | undefined
+    let symmetric = true
     for (const draw of neutral) {
       const actual = (baseline[draw] ??= afterDraw(chosen, seen, draw, sanma))
       const better = afterDraw(alternate, seen, draw, sanma)
-      const comparison = actual.shanten - better.shanten || better.ukeireCount - actual.ukeireCount
-      if (comparison < 0) {
-        dominates = false
-        break
+      const shantenGap = actual.shanten - better.shanten
+      const ukeireGap = better.ukeireCount - actual.ukeireCount
+      const comparison = shantenGap || ukeireGap
+      if (shantenGap !== 0) symmetric = false
+      if (comparison > 0) {
+        if (example) symmetric = false
+        else example = { discard: alternative.discard, draw, yours: actual, better }
+      } else if (comparison < 0) {
+        if (counterexample) symmetric = false
+        else counterexample = { draw, gap: -ukeireGap }
       }
-      if (comparison > 0 && !example) {
-        example = { discard: alternative.discard, draw, yours: actual, better }
+      // A worse draw rules out dominance; a second difference in the same direction or any
+      // shanten difference then also rules out the tightly scoped copy-count comparison.
+      if (counterexample && !symmetric) break
+    }
+    if (!example) continue
+    if (!counterexample) return example
+    if (
+      !preference &&
+      symmetric &&
+      example.better.ukeireCount - example.yours.ukeireCount === counterexample.gap
+    ) {
+      const betterCopies = TILES_PER_KIND - seen[example.draw]
+      const yoursCopies = TILES_PER_KIND - seen[counterexample.draw]
+      if (betterCopies > yoursCopies) {
+        preference = {
+          ...example,
+          tradeoff: { betterCopies, yoursDraw: counterexample.draw, yoursCopies },
+        }
       }
     }
-    if (dominates && example) return example
   }
+  return preference
 }

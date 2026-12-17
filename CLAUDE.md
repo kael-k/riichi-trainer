@@ -498,9 +498,11 @@ Other rules that hold across trainers:
   against `ranked[0]` with `isBestDiscard`. No special tie-break is needed.
 - **Shape warnings leave the first-ply ranking and accuracy intact.** Only top plain discards at 1-shanten with
   identical live immediate draw sets are compared. On every unseen, non-improving draw, one line's
-  best following discard must be no worse (shanten then ukeire), and better on at least one, to
-  warn. A discarded copy stays seen, and a simulated draw adds one seen copy. Free kan/kita
-  warnings take precedence; all warnings count as correct, and Advanced EV skips this lookahead.
+  best following discard must normally be no worse (shanten then ukeire), and better on at
+  least one. The only fallback is equal follow-up shanten throughout, exactly one draw in each
+  line's favor for the same ukeire gain, and more unseen copies of the alternative's draw. A
+  discarded copy stays seen, and a simulated draw adds one seen copy. Free kan/kita warnings take
+  precedence; all warnings count as correct, and Advanced EV skips this lookahead.
 - **The table app (never solo) can grade a plain discard on the EV model instead of ukeire,
   Advanced-only and alpha.** `EfficiencyOptions.ev` exists only on the table hook's own types, so
   the mode is structurally unreachable in solo, not merely defaulted off. `applyEvGrade` overrides

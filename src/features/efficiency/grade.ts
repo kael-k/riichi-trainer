@@ -31,7 +31,7 @@ export interface TurnResult {
   grade: 'ok' | 'warning' | 'error'
   /** The missed free call, when it is the reason for a warning. */
   missed?: { kind: 'kan' | 'kita'; tile: TileId }
-  /** A dominated shape tie, separate from passing up a free call. */
+  /** A shape preference on an immediate tie, separate from passing up a free call. */
   shape?: ShapeWarning
   /** Set only when this turn was graded on the EV model's push branch instead of ukeire — the
    *  table app's own Advanced setting, alpha.
@@ -98,9 +98,13 @@ const EFFICIENCY_VERDICT_TEXT_KEY: Record<VerdictSeverity, string> = {
 }
 
 export function efficiencyVerdictText(result: TurnResult, t: TFunction): string {
-  return result.shape
-    ? t('discardFeedback.verdictShape', { alternate: tileCode(result.shape.discard) })
-    : t(EFFICIENCY_VERDICT_TEXT_KEY[efficiencyVerdictSeverity(result)])
+  if (!result.shape) return t(EFFICIENCY_VERDICT_TEXT_KEY[efficiencyVerdictSeverity(result)])
+  return t(
+    result.shape.tradeoff
+      ? 'discardFeedback.verdictShapePreference'
+      : 'discardFeedback.verdictShape',
+    { alternate: tileCode(result.shape.discard) },
+  )
 }
 
 /** Ukeire given up by playing `yours` instead of `best`. Counts only compare directly at the
@@ -220,7 +224,19 @@ export function discardDetail(result: TurnResult): LogDetail[] {
       ukeire: best.ukeireTiles,
     })
   }
-  if (shape) {
+  if (shape?.tradeoff) {
+    detail.push({
+      key: 'log.efficiency.shapeVisibility',
+      params: {
+        alternate: tileCode(shape.discard),
+        draw: tileCode(shape.draw),
+        betterCopies: shape.tradeoff.betterCopies,
+        otherDraw: tileCode(shape.tradeoff.yoursDraw),
+        yoursCopies: shape.tradeoff.yoursCopies,
+        gain: shape.better.ukeireCount - shape.yours.ukeireCount,
+      },
+    })
+  } else if (shape) {
     detail.push({
       key:
         shape.better.shanten < shape.yours.shanten
@@ -266,7 +282,9 @@ export function efficiencyLogRows(
     const drawnCode = drawn ? tileCode(drawn.id, drawn.red) : undefined
     if (shape) {
       rows.push({
-        key: 'log.efficiency.discardShape',
+        key: shape.tradeoff
+          ? 'log.efficiency.discardShapePreference'
+          : 'log.efficiency.discardShape',
         params: {
           turn,
           tile: tileCode(tile.id, tile.red),

@@ -233,6 +233,7 @@
     "verdictOk": "最善の打牌",
     "verdictWarning": "最善ではない",
     "verdictShape": "今の受け入れは同じ。{{alternate}}切りの方が手変わりが多い",
+    "verdictShapePreference": "手変わりなら{{alternate}}切りがおすすめ",
     "verdictError": "シャンテン後退"
   },
   "shanten": {
@@ -578,6 +579,8 @@
       "kanMistake": "{{turn}}巡目: {{tile}}をカンした (受け入れ{{yours}}); 最善は{{best}} (受け入れ{{bestUkeire}}){{shantenSuffix}}",
       "missedKita": "{{turn}}巡目: {{tile}}の無料の北抜きを見送った",
       "discardShape": "{{turn}}巡目: {{tile}}を切った — 受け入れは同じ（{{ukeire}}枚）だが、{{alternate}}切りの方が手変わりが多い。",
+      "discardShapePreference": "{{turn}}巡目: {{tile}}を切った — 今の受け入れは同じ（{{ukeire}}枚）。手変わりなら{{alternate}}切りがおすすめ。",
+      "shapeVisibility": "{{draw}}（見えていない牌が{{betterCopies}}枚）を引くなら{{alternate}}切りが有利。{{otherDraw}}（見えていない牌が{{yoursCopies}}枚）を引くなら今回の打牌が有利。どちらも次の打牌後の受け入れが相手の選択より{{gain}}枚多くなる。",
       "shapeUkeire": "例えば次に{{draw}}を引くと、{{alternate}}切りの方は次の打牌後の受け入れが{{yoursUkeire}}枚ではなく{{betterUkeire}}枚になる。",
       "shapeShanten": "例えば次に{{draw}}を引くと、別の打牌なら次の打牌後は{{yoursShanten}}向聴ではなく{{betterShanten}}向聴になる。",
       "missedKan": "{{turn}}巡目: {{tile}}の無料のカンを見送った",
