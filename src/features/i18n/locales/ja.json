@@ -574,6 +574,7 @@
       "policyReference": "鳳凰の参考判断（{{objective}}を仮定）",
       "policyPush": "押し：打 {{tile}}",
       "policyFold": "オリ：打 {{tile}}",
+      "riichiOpportunity": "今すぐリーチする利点（見送りとの比較）：{{value}}",
       "policyPushVsFold": "候補内の最善の押し {{push}} ／ オリ {{fold}}",
       "policyKan": "打牌の前に {{tile}} をカン",
       "policyKita": "打牌の前に北を抜く",

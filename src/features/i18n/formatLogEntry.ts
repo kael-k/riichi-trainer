@@ -418,6 +418,10 @@ export function formatStatsLines(
               fold: value(comparison.fold),
             }),
           )
+        if (comparison?.riichiOpportunity !== undefined)
+          facts.push(
+            t('log.stats.riichiOpportunity', { value: value(comparison.riichiOpportunity) }),
+          )
       } else if (action.kind === 'kita') {
         facts.push(t('log.stats.policyKita'))
       } else {
