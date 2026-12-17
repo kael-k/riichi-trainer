@@ -1303,6 +1303,116 @@ describe('manual riichi declaration', () => {
   })
 })
 
+describe('riichi scoring around concealed kans', () => {
+  const options: RoundOptions = {
+    ...YONMA,
+    aka: false,
+    claims: true,
+    abortiveDraws: false,
+    algorithms: manual(0, 1, 2, 3),
+  }
+
+  function start(state: RoundState) {
+    beginTurn(state, options)
+    pass(state)
+  }
+
+  function pass(state: RoundState) {
+    while (state.claim) answerClaim(state, options, { kind: 'pass' })
+  }
+
+  function discard(state: RoundState, notation?: string, riichi = false) {
+    const player = state.players[state.seat]
+    const tile = notation
+      ? player.concealed.find((t) => t.id === parseTenhou(notation)[0].id)
+      : player.drawn
+    if (!tile) throw new Error('expected discard is not in the hand')
+    finishTurn(state, options, { tile, fromDrawn: tile === player.drawn }, riichi)
+  }
+
+  function pinDraw(wall: ParsedTile[], draw: number, notation: string) {
+    const first = 4 * INITIAL_HAND_SIZE
+    const index = first + draw
+    const id = parseTenhou(notation)[0].id
+    const donor = wall.findIndex((t, i) => i >= first && i !== index && t.id === id)
+    expect(donor).toBeGreaterThanOrEqual(first)
+    ;[wall[donor], wall[index]] = [wall[index], wall[donor]]
+  }
+
+  function ron(state: RoundState, seat: number) {
+    while (state.claim && state.claim.seat !== seat) answerClaim(state, options, { kind: 'pass' })
+    const claim = discardClaim(state)
+    expect(claim.seat).toBe(seat)
+    expect(claim.options).toContainEqual({ kind: 'ron', from: [] })
+    answerClaim(state, options, { kind: 'ron' })
+  }
+
+  it.each([
+    ['is uninterrupted', false, ['doubleRiichi', 'ippatsu'], 3, 7700],
+    ['is followed by South’s concealed kan', true, ['doubleRiichi'], 2, 3900],
+  ] as const)('retains East’s double riichi when it %s', (_, kan, yaku, han, total) => {
+    const wall = wallWithHands(
+      ['123m456p789s12p55z', '1111s147m235p369s'].map(parseTenhou),
+      false,
+      false,
+      'ippatsu-score-0',
+    )
+    pinDraw(wall, 0, '6z')
+    const state = createRound(wall, 4, options)
+    start(state)
+    discard(state, undefined, true)
+    pass(state)
+
+    start(state)
+    if (kan) {
+      expect(callAnkan(state, options, 1, SOU)[0]?.kind).toBe('ankan')
+      pass(state)
+    }
+    discard(state, '3p')
+    ron(state, 0)
+
+    expect(state.win?.score).toMatchObject({ han, fu: 40, payments: { total } })
+    expect(state.win?.score.yaku).toEqual(
+      yaku.map((name) => ({ name, han: name === 'doubleRiichi' ? 2 : 1 })),
+    )
+    expect(state.players[0].riichiAt).toBe(0)
+    expect(state.match.riichiSticks).toBe(1)
+  })
+
+  it('awards regular riichi on a first discard after a concealed kan, including in a replay', () => {
+    const wall = wallWithHands(
+      ['1111s147m258p369s', '123m456p789s12p55z'].map(parseTenhou),
+      false,
+      false,
+      'audit-double',
+    )
+    pinDraw(wall, 1, '6z')
+    pinDraw(wall, 2, '3p')
+    const state = createRound(wall, 4, options)
+    start(state)
+    expect(callAnkan(state, options, 0, SOU)[0]?.kind).toBe('ankan')
+    pass(state)
+    discard(state, '1m')
+    pass(state)
+    start(state)
+    discard(state, undefined, true)
+    pass(state)
+    start(state)
+    discard(state)
+    ron(state, 1)
+
+    expect(state.win?.score).toMatchObject({ han: 5, limit: 'mangan', payments: { total: 8000 } })
+    expect(state.win?.score.yaku).toEqual([
+      { name: 'riichi', han: 1 },
+      { name: 'ippatsu', han: 1 },
+    ])
+    expect(state.players[1].riichiTurn).toBe(1)
+    const restored = createRound(wall, 4, options)
+    expect(replayLog(restored, options, state.log)).toBe(state.log.length)
+    expect(restored.win).toEqual(state.win)
+  })
+})
+
 describe("a manual seat's own tsumo", () => {
   // A person's win is a call, not something the engine takes for them. The offer is a
   // one-seat `PendingClaim` exactly like kyuushu's, so `beginTurn`/`finishTurn` are no-ops until

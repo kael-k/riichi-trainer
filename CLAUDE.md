@@ -229,6 +229,9 @@ nothing and its winner collects no stick. The declaration is the seat's **first*
 `finishTurn`'s optional **`beforeReactions`** runs after the discard is on the river and any riichi
 declared, **before any seat reacts**.
 
+**Double riichi is decided on the declaration discard**, not from `riichiTurn` at win time:
+an earlier meld call or kan prevents it; a later one cancels ippatsu but doesn't downgrade it.
+
 **Furiten.** Ron legality lives in `tryWin` alone, and `claimOptions` offers `'ron'` only when
 `tryWin` returns a record — exactly one place can offer a furiten seat a ron, and it never does.
 
