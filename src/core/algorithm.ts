@@ -16,7 +16,7 @@ import {
 } from './ev'
 import { EV_MODELS } from './evModel'
 import type { Hand } from './hand'
-import type { MatchState } from './match'
+import type { MatchFormat, MatchState } from './match'
 import {
   chooseCall,
   chooseDiscard,
@@ -102,6 +102,8 @@ export interface SeatView {
    *  is the same object `RoundState.match` holds, not a snapshot taken at deal time. Nothing in
    *  this wave reads it — it exists so a future algorithm (EV) has somewhere real to. */
   readonly match: MatchState
+  /** Real match length, when the caller plays a match rather than a stand-alone hand. */
+  readonly format?: MatchFormat
 
   /** How this seat prices, when it is an `'ev'` seat: which model supplies the costs and what it
    *  is maximising. Live, like `algorithm` itself — flip either mid-hand and the next decision

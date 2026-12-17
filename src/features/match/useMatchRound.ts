@@ -168,6 +168,7 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
     aka: options.aka,
     kiriageMangan: options.kiriageMangan,
     match,
+    format: options.format,
     calls: true,
     riichi: true,
     wins: true,
