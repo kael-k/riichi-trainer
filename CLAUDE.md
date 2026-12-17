@@ -424,6 +424,9 @@ What the models compute and why is the docs site. What breaks quietly:
 - **`log` is every seat's decisions**, replayed by `replayLog`, which puts every seat on `'manual'`
   and so consults no algorithm at all. Nothing in it is an extra tile.
 - **`seed`/`hand` are the shanten trainer's alone.**
+- **`/scoring` has its own codec** (`scoringUrl.ts`). Both hand and wall links carry
+  `kiriage=0|1`: omitting false silently changes the answer for a reader with kiriage on.
+  Only the linked deal uses this override; old links and fresh deals use the local setting.
 - The match context is carried **key-by-key and omitted at its default**: **`matchOverrides` builds
   `Partial<MatchState>` one key at a time rather than by spreading**, since a
   present-but-`undefined` key would clobber `createMatch`'s own default through a shallow merge.
