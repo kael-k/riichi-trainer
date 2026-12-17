@@ -624,8 +624,10 @@ export function useRound(input: UseRoundInput) {
     const c = core.current
     if (!c || !c.options.sanma || c.round.ended || c.round.claim) return
     const seat = actingSeat(c)
-    if (!isManual(c.round, seat) || tileCount(c.round.players[seat].hand) !== 14) return
-    if (c.round.players[seat].hand.counts[NORTH] === 0) return
+    const player = c.round.players[seat]
+    if (!isManual(c.round, seat) || tileCount(player.hand) !== 14 || !player.drawn) return
+    if (player.hand.counts[NORTH] === 0) return
+    if (player.riichiAt !== undefined && player.drawn.id !== NORTH) return
     for (const event of callKita(c.round, c.options, seat)) report(c, event, false)
     capture(c)
     setSnapshot(snapshotTable(c, input.showReads))

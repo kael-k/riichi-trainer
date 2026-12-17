@@ -517,16 +517,19 @@ function MatchBoard({ config, onExit }: { config: MatchConfig; onExit: () => voi
   const canAct = perspective === round.acting && !round.finished && !round.claim
 
   const riichiTiles = round.riichiTiles()
-  const showKitaKan =
-    !round.forbiddenDiscards?.length &&
-    kitaKanVisible({
-      sanma: config.sanma,
-      hand: round.hand,
-      drawn: round.drawn,
-      melds: round.melds[perspective],
-      canAct,
-      wallLeft: round.liveWall.length,
-    })
+  const kitaKanProps = {
+    sanma: config.sanma,
+    hand: round.hand,
+    drawn: round.drawn,
+    melds: round.melds[perspective],
+    canAct: canAct && viewingManual && !round.forbiddenDiscards?.length,
+    riichiLocked: round.riichi[round.acting],
+    wallLeft: round.liveWall.length,
+    onKita: round.kita,
+    onKan: round.kan,
+    onKakan: round.kakan,
+  }
+  const showKitaKan = kitaKanVisible(kitaKanProps)
   const showControls =
     showKitaKan ||
     manualControlsVisible({
@@ -663,19 +666,7 @@ function MatchBoard({ config, onExit }: { config: MatchConfig; onExit: () => voi
               dealer={round.match.dealer}
               players={round.rivers.length}
             />
-            {showKitaKan && (
-              <KitaKanControls
-                sanma={config.sanma}
-                hand={round.hand}
-                drawn={round.drawn}
-                melds={round.melds[perspective]}
-                canAct={canAct}
-                wallLeft={round.liveWall.length}
-                onKita={round.kita}
-                onKan={round.kan}
-                onKakan={round.kakan}
-              />
-            )}
+            {showKitaKan && <KitaKanControls {...kitaKanProps} />}
           </div>
         )
       }

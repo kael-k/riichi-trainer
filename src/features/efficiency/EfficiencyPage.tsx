@@ -195,13 +195,16 @@ export function EfficiencyPage() {
   // true for the whole window a second manual seat plays its own turn in — the freeze
   // `NOTE-efficiency-multi-manual-freeze.md` found
   const canAct = perspective === round.acting && round.actingPlayable
-  const showKitaKan = kitaKanVisible({
+  const kitaKanProps = {
     sanma: options.sanma,
     hand: round.hand,
     drawn: round.drawn,
-    canAct,
+    canAct: canAct && viewingManual && !round.claim,
     wallLeft: round.liveWall.length,
-  })
+    onKita: round.kita,
+    onKan: round.kan,
+  }
+  const showKitaKan = kitaKanVisible(kitaKanProps)
   const riichiTiles = round.riichiTiles()
   // whether `controls` has anything to float at all — `showKitaKan` covers the kita/kan row,
   // `manualControlsVisible` mirrors `ManualControls`' own "nothing to show" branches exactly, so
@@ -387,17 +390,7 @@ export function EfficiencyPage() {
               viewSeat={perspective}
               ended={round.drillOver}
             />
-            {showKitaKan && (
-              <KitaKanControls
-                sanma={options.sanma}
-                hand={round.hand}
-                drawn={round.drawn}
-                canAct={canAct}
-                wallLeft={round.liveWall.length}
-                onKita={round.kita}
-                onKan={round.kan}
-              />
-            )}
+            {showKitaKan && <KitaKanControls {...kitaKanProps} />}
           </div>
         )
       }
