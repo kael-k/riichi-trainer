@@ -118,8 +118,10 @@ export interface PlayerState {
   river: RiverTile[]
   /** River index of the riichi declaration tile; unset while not riichi. */
   riichiAt?: number
-  /** Turn the riichi was declared on, for double riichi. */
+  /** The go-around of the declaration, used to price threats. */
   riichiTurn?: number
+  /** Set at declaration: a later call breaks ippatsu, not an earned double riichi. */
+  doubleRiichi: boolean
   ippatsu: boolean
   nuki: ParsedTile[]
   /** Passed on a discard that would have won: no ron until this player's next draw (and, under
@@ -335,6 +337,7 @@ function createPlayer(algorithm: SeatAlgorithm = 'efficiency', ev = DEFAULT_EV_S
     concealed: [],
     melds: [],
     river: [],
+    doubleRiichi: false,
     ippatsu: false,
     nuki: [],
     missedWin: false,
@@ -567,6 +570,11 @@ export function seatView(state: RoundState, options: RoundOptions, seat: number)
   }
 }
 
+/** A completed meld call, including a closed or added kan, interrupts every seat's ippatsu. */
+function cancelIppatsu(state: RoundState): void {
+  for (const player of state.players) player.ippatsu = false
+}
+
 function buildContext(
   state: RoundState,
   seat: number,
@@ -576,7 +584,7 @@ function buildContext(
 ): WinContext {
   const player = state.players[seat]
   const riichi = player.riichiAt !== undefined
-  const double = riichi && player.riichiTurn === 1
+  const double = riichi && player.doubleRiichi
   return {
     round: state.match.prevalentWind,
     seat: HONOR + ((seat - state.match.dealer + state.players.length) % state.players.length),
@@ -902,6 +910,7 @@ export function callAnkan(
     state.visible[indicator.id]++
   }
   state.log.push({ kind: 'ankan', seat, tile: id })
+  cancelIppatsu(state)
   const replacement = drawReplacement(state, player)
   const events: RoundEvent[] = [
     { kind: 'ankan', seat, tile: id, replacement },
@@ -950,6 +959,7 @@ export function callKakan(
     state.visible[indicator.id]++
   }
   state.log.push({ kind: 'kakan', seat, tile: id })
+  cancelIppatsu(state)
   const replacement = drawReplacement(state, player)
   const events: RoundEvent[] = [
     { kind: 'kakan', seat, tile: id, replacement },
@@ -1140,6 +1150,10 @@ export function finishTurn(
   if (declaring) {
     player.riichiAt = player.river.length
     player.riichiTurn = state.turn
+    // A called-away discard cannot make this look like a first discard: its caller
+    // still has the meld. Closed kans count here too, without breaking menzen.
+    player.doubleRiichi =
+      player.river.length === 0 && state.players.every((p) => p.melds.length === 0)
     player.ippatsu = true
   } else if (player.riichiAt !== undefined) {
     // ippatsu survives only until this player's own next discard
@@ -1319,8 +1333,7 @@ function resolveReactions(
       state.players[discarder].river.pop()
       // the called tile was already counted as visible when it was discarded
       for (const id of call.from) state.visible[id]++
-      // a call kills every outstanding ippatsu
-      for (const p of state.players) p.ippatsu = false
+      cancelIppatsu(state)
 
       events.push({ kind: 'call', seat: other, from: discarder, meld })
       // a minkan is a kan like any other: it flips a kan dora and draws a replacement before the
