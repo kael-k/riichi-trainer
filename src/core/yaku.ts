@@ -76,8 +76,8 @@ export interface WinContext {
   winTile: TileId
 }
 
-/** True when the hand has no calls at all — the strict pinfu/iipeikou requirement (stricter
- *  than "closed", which still allows a closed kan). */
+/** True when the hand has no calls at all, even a closed kan. Pinfu and chuuren rule out
+ *  declared sets; iipeikou needs only menzen. */
 function isFullyConcealed(melds: Meld[]): boolean {
   return melds.length === 0
 }
@@ -230,7 +230,7 @@ export function detectYaku(
   }
   const iipeikouPairs = [...runsBySuitRank.values()].filter((n) => n >= 2).length
   if (fullyConcealed && iipeikouPairs >= 2) yaku.push({ name: 'ryanpeikou', han: 3 })
-  else if (fullyConcealed && iipeikouPairs >= 1) yaku.push({ name: 'iipeikou', han: 1 })
+  else if (menzen && iipeikouPairs >= 1) yaku.push({ name: 'iipeikou', han: 1 })
 
   const tripletBlocks = blocks.filter((b) => b.kind === 'triplet')
   for (const b of tripletBlocks) {
