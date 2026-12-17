@@ -37,7 +37,7 @@ npm run docs:build                   # the docs site, into dist/docs
 ```
 
 **`npm run build` empties `dist/`, so `docs:build` runs after it, never before.** CI does them in
-that order.
+that order on pull requests too; only non-PR runs package the Pages artifact and deploy.
 
 **`src/assets/tiles/sprite.svg` and `src/core/hououPrior.ts` are generated and committed.** Edit the
 generator, never the output — including its comments, which the generator emits.
