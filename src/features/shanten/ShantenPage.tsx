@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { hasOpenModal } from '../../lib/modalKeyboard'
 import { BoardStage } from '../../components/tiles/BoardStage'
 import { Timer, TrainerToggles } from '../../components/TrainerControls'
 import { HandDisplay } from '../../components/tiles/Tile'
@@ -47,6 +48,7 @@ export function ShantenPage() {
   // (every quick-guess answer is a single digit, so there's nothing to buffer before Enter)
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      if (e.defaultPrevented || hasOpenModal()) return
       // Only plain keys belong to the drill. Leave browser shortcuts such as Ctrl+0 alone.
       if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
       const tag = (e.target as HTMLElement | null)?.tagName

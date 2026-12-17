@@ -1,7 +1,8 @@
 import { ExternalLink, X } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { SettingsModalContext, useModalKeyboard } from '../lib/modalKeyboard'
 
 interface InfoPopoverProps {
   /** Accessible name of the trigger button. */
@@ -39,9 +40,21 @@ export function InfoPopover({
 }: InfoPopoverProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const inSettings = useContext(SettingsModalContext)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const initial = useRef<HTMLButtonElement>(null)
+  const close = useCallback(() => setOpen(false), [])
+  useModalKeyboard({
+    open: open && inSettings,
+    panel,
+    trigger: triggerRef,
+    initial,
+    onClose: close,
+  })
 
   useEffect(() => {
-    if (!open) return
+    if (!open || inSettings) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     document.addEventListener('keydown', onKey)
     const { overflow } = document.body.style
@@ -50,12 +63,13 @@ export function InfoPopover({
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = overflow
     }
-  }, [open])
+  }, [open, inSettings])
 
   return (
     <>
       <button
         type="button"
+        ref={triggerRef}
         aria-label={triggerLabel}
         aria-expanded={open}
         // a glossary term can sit inside a <label> (a settings row); without this, opening the
@@ -71,7 +85,9 @@ export function InfoPopover({
       {open &&
         createPortal(
           <div
+            ref={panel}
             role="dialog"
+            tabIndex={inSettings ? -1 : undefined}
             aria-modal="true"
             aria-label={dialogTitle}
             onClick={(e) => {
@@ -89,7 +105,8 @@ export function InfoPopover({
                 </h2>
                 <button
                   type="button"
-                  onClick={() => setOpen(false)}
+                  ref={initial}
+                  onClick={close}
                   className="flex size-11 items-center justify-center"
                   aria-label={t('common.close')}
                 >
