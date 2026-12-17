@@ -1,5 +1,6 @@
 import { UNIFORM_PRIOR, type ShapePrior } from './dealIn'
 import { HOUOU_FOLD_COST, HOUOU_HAND_SCORE, HOUOU_PRIOR, HOUOU_SWING } from './hououPrior'
+import type { HououOpenContext } from './hououThreat'
 import type { YakuRoute } from './policy'
 import { totalRounds, type Swing } from './placement'
 import { ronValue, type ScoringRules } from './score'
@@ -11,7 +12,8 @@ import { NUM_TILE_TYPES, type TileId } from './tiles'
  *
  * Two of them ship, and the rule between them is that **neither may borrow a number from the
  * other**. `statistical` derives every figure from combinatorics a reader can check on paper;
- * `houou` reads every figure off measurements taken over the same database. A mixed answer — a
+ * `houou` uses measured prices and, for open hands, public heuristics (not borrowed from the
+ * other model). A mixed answer — a
  * measured fold price against a derived deal-in cost — would be a third model nobody chose, and
  * its terms would not decompose into anything a reader could compare side by side.
  *
@@ -28,12 +30,14 @@ import { NUM_TILE_TYPES, type TileId } from './tiles'
  */
 export type EvModelName = 'statistical' | 'houou'
 
-/** One declared seat, as the cost functions need it. */
+/** One threatening seat, as the cost functions need it. */
 export interface ThreatCost {
   /** Whether that seat is the dealer this hand — a dealer's hand pays half again as much. */
   dealer: boolean
   /** The turn they declared on, if it is known (`ThreatView.riichiTurn`). */
   riichiTurn?: number
+  /** Provided by Houou only; this opponent has not declared riichi. */
+  open?: HououOpenContext
 }
 
 /** Everything about the board a cost function may read. Deliberately not `SeatView`: a model
@@ -377,7 +381,24 @@ export const HOUOU: EvModel = {
    */
   dealInCost(threat, board) {
     const table = threat.dealer ? HOUOU_HAND_SCORE.dealer : HOUOU_HAND_SCORE.nonDealer
+    const open = threat.open
     const turn = clamp(threat.riichiTurn ?? board.turn, 0, table.ron.length - 1)
+    if (open) {
+      const observedHan = open.yakuhaiHan + open.visibleDora
+      const value = (route: keyof typeof table.open, minimumYaku: number) =>
+        Math.max(
+          nearestSample(table.open[route], table.openSamples[route], turn) ?? 0,
+          ronValue(observedHan + minimumYaku, 30, threat.dealer, board.rules),
+        )
+      const base = value(open.yakuhaiHan ? 'yakuhai' : 'other open yaku', 0)
+      if (!open.flush) return base
+      // Among the flush scenarios, prefer chinitsu when the public melds allow it, without ruling
+      // out concealed honours. Both route values come from the measured open-hand columns.
+      const flush = open.flush.honoursMelded
+        ? value('honitsu', 2)
+        : (value('honitsu', 2) + 2 * value('chinitsu', 5)) / 3
+      return base + (flush - base) * open.flush.confidence
+    }
     return nearestSample(table.ron, table.ronSamples, turn) ?? 0
   },
 
@@ -420,8 +441,11 @@ export const HOUOU: EvModel = {
    * of hands, so a thin cell falls back to the nearest turn that is not thin.
    */
   giveUpCost(threats, board) {
-    if (threats.length === 0) return -NOTEN_PENALTY
-    const key = matchupKey(board.dealer, threats)
+    // The betaori table was measured against declarations, not inferred open hands. Open risk
+    // is charged to each discard and its continuation; don't pass it off as a measured matchup.
+    const declared = threats.filter((threat) => !threat.open)
+    if (declared.length === 0) return -NOTEN_PENALTY
+    const key = matchupKey(board.dealer, declared)
     if (key === null) return -NOTEN_PENALTY
     const cost = HOUOU_FOLD_COST.cost[key]
     const samples = HOUOU_FOLD_COST.samples[key]

@@ -71,6 +71,9 @@ export interface SeatView {
     readonly nuki: number
   }[]
 
+  /** Full public discard history, including tiles later claimed into melds. */
+  readonly discardHistory?: readonly { seat: number; tile: RiverTile }[]
+
   /** Board. */
   readonly prevalentWind: TileId
   readonly seatWind: TileId
@@ -345,11 +348,9 @@ const ev: Algorithm = {
  * and the interface cannot split them. `'tenpai'` is excluded because the tenpai payment is a
  * fixed rule amount.
  *
- * **The ceiling, stated the way `abortWorthIt` states its own.** With nobody in riichi the cost
- * side is *zero* — `dealIn.ts` refuses to speak about a seat that has not declared
- * — so the sum is the win term alone and an `'ev'` seat **kans every legal kan
- * on an undeclared board**. That is arithmetic under a stated refusal rather than a judgement, and
- * it stops being one when the model can price a threat nobody has declared.
+ * **The ceiling, stated the way `abortWorthIt` states its own.** Without any priced threats
+ * the deal-in cost is zero. For statistical that means no opponent declared riichi; for Houou it
+ * also requires that no open threat was inferred. Threats that go unrecognised cannot deter a kan.
  *
  * There used to be a second ceiling cutting the opposite way — above `maxShanten` the collapsed
  * chain priced no win, the sum was zero, and the kan was declined for a reason that had nothing to

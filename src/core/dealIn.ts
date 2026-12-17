@@ -19,9 +19,8 @@ import { TILES_PER_KIND } from './wall'
  * and total, every ranking tie broken explicitly. Cost is a few hundred integer operations per
  * threat.
  *
- * **It refuses to speak about a seat that has not declared.** Reading a silent tenpai is a much
- * weaker inference and a number nobody should trust; `ThreatView` is only ever built for a
- * declared seat.
+ * By default the caller supplies a declared seat. Houou can instead supply an inferred open
+ * threat with an explicit readiness estimate and contextual wait weights (see `hououThreat.ts`).
  */
 
 export type WaitShape =
@@ -339,8 +338,14 @@ function priorWeight(hypothesis: Hypothesis, prior: ShapePrior): number {
   return prior.weights[hypothesis.shape][bucket] / (share ? bucketSize(bucket) : 1)
 }
 
+interface WaitCondition {
+  /** Chance the opponent is already in tenpai; a declared hand uses 1. */
+  readiness: number
+  weight: (term: Pick<DealInTerm, 'shape' | 'holds' | 'waits'>) => number
+}
+
 /**
- * Deal-in probability for every tile kind against one declared seat, in tile order.
+ * Deal-in probability for every tile kind against one seat, in tile order.
  *
  * `visible` is the usual 34-length count of every copy already accounted for — every river, meld
  * and dora indicator, plus your own hand — so a tile you are holding is one the threat is not.
@@ -352,13 +357,15 @@ export function dealInRisk(
   visible: Uint8Array,
   sanma: boolean,
   prior: ShapePrior = HOUOU_PRIOR,
+  condition?: WaitCondition,
 ): DealInRisk[] {
   const unseen = unseenFrom(visible, sanma)
-  const { terms, total } = threatTerms(threat, unseen, prior)
+  const { terms, total } = threatTerms(threat, unseen, prior, condition?.weight)
+  const readiness = condition?.readiness ?? 1
 
   const risks = emptyRisks()
   for (const term of terms) {
-    term.probability = total > 0 ? term.weight / total : 0
+    term.probability = total > 0 ? (term.weight / total) * readiness : 0
     for (const tile of term.waits) {
       risks[tile].terms.push(term)
       risks[tile].probability += term.probability
@@ -385,6 +392,7 @@ function threatTerms(
   threat: ThreatView,
   unseen: Uint8Array,
   prior: ShapePrior,
+  weight?: WaitCondition['weight'],
 ): { terms: DealInTerm[]; total: number } {
   // one furiten rule, and it is what produces both tiers people learn separately: if the tile
   // itself is in the set every hypothesis containing it dies (genbutsu), and if the far end of one
@@ -396,12 +404,14 @@ function threatTerms(
   let total = 0
   for (const hypothesis of HYPOTHESES) {
     const term = build(hypothesis, threat.seat, unseen, furiten, prior)
+    if (weight && term.weight > 0) term.weight *= weight(term)
     terms.push(term)
     total += term.weight
   }
   // kokushi's weight is a share of everything else rather than a bucket of its own, so the one
   // stated constant means the same thing under either prior
   const kokushi = build(KOKUSHI, threat.seat, unseen, furiten, prior, KOKUSHI_SHARE * total)
+  if (weight && kokushi.weight > 0) kokushi.weight *= weight(kokushi)
   terms.push(kokushi)
   total += kokushi.weight
   return { terms, total }

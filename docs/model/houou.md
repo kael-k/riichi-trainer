@@ -113,7 +113,24 @@ East 2 finishes within about this much of where it stands.
 neither kiriage mangan nor conditions on kan dora. Threading those flags into the measured model
 would change nothing, so they are stated as limits rather than plumbed.
 
-**The open-hand prior is extracted but unreachable.** The deal-in model only ever describes a seat
-that has declared, and riichi needs a closed hand — so no board can select the open table. It is
-blocked on reading a silent tenpai, which is
-[deliberately not modelled](./limits.md#not-modelled), not on wiring.
+## Public reads on open hands
+
+Houou now treats some undeclared open hands as potential threats. It requires at least two open
+melds and enough progression, or three or more fixed groups with at least two of them open.
+The readiness estimate increases with turn and fixed groups but does not assert tenpai. Early
+two-meld hands need visible yakuhai or flush evidence to enter sooner. Closed dama and one-call
+hands are not inferred in this version.
+
+The measured open wait prior is conditional on tenpai. Houou multiplies it by the readiness
+estimate, and favours suit-compatible wait shapes when the melds fit together and the opponent's
+river disproportionately sheds the other two suits. Honour melds rule out chinitsu, not honitsu;
+the non-flush explanation retains weight. An opponent's own discards, including called-away
+tiles, still rule out ron. Another player's earlier discard does not become permanent genbutsu
+against an open hand whose waits can change. No opponent concealed tiles are consulted.
+
+Houou prices the loss with the measured open yaku columns, blending a baseline with plausible
+flush values, and uses visible yaku and dora as a minimum rather than adding them again. It does
+not reuse the riichi-only betaori cost for an inferred open hand. These readiness and suit weights
+are heuristic starting points, not measured posterior probabilities. Validate them on held-out
+four-player logs; disagreement with a reviewer can identify positions to inspect, not calibrate
+a probability. The statistical model and its threat assumptions are unchanged.
