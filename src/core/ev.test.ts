@@ -673,3 +673,91 @@ describe('winWorthIt', () => {
     expect(winWorthIt(view, candidate(view, won))).toBe(true)
   })
 })
+
+describe('known Houou red fives', () => {
+  const hand = '34066m40779p0678s'
+  const plain = '34566m45779p5678s'
+
+  function seenWithPublicTiles(tenhou: string, publicTiles: string): Uint8Array {
+    const seen = new Uint8Array(NUM_TILE_TYPES)
+    for (const tile of parseTenhou(tenhou + publicTiles)) seen[tile.id]++
+    return seen
+  }
+
+  // Matched decision: seed houou-audit-h4, East 2 honba 3, fourth discard.
+  const hououReplay = (tenhou: string) =>
+    viewOf(tenhou, [], {
+      concealed: parseTenhou(tenhou),
+      doraIndicators: parseTenhou('8p'),
+      turn: 4,
+      wallLeft: 56,
+      seatWind: HONOR + 3,
+      match: createMatch(false, {
+        round: 2,
+        dealer: 1,
+        honba: 3,
+        points: [9900, 60000, 13100, 17000],
+      }),
+      seen: seenWithPublicTiles(tenhou, '189m8p1112257s114457z'),
+    })
+
+  it('keeps the red 5s over the otherwise equal 8s in the audited replay', () => {
+    const opts = { model: houou, objective: 'placement' as const }
+    const shaped = rankDiscards(hououReplay(hand), opts)
+    const normal = rankDiscards(hououReplay(plain), opts)
+    expect(normal[0].tile).toBe(SOU + 4)
+    expect(shaped[0].tile).toBe(SOU + 7)
+    const keep = evOf(shaped, '8s')!.outlook!
+    const spend = evOf(shaped, '5s')!.outlook!
+    expect(keep.exact).toBe(true)
+    expect(keep.soloWin).toBe(spend.soloWin)
+    expect(keep.score).toBeGreaterThan(spend.score!)
+    expect(rankDiscards(hououReplay(hand), { model: statistical })).toEqual(
+      rankDiscards(hououReplay(plain), { model: statistical }),
+    )
+  })
+
+  it('keeps the red when the discard can spend a plain five of the same kind', () => {
+    const tenhou = '123m234p056s1122z5s'
+    const view = viewOf(tenhou, [], { concealed: parseTenhou(tenhou) })
+    const opts = { model: houou, exhaustive: true }
+    const after = evOf(rankDiscards(view, opts), '5s')!.outlook!
+    const viewWithOnlyRed = viewOf('123m234p056s1122z', [], {
+      concealed: parseTenhou('123m234p056s1122z'),
+      seen: view.seen,
+    })
+    const held = rankCalls(viewWithOnlyRed, HONOR, false, opts).find((row) => row.call === null)
+    expect(after.exact).toBe(true)
+    expect(after.score).toBeGreaterThan(0)
+    expect(held?.outlook).toEqual(after)
+  })
+
+  it('discounts only the spent red in the collapsed fallback, not the honba or sticks', () => {
+    const view = hououReplay(hand)
+    view.match.riichiSticks = 2
+    const plainView = hououReplay(plain)
+    plainView.match.riichiSticks = 2
+    const opts = { model: houou, exhaustive: true, maxShanten: -1 }
+    const rows = rankDiscards(view, opts)
+    const noAka = rankDiscards(plainView, opts)
+    const keep = evOf(rows, '8s')!
+    const spend = evOf(rows, '5s')!
+    const sameCutNoAka = evOf(noAka, '5s')!
+    const win = (row: DiscardEv) => row.terms.find((term) => term.kind === 'win')!.value
+    expect(spend.outlook?.exact).toBe(false)
+    expect(win(keep)).toBe(win(sameCutNoAka))
+    const guaranteedIfWon = 3 * 300 + 2 * 1000
+    expect(win(spend) - guaranteedIfWon).toBeCloseTo((win(keep) - guaranteedIfWon) * 0.75)
+  })
+
+  it('still prices the red when a hypothetical chi transfers it to a meld', () => {
+    const hand = '406m234p789s1155z'
+    const plain = '456m234p789s1155z'
+    const opts = { model: houou, exhaustive: true }
+    const chi = (tiles: string) =>
+      rankCalls(viewOf(tiles, [], { concealed: parseTenhou(tiles) }), MAN + 2, true, opts).find(
+        (row) => row.call?.kind === 'chi' && row.call.from.includes(MAN + 4),
+      )!
+    expect(chi(hand).outlook?.score).toBeGreaterThan(chi(plain).outlook!.score!)
+  })
+})

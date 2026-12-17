@@ -1,4 +1,5 @@
 import type { Meld } from './agari'
+import { akaAfterDiscard, akaBit } from './aka'
 import { bestDiscards } from './efficiency'
 import { addTile, removeTile, type Hand } from './hand'
 import { scoreHand, type ScoringRules } from './score'
@@ -62,6 +63,8 @@ export interface ScoringContext {
   /** The already-called melds, which must match `Hand.melds` in number. */
   melds?: Meld[]
   kita?: number
+  /** Known concealed red fives only; unseen draws are still modeled at kind level. */
+  knownAka?: number
 }
 
 export interface OutlookOptions {
@@ -117,7 +120,7 @@ export function handOutlook(
   draws: number,
   opts: OutlookOptions = {},
 ): Outlook {
-  return solve(hand, seen, sanma, draws, opts, freshCaches())
+  return solve(hand, seen, sanma, draws, opts, freshCaches(), opts.scoring?.knownAka ?? 0)
 }
 
 /**
@@ -173,8 +176,9 @@ export function discardOutlooks(
   for (let id = 0; id < NUM_TILE_TYPES; id++) {
     if (hand.counts[id] === 0) continue
     if (wanted && !wanted.has(id)) continue
+    const aka = akaAfterDiscard(hand, opts.scoring?.knownAka ?? 0, id)
     removeTile(hand, id)
-    outlooks.set(id, solve(hand, seen, sanma, draws, opts, caches))
+    outlooks.set(id, solve(hand, seen, sanma, draws, opts, caches, aka))
     addTile(hand, id)
   }
   return outlooks
@@ -187,6 +191,7 @@ function solve(
   draws: number,
   opts: OutlookOptions,
   caches: HandCaches,
+  knownAka: number,
 ): Outlook {
   const maxShanten = opts.maxShanten ?? 2
   const thresholds = opts.thresholds ?? []
@@ -219,9 +224,11 @@ function solve(
   const poolAt = (left: number) => pool - draws + left
 
   /** A thirteen-tile node: nothing to do but draw. */
-  function draw(left: number): Value {
+  function draw(left: number, aka: number): Value {
     const key = handKey(hand)
-    let row = memo.get(key)
+    // Equal kind counts can retain different physical copies on different draw/discard paths.
+    const valueKey = aka === 0 ? key : `${key}:${aka}`
+    let row = memo.get(valueKey)
     if (row?.[left]) return row[left]
 
     const isTenpai = shanten(hand) <= 0 ? 1 : 0
@@ -252,7 +259,7 @@ function solve(
       const p = unseen[tile] / total
       unseen[tile]--
       addTile(hand, tile)
-      const child = choose(tile, left)
+      const child = choose(tile, left, aka)
       removeTile(hand, tile)
       unseen[tile]++
       blend(value, child, p)
@@ -261,21 +268,21 @@ function solve(
     // Every other draw was useless and went straight back out: the hand is unchanged and one draw
     // is gone. The pool shrinks by one without any single kind being named, which is exactly what
     // makes the single-wait case collapse to the hypergeometric closed form.
-    if (taken < 1) blend(value, draw(left - 1), 1 - taken)
+    if (taken < 1) blend(value, draw(left - 1, aka), 1 - taken)
     value.tenpai = Math.max(value.tenpai, isTenpai)
 
     if (!row) {
       row = []
-      memo.set(key, row)
+      memo.set(valueKey, row)
     }
     row[left] = value
     return value
   }
 
   /** A fourteen-tile node: choose a discard, or take the win. */
-  function choose(drawn: TileId, left: number): Value {
+  function choose(drawn: TileId, left: number, aka: number): Value {
     if (shanten(hand) === -1) {
-      const points = priceWin(hand, drawn, opts.scoring, caches.scores)
+      const points = priceWin(hand, drawn, opts.scoring, caches.scores, aka)
       // legality is the same two-part test `round.ts` applies: `decompose()` non-empty is the
       // shape, `scoreHand` returning null is "no yaku". Without a scoring context the model can
       // only see the shape, and says so by leaving `score` undefined
@@ -299,8 +306,9 @@ function solve(
     }
     let best: Value | null = null
     for (const discard of candidates) {
+      const remainingAka = akaAfterDiscard(hand, aka, discard)
       removeTile(hand, discard)
-      const child = draw(left - 1)
+      const child = draw(left - 1, remainingAka)
       addTile(hand, discard)
       if (best === null || rank(child) > rank(best)) best = child
     }
@@ -316,7 +324,7 @@ function solve(
     }
   }
 
-  const root = draw(draws)
+  const root = draw(draws, knownAka)
   const priced = opts.scoring !== undefined
   return {
     soloWin: root.win,
@@ -334,15 +342,16 @@ function priceWin(
   winTile: TileId,
   scoring: ScoringContext | undefined,
   cache: Map<string, number | null>,
+  aka: number,
 ): number | null {
   if (!scoring) return 0
-  const key = `${winTile}:${handKey(hand)}`
+  const key = `${winTile}:${aka}:${handKey(hand)}`
   const cached = cache.get(key)
   if (cached !== undefined) return cached
   const concealed: ParsedTile[] = []
   for (let id = 0; id < NUM_TILE_TYPES; id++) {
-    // the DP draws at kind level and never sees redness, so expected score comes out slightly low
-    for (let n = 0; n < hand.counts[id]; n++) concealed.push({ id, red: false })
+    const red = aka !== 0 && (aka & akaBit(id)) !== 0
+    for (let n = 0; n < hand.counts[id]; n++) concealed.push({ id, red: red && n === 0 })
   }
   const result = scoreHand({
     concealed,
