@@ -52,6 +52,8 @@ imports no game logic. Both rules are load-bearing.
 
 ### Engine (`src/core/`) — pure TypeScript, zero dependencies, no React
 
+- Seven pairs returns early in `detectYaku`. Keep last-tile yaku in the shared win-context
+  check so both seven pairs and a standard hand receive them.
 - Which physical copies a seat holds is **stored, not inferred**. `PlayerState.concealed`
   (`round.ts`) is the hand as held, redness included, sorted **except for its last element** while
   `PlayerState.drawn` is set — appending the 14th rather than sorting it in is what tells a discard

@@ -330,6 +330,30 @@ describe('useScoringRound', () => {
     expect(result.current.round).toBeNull()
   })
 
+  it.each([
+    { flags: '', extraYaku: [], answer: { han: 2, points: 1600 } },
+    { flags: 'houtei', extraYaku: ['houtei'], answer: { han: 3, points: 3200 } },
+    {
+      flags: 'tsumo',
+      extraYaku: ['menzenTsumo'],
+      answer: { han: 3, pointsMain: 800, pointsFromDealer: 1600 },
+    },
+    {
+      flags: 'tsumo-haitei',
+      extraYaku: ['menzenTsumo', 'haitei'],
+      answer: { han: 4, pointsMain: 1600, pointsFromDealer: 3200 },
+    },
+  ])('grades seven pairs with win flags "$flags"', async ({ flags, extraYaku, answer }) => {
+    // South wins on the red dragon; no flush, dora, or standard-hand interpretation.
+    const params = new URLSearchParams({ hand: '1144m6699p2255s77z', win: '7z', seat: 'S', flags })
+    const result = await deal(decodeScoringUrl(params))
+    expect(new Set(result.current.actual!.yaku.map((y) => y.name))).toEqual(
+      new Set(['chiitoitsu', ...extraYaku]),
+    )
+    act(() => result.current.check({ ...answer, fu: 25 }))
+    expect(result.current.lastResult?.correct).toBe(true)
+  })
+
   // regression: a link (or a rewind, which pushes the same params) named exactly one hand, and
   // `next()` used to keep re-posing it forever because the pinned branch had no handIndex guard
   it('next() moves off a pinned situation onto a freshly generated hand', async () => {

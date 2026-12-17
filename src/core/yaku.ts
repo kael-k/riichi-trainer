@@ -140,7 +140,7 @@ export function detectYaku(
 
   if (arrangement.kind === 'chiitoi') {
     const yaku: YakuHit[] = [{ name: 'chiitoitsu', han: 2 }]
-    pushRiichiTsumoEdge(yaku, ctx, true)
+    pushSharedContextYaku(yaku, ctx, true)
     if (arrangement.pairs.every((t) => !isTerminalOrHonor(t))) yaku.push({ name: 'tanyao', han: 1 })
     const suits = suitsUsed(arrangement.pairs)
     if (suits.size === 1 && !suits.has('z')) yaku.push({ name: 'chinitsu', han: 6 })
@@ -202,8 +202,7 @@ export function detectYaku(
   if (yakuman.length > 0) return { yaku: [], yakuman }
 
   const yaku: YakuHit[] = []
-  pushRiichiTsumoEdge(yaku, ctx, menzen)
-  if (ctx.haitei || ctx.houtei) yaku.push({ name: ctx.tsumo ? 'haitei' : 'houtei', han: 1 })
+  pushSharedContextYaku(yaku, ctx, menzen)
   if (ctx.rinshan) yaku.push({ name: 'rinshan', han: 1 })
   if (ctx.chankan) yaku.push({ name: 'chankan', han: 1 })
 
@@ -310,10 +309,11 @@ export function detectYaku(
   return { yaku, yakuman: [] }
 }
 
-function pushRiichiTsumoEdge(yaku: YakuHit[], ctx: WinContext, menzen: boolean): void {
+function pushSharedContextYaku(yaku: YakuHit[], ctx: WinContext, menzen: boolean): void {
   if (menzen && ctx.doubleRiichi) yaku.push({ name: 'doubleRiichi', han: 2 })
   else if (menzen && ctx.riichi) yaku.push({ name: 'riichi', han: 1 })
   if (menzen && (ctx.riichi || ctx.doubleRiichi) && ctx.ippatsu)
     yaku.push({ name: 'ippatsu', han: 1 })
   if (menzen && ctx.tsumo) yaku.push({ name: 'menzenTsumo', han: 1 })
+  if (ctx.haitei || ctx.houtei) yaku.push({ name: ctx.tsumo ? 'haitei' : 'houtei', han: 1 })
 }

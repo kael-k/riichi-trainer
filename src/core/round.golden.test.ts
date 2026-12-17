@@ -97,7 +97,8 @@ const GOLDEN: Record<string, [yonma: string, sanma: string]> = {
   'golden-5': ['2a79119f8bea1b22', '427c24dfbe769e35'],
   'golden-6': ['3173e588cf15f213', '482da96e1005e2f2'],
   'golden-7': ['eca7cd5f289ec8ab', 'c084f7e39a10b5cb'],
-  'golden-8': ['37046f5637bdbdff', '83a2858e78f656cb'],
+  // The same last draw wins; seven pairs now records haitei (6→7 han, still 12,000 total).
+  'golden-8': ['5c1695a5d9b12ee6', '83a2858e78f656cb'],
   'golden-9': ['d4813c6b02bcfeff', '31bd8844e96fcaf6'],
   'golden-10': ['939714d757dc4101', 'f0faef8cf752794a'],
   'golden-11': ['1d199abe707275f6', '75c57dcccef83fe7'],
