@@ -46,12 +46,16 @@ import {
 } from './tiles'
 import {
   completeWall,
+  dealtIndices,
   dealtSeat,
   DEAD_WALL_SIZE,
+  fullWallSize,
   INITIAL_HAND_SIZE,
   TILES_PER_KIND,
+  validateWall,
   wallWithHand,
   wallWithHands,
+  wallWithPinned,
 } from './wall'
 
 /** The pending claim as a reaction to a discard, which is what every claim in this file is —
@@ -1493,6 +1497,79 @@ describe("a manual seat's own tsumo", () => {
     // `rinshan: false` for as long as no replacement was ever win-checked at all
     expect(state.win?.ctx.rinshan).toBe(true)
     expect(state.win?.score.yaku.map((y) => y.name)).toContain('rinshan')
+  })
+})
+
+describe('last-wall win yaku', () => {
+  const options: RoundOptions = {
+    ...YONMA,
+    aka: false,
+    claims: true,
+    algorithms: manual(0, 1, 2, 3),
+  }
+
+  function lastTurns(replacementWins: boolean) {
+    // East can kan its 1m on the penultimate draw. South waits on the same 1p that
+    // completes East's replacement tsumo; no other 1p can be discarded earlier.
+    const pinned = new Map<number, ParsedTile>()
+    for (const [seat, hand] of ['111456789m1122p', '234m1p123456789s'].entries()) {
+      const slots = dealtIndices(seat, 4)
+      parseTenhou(hand).forEach((tile, i) => pinned.set(slots[i], tile))
+    }
+    const end = fullWallSize(false)
+    const lastLive = end - DEAD_WALL_SIZE - 1
+    const [oneMan, onePin, north, east, west] = parseTenhou('1m1p413z')
+    pinned.set(lastLive - 1, oneMan)
+    pinned.set(lastLive, replacementWins ? north : onePin)
+    pinned.set(end - 1, replacementWins ? onePin : north)
+    // Neither the starting nor the kan-dora indicator gives either player bonus han.
+    pinned.set(lastLive + 1 + 8, east)
+    pinned.set(lastLive + 1 + 6, west)
+    const wall = wallWithPinned(pinned, false, false, 'last-wall-yaku')
+    expect(validateWall(wall, 4, false)).toBeNull()
+    const state = createRound(wall, 4, options)
+    const drawsRemaining = replacementWins ? 2 : 1
+    while (state.liveWall.length > drawsRemaining) {
+      beginTurn(state, options, true)
+      const tile = state.players[state.seat].drawn
+      expect(tile).toBeDefined()
+      finishTurn(state, options, { tile: tile!, fromDrawn: true })
+      while (state.claim) answerClaim(state, options, { kind: 'pass' })
+    }
+    beginTurn(state, options)
+    return state
+  }
+
+  it('scores a late kan replacement win as rinshan, not haitei', () => {
+    const state = lastTurns(true)
+    expect(state.liveWall).toHaveLength(1)
+    expect(callAnkan(state, options, 0, MAN).map((e) => e.kind)).toEqual(['ankan', 'draw'])
+    expect(state.liveWall).toHaveLength(0) // the last live tile backfilled the dead wall
+    expect(answerClaim(state, options, { kind: 'tsumo' }).map((e) => e.kind)).toEqual(['win'])
+    expect(state.win?.ctx).toMatchObject({ rinshan: true, haitei: false, houtei: false })
+    expect(state.win?.score.yaku.map((y) => y.name)).toEqual(['menzenTsumo', 'rinshan'])
+    expect(state.win?.score).toMatchObject({ han: 2, fu: 70, payments: { total: 6900 } })
+  })
+
+  it('still scores houtei on the final discard after a replacement draw', () => {
+    const state = lastTurns(true)
+    callAnkan(state, options, 0, MAN)
+    expect(state.claim?.kind).toBe('win')
+    answerClaim(state, options, { kind: 'pass' })
+    finishTurn(state, options, { tile: state.players[0].drawn!, fromDrawn: true })
+    expect(state.claim).toMatchObject({ kind: 'discard', seat: 1 })
+    answerClaim(state, options, { kind: 'ron' })
+    expect(state.win?.ctx).toMatchObject({ rinshan: false, haitei: false, houtei: true })
+    expect(state.win?.score.yaku.map((y) => y.name)).toContain('houtei')
+  })
+
+  it('still scores haitei on the last ordinary live-wall draw', () => {
+    const state = lastTurns(false)
+    expect(state.liveWall).toHaveLength(0)
+    expect(state.claim).toMatchObject({ kind: 'win', seat: 1 })
+    answerClaim(state, options, { kind: 'tsumo' })
+    expect(state.win?.ctx).toMatchObject({ rinshan: false, haitei: true, houtei: false })
+    expect(state.win?.score.yaku.map((y) => y.name)).toContain('haitei')
   })
 })
 
