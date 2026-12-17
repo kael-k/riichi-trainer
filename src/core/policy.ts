@@ -150,10 +150,15 @@ export function waits(hand: Hand, sanma: boolean): TileId[] {
   return shanten(hand) === 0 ? improvingTiles(hand, sanma) : []
 }
 
-/** Furiten: one of your own discards would have won the hand, so you may no longer ron (tsumo
- *  stays legal). Callers add temporary furiten — passing on a winning discard — on top. */
-export function isFuriten(waitTiles: TileId[], river: RiverTile[]): boolean {
-  return river.some((t) => waitTiles.includes(t.id))
+/** Discard furiten: any of the seat's own past discards completes its current hand, even when
+ *  another seat called that tile. Read the full discard history, not the visible river. Callers
+ *  add temporary furiten (passing on a winning discard) separately. Tsumo is unaffected. */
+export function isFuriten(
+  waitTiles: readonly TileId[],
+  seat: number,
+  discards: readonly { seat: number; tile: RiverTile }[],
+): boolean {
+  return discards.some((d) => d.seat === seat && waitTiles.includes(d.tile.id))
 }
 
 /** Distinct terminals and honours held — the count kyuushu kyuuhai is measured in. Kinds, not

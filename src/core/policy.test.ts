@@ -10,7 +10,7 @@ import {
   shantenAfterCall,
   waits,
 } from './policy'
-import { HONOR, MAN, NUM_TILE_TYPES, parseTenhou, PIN, type TileId } from './tiles'
+import { HONOR, MAN, NUM_TILE_TYPES, parseTenhou, PIN } from './tiles'
 
 const NONE = new Uint8Array(NUM_TILE_TYPES)
 const EAST = HONOR
@@ -70,12 +70,19 @@ describe('waits and furiten', () => {
     expect(waits(handFromTenhou('123456789m134p'), false)).toEqual([])
   })
 
-  it('is furiten when any wait already sits in your own river', () => {
+  it('only counts the seat’s own discards for furiten', () => {
     const hand = handFromTenhou('123456789m1122p')
     const w = waits(hand, false)
-    expect(isFuriten(w, [])).toBe(false)
-    expect(isFuriten(w, parseTenhou('9s'))).toBe(false)
-    expect(isFuriten(w, [{ id: w[0] as TileId, red: false }])).toBe(true)
+    const [oddTile] = parseTenhou('9s')
+    const [waitTile] = parseTenhou('1p')
+    expect(isFuriten(w, 0, [])).toBe(false)
+    expect(
+      isFuriten(w, 0, [
+        { seat: 0, tile: oddTile },
+        { seat: 1, tile: waitTile },
+      ]),
+    ).toBe(false)
+    expect(isFuriten(w, 0, [{ seat: 0, tile: waitTile }])).toBe(true)
   })
 })
 

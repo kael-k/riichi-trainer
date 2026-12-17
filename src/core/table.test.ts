@@ -336,9 +336,9 @@ describe('seatRead', () => {
     expect(read.furiten).toBe(false)
   })
 
-  it('reads furiten for a seat tenpai on a tile sitting in its own river', () => {
+  it('reads furiten from an own discard no longer in the visible river', () => {
     const round = createRound(wall, 4, YONMA, 'seat-read-3')
-    round.players[1].river.push({ id: SOU + 1, red: false })
+    round.discards.push({ seat: 1, tile: { id: SOU + 1, red: false } })
     expect(seatRead(round, 1, false).furiten).toBe(true)
   })
 
@@ -386,10 +386,10 @@ describe('seatRead', () => {
 
     expect(seatRead(round, 1, false).waits.map((w) => w.tile)).toEqual([PIN, PIN + 1])
     // the 4p the union would have claimed as a wait
-    round.players[1].river.push({ id: PIN + 3, red: false })
+    round.discards.push({ seat: 1, tile: { id: PIN + 3, red: false } })
     expect(seatRead(round, 1, false).furiten).toBe(false)
     // and a real one still reads
-    round.players[1].river.push({ id: PIN, red: false })
+    round.discards.push({ seat: 1, tile: { id: PIN, red: false } })
     expect(seatRead(round, 1, false).furiten).toBe(true)
   })
 })

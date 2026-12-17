@@ -228,9 +228,10 @@ declared, **before any seat reacts**.
 **Furiten.** Ron legality lives in `tryWin` alone, and `claimOptions` offers `'ron'` only when
 `tryWin` returns a record — exactly one place can offer a furiten seat a ron, and it never does.
 
-- **Own-river** furiten reads **`seatWaits(player, sanma)`, never `waits` on the live hand**:
-  `waits` means its "13-tile hand" literally, so a hand mid-turn answers `0` and `improvingTiles`
-  probes fifteen. `seatWaits` removes `player.drawn` and puts it back.
+- **Discard furiten** compares the waits against the seat's entries in **`state.discards`**, not
+  the visible river: a tile moved into another seat's meld still causes furiten. On a live hand,
+  read **`seatWaits(player, sanma)`**, which removes `player.drawn` and restores it; calling
+  `waits` on fourteen tiles probes fifteen and can report waits from alternative discards.
 - **Temporary** furiten is `PlayerState.missedWin`, lifted in `finishTurn` on the seat's own
   **discard** — the end of the turn that clears it, not the draw that opens it.
 - It is `player.missedWin = !declaring && player.riichiAt !== undefined && player.missedWin`, **not

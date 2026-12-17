@@ -319,7 +319,7 @@ describe('genbutsu never lies (property, over generated matches)', () => {
         passed: thrown.slice(declaredAfter).map((t) => t.tile),
       }
       const waitTiles = waits(threatSeat.hand, false)
-      const furiten = isFuriten(waitTiles, threatSeat.river) || threatSeat.missedWin
+      const furiten = isFuriten(waitTiles, declaredAt, state.discards) || threatSeat.missedWin
 
       for (let seat = 0; seat < 4; seat++) {
         if (seat === declaredAt) continue
