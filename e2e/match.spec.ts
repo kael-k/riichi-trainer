@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
 /**
@@ -96,4 +97,33 @@ test('an old /lab situation link lands on /match with its query intact', async (
   await expect(page).toHaveURL((url) => url.pathname === '/match' && url.search === search)
   await expect(page.getByTestId('board').first()).toBeVisible()
   expect(errors).toEqual([])
+})
+
+test('a loaded kiriage mangan shows the recorded payment in the website log', async ({ page }) => {
+  const source = JSON.parse(readFileSync(FIXTURE, 'utf8'))
+  const round = source.log[4]
+  // This actual Tenhou hand is 4 han / 30 fu with one honba. Raise its 7,700 + 300
+  // to 8,000 + 300 using only the standard label and payment fields.
+  round[16][1] = [8300, 0, 0, -8300]
+  round[16][2][3] = '満貫8000点'
+  const payload = Buffer.from(JSON.stringify({ ...source, log: [round] }))
+  await page.goto('/match')
+  await page
+    .getByLabel('Load a game')
+    .setInputFiles({ name: 'kiriage.json', mimeType: 'application/json', buffer: payload })
+  await expect(position(page)).toHaveText(/^East 4 · 1 honba · 0\/\d+$/)
+  await page.locator('input[type="range"]:visible').focus()
+  await page.keyboard.press('End')
+  await expect(position(page)).toHaveText(/ · (\d+)\/\1$/)
+
+  if (!(await page.getByTestId('session-panel').count())) {
+    await page.getByRole('button', { name: 'Show log' }).click()
+  }
+  const log = page.getByTestId('session-panel').or(page.getByTestId('log-drawer'))
+  await expect(log.getByText('East 4 · 1: S wins off E')).toBeVisible()
+  await expect(log.getByText(/settles this round differently/)).toHaveCount(0)
+  const result = log.getByRole('listitem').filter({ hasText: 'East 4 · 1: S wins off E' })
+  await result.getByRole('button', { name: 'Show detail' }).click()
+  await expect(result.getByText('Mangan', { exact: true })).toBeVisible()
+  await expect(result.getByText(/8,300/)).toHaveCount(2)
 })

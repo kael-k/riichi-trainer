@@ -198,12 +198,20 @@ const YAKUMAN_LABEL: Record<YakumanName, string> = {
   suukantsu: 'Suukantsu',
 }
 
-function scoreString(score: ScoreResult, tsumo: boolean, dealer: boolean): string {
+/** Tenhou prints the hand's base payout here; the result deltas carry honba and the sticks.
+ *  A zero honba also lets the importer recognize older app exports whose label included it. */
+export function tenhouScoreLabel(
+  score: ScoreResult,
+  tsumo: boolean,
+  dealer: boolean,
+  honba: number,
+): string {
   const head = score.limit ? LIMIT_LABEL[score.limit] : `${score.fu}符${score.han}飜`
-  if (!tsumo) return `${head}${score.payments.main}点`
+  const main = score.payments.main - honba * (tsumo ? 100 : 300)
+  if (!tsumo) return `${head}${main}点`
   return dealer
-    ? `${head}${score.payments.main}点∀`
-    : `${head}${score.payments.main}-${score.payments.fromDealer}点`
+    ? `${head}${main}点∀`
+    : `${head}${main}-${score.payments.fromDealer! - honba * 100}点`
 }
 
 function yakuLines(score: ScoreResult): string[] {
@@ -225,7 +233,13 @@ function buildResult(state: RoundState, deltas: number[]): unknown[] {
     return [
       '和了',
       pad4(deltas, 0),
-      [win.seat, from, win.seat, scoreString(win.score, tsumo, dealer), ...yakuLines(win.score)],
+      [
+        win.seat,
+        from,
+        win.seat,
+        tenhouScoreLabel(win.score, tsumo, dealer, state.match.honba),
+        ...yakuLines(win.score),
+      ],
     ]
   }
   if (state.ended === 'exhaustive') return ['流局', pad4(deltas, 0)]
