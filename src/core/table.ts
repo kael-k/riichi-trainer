@@ -635,11 +635,11 @@ export function actionStats(job: StatsJob): ActionStats | null {
 
   const { call, from } = entry
   // the claim is still open, so the discard it hangs on is the last one made
-  const tile = core.round.discards.at(-1)!.tile.id
+  const tile = core.round.discards.at(-1)!.tile
   const chi = canChi(core.round, core.options, seat, from)
   if (
     core.options.noKuikae &&
-    !availableCalls(view.hand, tile, chi, view.calledKan, true).some(
+    !availableCalls(view.hand, tile.id, chi, view.calledKan, true).some(
       (legal) => legal.kind === call.kind && legal.from.join() === call.from.join(),
     )
   )
@@ -669,5 +669,5 @@ export function actionStats(job: StatsJob): ActionStats | null {
         passValue: pass.ev,
       }
   }
-  return { kind: 'call', models, policy, efficiency: callShape(view, tile, call) }
+  return { kind: 'call', models, policy, efficiency: callShape(view, tile.id, call) }
 }

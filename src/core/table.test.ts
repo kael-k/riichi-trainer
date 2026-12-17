@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { ALGORITHMS } from './algorithm'
 import { assessDiscards } from './danger'
 import { evaluateDiscards } from './efficiency'
+import { rankCalls } from './ev'
+import { EV_MODELS } from './evModel'
 import { tileCount } from './hand'
 import { createMatch } from './match'
 import {
@@ -19,7 +21,7 @@ import { importTenhou } from './tenhouImport'
 import { tenhouTile } from './tenhouLog'
 import convlog from './testdata/convlog.json'
 import openRead from './testdata/houou-open-read.json'
-import { NUM_TILE_TYPES, parseTenhou, PIN, SOU } from './tiles'
+import { MAN, NUM_TILE_TYPES, parseTenhou, PIN, SOU } from './tiles'
 import { DEAD_WALL_SIZE, INITIAL_HAND_SIZE, wallWithHands } from './wall'
 import {
   actingSeat,
@@ -572,7 +574,7 @@ describe('actionStats', () => {
       const view = seatView(core.round, core.options, made.seat)
       const call = ALGORITHMS.ev.call(
         view,
-        core.round.discards.at(-1)!.tile.id,
+        core.round.discards.at(-1)!.tile,
         canChi(core.round, core.options, made.seat, made.from),
       )
       expect(actionStats(request)?.policy).toMatchObject({
@@ -582,6 +584,61 @@ describe('actionStats', () => {
         source: 'reference',
       })
     }
+  })
+
+  it('counts a publicly offered red five in both live and replay Houou call pricing', () => {
+    const options: RoundOptions = {
+      ...YONMA,
+      calledKan: true,
+      noKuikae: true,
+      algorithms: ['efficiency', 'efficiency', 'ev'],
+      ev: [
+        { model: 'statistical', objective: 'placement' },
+        { model: 'statistical', objective: 'placement' },
+        { model: 'houou', objective: 'placement' },
+      ],
+    }
+    // East 1, seat 2 holds 667m666678p408s7z as seat 1 throws a red 5m.
+    const { state } = playRound(
+      'houou-fresh-red-calls-23',
+      4,
+      options,
+      (event) => event.kind === 'discard' && event.seat === 1 && event.tile.red,
+    )
+    const chi = { kind: 'chi', from: [MAN + 5, MAN + 6] }
+    const round = { match: options.match, wall: state.wall, log: state.log }
+    const at = round.log.length - 1
+    expect(round.log[at]).toEqual({ kind: 'call', seat: 2, from: 1, call: chi })
+    expect(state.players[2].melds[0]).toEqual({ kind: 'chi', tiles: parseTenhou('067m') })
+
+    const replay = replayTo(round, rules, at)
+    const view = seatView(replay.round, replay.options, 2)
+    const red = replay.round.discards.at(-1)!.tile
+    const plain = { id: red.id, red: false }
+    const houou = { model: EV_MODELS.houou, objective: 'placement' as const }
+    const withRed = rankCalls(view, red, true, houou)
+    const withPlain = rankCalls(view, plain, true, houou)
+    expect(withRed[0].call).toEqual(chi)
+    expect(withPlain[0].call).toBeNull()
+    expect(withRed.find((row) => row.call === null)).toEqual(withPlain[0])
+    const statistical = { ...houou, model: EV_MODELS.statistical }
+    expect(rankCalls(view, red, true, statistical)).toEqual(
+      rankCalls(view, plain, true, statistical),
+    )
+
+    const stats = actionStats({ round, rules, at, hououObjective: 'placement' })
+    const call = rankCalls(view, red, true, { model: EV_MODELS.houou })[0]
+    expect(stats?.policy).toMatchObject({
+      source: 'live',
+      kind: 'reaction',
+      call: chi,
+      bestCallValue: withRed[0].ev,
+      passValue: withPlain[0].ev,
+    })
+    expect(stats?.models.find((model) => model.model === 'houou')).toMatchObject({
+      call: call.ev,
+      best: { call: chi, ev: call.ev },
+    })
   })
 
   it('explains the public read on the dealer in H4 without attributing it to statistics', () => {

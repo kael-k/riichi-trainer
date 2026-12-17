@@ -67,7 +67,7 @@ describe('ALGORITHMS.tsumogiri', () => {
       tile: parseTenhou('9s')[0].id,
       fromDrawn: true,
     })
-    expect(ALGORITHMS.tsumogiri.call(view, parseTenhou('1m')[0].id, true)).toBeNull()
+    expect(ALGORITHMS.tsumogiri.call(view, parseTenhou('1m')[0], true)).toBeNull()
     expect(ALGORITHMS.tsumogiri.riichi(view)).toBe(false)
     expect(ALGORITHMS.tsumogiri.win(view, { tile: parseTenhou('9s')[0], score: {} as never })).toBe(
       false,

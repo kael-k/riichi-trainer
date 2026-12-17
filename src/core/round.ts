@@ -1387,7 +1387,7 @@ function resolveReactions(
             : null
           : ALGORITHMS[caller.algorithm].call(
               seatView(state, options, other),
-              tile.id,
+              tile,
               canChi(state, options, other, discarder),
             )
       if (!call) continue

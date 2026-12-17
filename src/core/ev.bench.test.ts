@@ -53,7 +53,7 @@ function instrument() {
     call: (view: SeatView, tile, fromKamicha) => {
       tally.call++
       // the screen, run against unmodified production helpers: is there anything to price at all
-      const calls = availableCalls(view.hand, tile, fromKamicha, view.calledKan)
+      const calls = availableCalls(view.hand, tile.id, fromKamicha, view.calledKan)
       if (calls.length > 0) {
         tally.offered++
         if (shanten(view.hand) <= 2) tally.screened++

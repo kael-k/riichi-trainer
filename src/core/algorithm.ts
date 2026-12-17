@@ -152,14 +152,14 @@ export interface Algorithm {
    * the kind it chose and the one just drawn — advisory, not authoritative: `round.ts`'s own
    * `finishTurn` re-derives the river's actual tsumogiri flag from the tile it really discards,
    * since resolving *which* physical copy of a kind leaves (redness included) is `pickTile`'s
-   * job, not the algorithm's — an algorithm decides at the kind level and never sees redness.
+   * job, not the algorithm's — the discard action names a kind, not a physical copy.
    *
    * An action the engine would refuse is a no-op, not a throw: `callKita`/`callAnkan`/`callKakan`
    * each check their own legality and return nothing, and the loop falls through to a discard.
    */
   turn(view: SeatView): TurnAction
-  /** Someone else discarded `tile`: pon/chi it, or decline. */
-  call(view: SeatView, tile: TileId, fromKamicha: boolean): Call | null
+  /** Someone else publicly discarded this physical tile: pon/chi it, or decline. */
+  call(view: SeatView, tile: ParsedTile, fromKamicha: boolean): Call | null
   /** The discard just made reaches tenpai and riichi is legal: declare? */
   riichi(view: SeatView): boolean
   /** A legal, scored win is on the table: take it? */
@@ -209,7 +209,7 @@ const efficiency: Algorithm = {
     chooseCall(
       view.hand,
       view.melds,
-      tile,
+      tile.id,
       fromKamicha,
       view.prevalentWind,
       view.seatWind,

@@ -146,7 +146,7 @@ describe('Houou open threats', () => {
       }),
     )
     expect(call.ev).toBeLessThan(quiet.find((row) => row.call?.kind === 'chi')!.ev)
-    expect(ALGORITHMS.ev.call(view, id('4s'), true)?.kind).toBe('chi')
+    expect(ALGORITHMS.ev.call(view, parseTenhou('4s')[0], true)?.kind).toBe('chi')
   })
 
   it('does not change the statistical ranking or fold result on the same visible board', () => {

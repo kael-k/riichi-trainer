@@ -377,11 +377,12 @@ export interface CallEv {
  */
 export function rankCalls(
   view: SeatView,
-  tile: TileId,
+  offered: ParsedTile | TileId,
   fromKamicha: boolean,
   opts: EvOptions = {},
 ): CallEv[] {
-  const calls = availableCalls(view.hand, tile, fromKamicha, view.calledKan, view.noKuikae)
+  const tile = typeof offered === 'number' ? { id: offered, red: false } : offered
+  const calls = availableCalls(view.hand, tile.id, fromKamicha, view.calledKan, view.noKuikae)
   // nothing to weigh, and no reason to pay for a pass nobody asked about
   if (calls.length === 0) return []
 
@@ -389,7 +390,7 @@ export function rankCalls(
   const priced: CallEv[] = [{ call: null, ...branchEv(view, opts) }]
   for (const call of calls) {
     if (
-      shantenAfterCall(view.hand, call, view.noKuikae ? kuikaeDiscards(tile, call) : undefined) >
+      shantenAfterCall(view.hand, call, view.noKuikae ? kuikaeDiscards(tile.id, call) : undefined) >
       current
     )
       continue
@@ -425,11 +426,11 @@ export function rankCalls(
  *  taken back, so a branch worth exactly as much is not worth the commitment. */
 export function bestCall(
   view: SeatView,
-  tile: TileId,
+  offered: ParsedTile | TileId,
   fromKamicha: boolean,
   opts: EvOptions = {},
 ): Call | null {
-  return choosePricedCall(rankCalls(view, tile, fromKamicha, opts))
+  return choosePricedCall(rankCalls(view, offered, fromKamicha, opts))
 }
 
 /** The live seat and replay use the same strict comparison (ties prefer passing). */
@@ -497,13 +498,17 @@ function first(row: CallEv): number {
  * is not — a kan flips an indicator nobody can see yet — which is the first ceiling `rankCalls`
  * states.
  *
- * The statistical branch stays counts-only. In Houou, a known red from our hand moves into the
- * meld instead of disappearing from the price or being counted in both places. This interface
- * supplies only the kind of the offered discard, not whether that copy is itself red.
+ * The statistical branch stays counts-only. Houou includes the known red from a public discard
+ * and carries over any red copies spent from our own hand, just like the engine's actual meld.
  */
-function afterCall(view: SeatView, call: Call, tile: TileId, physicalCopies: boolean): SeatView {
+function afterCall(
+  view: SeatView,
+  call: Call,
+  tile: ParsedTile,
+  physicalCopies: boolean,
+): SeatView {
   const counts = Uint8Array.from(view.hand.counts)
-  const tiles: ParsedTile[] = [{ id: tile, red: false }]
+  const tiles: ParsedTile[] = [{ id: tile.id, red: physicalCopies && tile.red }]
   const concealed = physicalCopies && knownAka(view.concealed) !== 0 ? [...view.concealed] : null
   for (const id of call.from) {
     counts[id]--
@@ -515,7 +520,7 @@ function afterCall(view: SeatView, call: Call, tile: TileId, physicalCopies: boo
   const meld: Meld = { kind: call.kind, tiles }
   return Object.create(view, {
     forbiddenDiscards: {
-      value: view.noKuikae ? kuikaeDiscards(tile, call) : undefined,
+      value: view.noKuikae ? kuikaeDiscards(tile.id, call) : undefined,
       enumerable: true,
     },
     hand: { value: { counts, melds: view.hand.melds + 1 }, enumerable: true },
