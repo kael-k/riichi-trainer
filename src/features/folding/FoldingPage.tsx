@@ -263,7 +263,12 @@ export function FoldingPage() {
 
   if (round.loading || round.failed) {
     return (
-      <BoardStage title={t('trainer.folding.title')} app="folding" settings={settingsRows}>
+      <BoardStage
+        title={t('trainer.folding.title')}
+        app="folding"
+        settings={settingsRows}
+        onLogOpen={round.setLogPaused}
+      >
         <div className="flex flex-col items-center gap-4">
           <p className="text-center text-neutral-500">
             {t(round.failed ? 'folding.noHand' : 'folding.dealing')}
@@ -385,7 +390,7 @@ export function FoldingPage() {
       app="folding"
       intro={{ text: t('trainer.folding.intro'), wikiUrl: TRAINER_WIKI.folding }}
       settings={settingsRows}
-      onLogOpen={(open) => open !== round.paused && round.togglePause()}
+      onLogOpen={round.setLogPaused}
       status={
         <>
           <Timer elapsedNow={round.elapsedNow} running={round.running} />
