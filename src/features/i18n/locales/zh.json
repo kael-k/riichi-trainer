@@ -317,6 +317,7 @@
     "honbaCount_other": "{{count}}本场",
     "tsumo": "自摸",
     "ron": "荣和",
+    "noIppatsu": "无一发",
     "flags": {
       "riichi": "立直",
       "doubleRiichi": "双立直",

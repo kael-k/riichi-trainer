@@ -170,6 +170,65 @@ describe('scoreHand', () => {
     expect(result.yaku.some((y) => y.name === 'chiitoitsu')).toBe(true)
   })
 
+  it.each([
+    { tsumo: false, total: 32000 },
+    { tsumo: true, total: 32000 },
+  ])('scores seven honor pairs as all honors (tsumo: $tsumo)', ({ tsumo, total }) => {
+    const result = scoreHand({
+      concealed: parseTenhou('11223344556677z'),
+      melds: [],
+      ctx: ctx({ winTile: HONOR + 6, seat: HONOR + 1, tsumo, riichi: true, ippatsu: true }),
+      doraIndicators: [HONOR + 5],
+      uraIndicators: [HONOR + 2],
+      kita: 0,
+      rules: NO_RULES,
+    })
+    expect(result).toMatchObject({
+      han: 13,
+      limit: 'yakuman',
+      yakuman: ['tsuuiisou'],
+      yaku: [],
+      dora: { dora: 2, ura: 2, aka: 0, kita: 0 },
+      payments: { total },
+    })
+  })
+
+  it('keeps the ordinary chiitoitsu and honroutou reading with terminals from different suits', () => {
+    const result = scoreHand({
+      concealed: parseTenhou('11m99p1122334455z'),
+      melds: [],
+      ctx: ctx({ winTile: HONOR + 4, seat: HONOR + 1 }),
+      doraIndicators: [],
+      uraIndicators: [],
+      kita: 0,
+      rules: NO_RULES,
+    })
+    expect(result).toMatchObject({
+      han: 4,
+      fu: 25,
+      yakuman: [],
+      yaku: [
+        { name: 'chiitoitsu', han: 2 },
+        { name: 'honroutou', han: 2 },
+      ],
+      payments: { total: 6400 },
+    })
+  })
+
+  it('still stacks all honors with the other yakuman in a standard hand', () => {
+    const result = scoreHand({
+      concealed: parseTenhou('11122233344455z'),
+      melds: [],
+      ctx: ctx({ winTile: HONOR + 4, seat: HONOR + 1 }),
+      doraIndicators: [],
+      uraIndicators: [],
+      kita: 0,
+      rules: NO_RULES,
+    })
+    expect(result?.yakuman).toEqual(['suuankou', 'daisuushii', 'tsuuiisou'])
+    expect(result?.payments.total).toBe(96000)
+  })
+
   it('kiriage mangan rounds exactly 4han/30fu up to a flat mangan, nothing else', () => {
     // open hand: pon 222s (0 han, 2 fu) + closed chun triplet (1 han yakuhai, 8 fu, honor) +
     // a complete man run + a ryanmen-won pin run (0 fu each, non-overlapping so the winning
@@ -219,6 +278,53 @@ describe('scoreHand', () => {
       expect(result.dora.dora).toBe(bonus)
       expect(result.dora.ura).toBe(bonus)
       expect(result.payments.total).toBe(bonus ? 12000 : 2000)
+    },
+  )
+
+  it.each([
+    { riichi: false, doubleRiichi: false, expectedUra: 0 },
+    { riichi: true, doubleRiichi: false, expectedUra: 3 },
+    { riichi: false, doubleRiichi: true, expectedUra: 3 },
+  ])(
+    'counts held and extracted North for indicated dora ($riichi/$doubleRiichi)',
+    ({ riichi, doubleRiichi, expectedUra }) => {
+      const result = scoreHand({
+        // The held and extracted Norths are dora for each West indicator.
+        // The held pair preserves pinfu for this seat, even with no declaration.
+        concealed: parseTenhou('123456p234789s44z'),
+        melds: [],
+        ctx: ctx({ winTile: PIN, riichi, doubleRiichi }),
+        doraIndicators: [HONOR + 2, HONOR + 2],
+        uraIndicators: [HONOR + 2],
+        kita: 1,
+        rules: { ...NO_RULES, sanma: true },
+      })
+      expect(result?.dora).toEqual({ dora: 6, aka: 0, ura: expectedUra, kita: 1 })
+    },
+  )
+
+  it.each([
+    { indicator: HONOR + 2, expected: 3900, dora: 1 },
+    { indicator: MAN, expected: 2000, dora: 0 },
+  ])(
+    'scores a sole extracted North against indicator $indicator',
+    ({ indicator, expected, dora }) => {
+      const result = scoreHand({
+        concealed: parseTenhou('12345556p234789s'),
+        melds: [],
+        ctx: ctx({ winTile: PIN, seat: HONOR + 1 }),
+        doraIndicators: [indicator],
+        uraIndicators: [],
+        kita: 1,
+        rules: { ...NO_RULES, sanma: true },
+      })
+      expect(result).toMatchObject({
+        han: 2 + dora,
+        fu: 30,
+        yaku: [{ name: 'pinfu', han: 1 }],
+        dora: { dora, aka: 0, ura: 0, kita: 1 },
+        payments: { total: expected },
+      })
     },
   )
 

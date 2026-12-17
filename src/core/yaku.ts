@@ -139,6 +139,9 @@ export function detectYaku(
   if (arrangement.kind === 'kokushi') return { yaku: [], yakuman: ['kokushi'] }
 
   if (arrangement.kind === 'chiitoi') {
+    // Seven distinct honor pairs qualify for all honors as well as the standard shape.
+    if (arrangement.pairs.every(isHonor)) return { yaku: [], yakuman: ['tsuuiisou'] }
+
     const yaku: YakuHit[] = [{ name: 'chiitoitsu', han: 2 }]
     pushSharedContextYaku(yaku, ctx, true)
     if (arrangement.pairs.every((t) => !isTerminalOrHonor(t))) yaku.push({ name: 'tanyao', han: 1 })
