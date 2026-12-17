@@ -220,6 +220,49 @@ describe('useScoringRound', () => {
     expect(result.current.lastResult?.correct).toBe(true)
   })
 
+  // Each pair straddles the mangan boundary: the lower-fu hand needs kiriage to reach it.
+  it.each([
+    ['hand=111m234567p23499s&win=9s&flags=riichi&dora=9m', 4, 40, false, true],
+    ['hand=111m234p23499s&melds=a9999p&win=4p&flags=riichi&dora=8s', 3, 70, false, true],
+    ['hand=234567m456678p33s&win=8p&flags=riichi&dora=3m', 4, 30, true, true],
+    ['hand=234567m456678p33s&win=8p&flags=riichi&dora=3m', 4, 30, false, false],
+    ['hand=111m234p23499s&melds=a5555p&win=4p&flags=riichi&dora=8s', 3, 60, true, true],
+    ['hand=111m234p23499s&melds=a5555p&win=4p&flags=riichi&dora=8s', 3, 60, false, false],
+  ] as const)(
+    'grades and logs the same fields for %s (%i han, %i fu, kiriage %s)',
+    async (query, han, fu, kiriageMangan, capped) => {
+      const result = await deal(decodeScoringUrl(new URLSearchParams(query)), {
+        ...FULL,
+        ignoreFuOnLimit: true,
+        kiriageMangan,
+      })
+      expect(result.current.actual).toMatchObject({ han, fu, limit: capped ? 'mangan' : undefined })
+      act(() => result.current.check({ han, points: capped ? 12000 : 11600 }))
+      expect(result.current.lastResult?.correct).toBe(capped)
+      const detail = useLog.getState().entries.at(-1)!.detail!
+      expect(detail.some((line) => line.params?.labelKey === 'scoring.fuLabel')).toBe(!capped)
+      expect(detail.some((line) => line.key === 'log.detail.fu')).toBe(true)
+    },
+  )
+
+  it('still grades fu on a limit hand when it is the only question or ignoring it is off', async () => {
+    const link = decodeScoringUrl(
+      new URLSearchParams('hand=234567m456678p33s&win=8p&flags=riichi&dora=2s'),
+    )
+    const solo = await deal(link, {
+      ...FULL,
+      testHan: false,
+      testPoints: false,
+      ignoreFuOnLimit: true,
+    })
+    expect(solo.current.actual).toMatchObject({ han: 5, fu: 30, limit: 'mangan' })
+    act(() => solo.current.check({}))
+    expect(solo.current.lastResult?.correct).toBe(false)
+    const all = await deal(link, FULL)
+    act(() => all.current.check({ han: 5, fu: 40, points: 12000 }))
+    expect(all.current.lastResult?.correct).toBe(false)
+  })
+
   it('grades the exact (pre-rounding) fu when exactFu is on', async () => {
     const result = await deal(fixtureWall('exact-seed'), { ...FULL, exactFu: true })
     const actual = result.current.actual!

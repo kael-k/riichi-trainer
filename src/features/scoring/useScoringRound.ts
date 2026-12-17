@@ -114,6 +114,16 @@ function situationFromWin(win: WinRecord, wall: ParsedTile[]): ScoringSituation 
   }
 }
 
+/** Fu to grade and show in the verdict, or undefined if not graded. The scorer knows about
+ *  natural and kiriage mangan below five han. Never skip the only question in a fu-only drill. */
+export function gradedFu(actual: ScoreResult, options: ScoringOptions): number | undefined {
+  if (!options.testFu) return undefined
+  if (actual.limit && options.ignoreFuOnLimit && (options.testHan || options.testPoints)) {
+    return undefined
+  }
+  return options.exactFu ? actual.fuExact : actual.fu
+}
+
 /** One graded field's line — your answer only when it was wrong, which is what picks the
  *  "you answered" phrasing at render (`formatLogEntry.ts`) *and* the error tone: the two say the
  *  same thing, so they are decided in the same place rather than derived twice. */
@@ -144,9 +154,8 @@ export function scoringDetail(
   const detail: LogDetail[] = []
   if (options.testHan) detail.push(fieldDetail('scoring.hanLabel', actual.han, answer.han))
 
-  const skipFu = options.ignoreFuOnLimit && actual.han >= 5
-  if (options.testFu && !skipFu) {
-    const expectedFu = options.exactFu ? actual.fuExact : actual.fu
+  const expectedFu = gradedFu(actual, options)
+  if (expectedFu !== undefined) {
     detail.push(fieldDetail('scoring.fuLabel', expectedFu, answer.fu))
   }
 
@@ -218,7 +227,7 @@ export function scoreDetail(actual: ScoreResult): LogDetail[] {
     detail.push(...han)
   }
 
-  // a limit hand's fu are never itemized (and never quizzed), so the section skips itself
+  // The breakdown explains the fu even when the answer was not graded.
   if (actual.fuItems.length > 0) {
     detail.push({ key: 'log.detail.fu', header: true })
     for (const item of actual.fuItems) {
@@ -412,9 +421,8 @@ export function useScoringRound(urlData: ScoringUrl, options: ScoringOptions) {
     const situationBefore = situationQuery()
 
     const correctHan = !options.testHan || answer.han === actual.han
-    const skipFu = options.ignoreFuOnLimit && actual.han >= 5
-    const expectedFu = options.exactFu ? actual.fuExact : actual.fu
-    const correctFu = !options.testFu || skipFu || answer.fu === expectedFu
+    const expectedFu = gradedFu(actual, options)
+    const correctFu = expectedFu === undefined || answer.fu === expectedFu
 
     const split = actual.payments.fromDealer !== undefined
     const correctPoints =

@@ -482,6 +482,9 @@ Other rules that hold across trainers:
   `buildWall`/`deal` skip 2m-8m via `inTileSet`, and `improvingTiles`/`ukeire`/`evaluateDiscards`
   take a `sanma` flag. **Sanma has no chi**: `round.ts#canChi` is the one `fromKamicha` every call
   reader is handed (manual prompt, AI seats, `actionStats`), never the bare seat arithmetic.
+- **The scoring trainer grades fu by `ScoreResult.limit`, not han.** Natural and kiriage mangan
+  can both be below five han. `gradedFu` drives the check, verdict and graded log fields, never
+  the input's visibility (which would give the answer away). Fu-only drills always grade fu.
 - **Kita is graded, not free**: it reuses north's own `evaluateDiscards` entry (`NORTH = HONOR + 3`)
   against `ranked[0]` with `isBestDiscard`. No special tie-break is needed.
 - **The table app (never solo) can grade a plain discard on the EV model instead of ukeire,

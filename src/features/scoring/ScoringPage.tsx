@@ -22,6 +22,7 @@ import { Verdict } from '../table/Verdict'
 import { decodeScoringUrl } from './scoringUrl'
 import { useUrlData } from '../situation/useUrlData'
 import {
+  gradedFu,
   useScoringRound,
   type Answer,
   type RoundResult,
@@ -57,12 +58,14 @@ function NumberField({
   label,
   step,
   autoFocus,
+  required,
   tight,
 }: {
   name: string
   label: string
   step?: number
   autoFocus?: boolean
+  required?: boolean
   tight?: boolean
 }) {
   return (
@@ -77,6 +80,7 @@ function NumberField({
         min={0}
         step={step}
         autoFocus={autoFocus}
+        required={required}
         inputMode="numeric"
         // `placeholder=" "`: `:placeholder-shown` is the only pure-CSS read of "this field is
         // empty", and it needs a placeholder to shadow
@@ -99,10 +103,8 @@ function verdictText(result: RoundResult, options: ScoringOptions, t: TFunction)
   const label = t(result.correct ? 'scoring.correctLabel' : 'scoring.wrongLabel')
   const parts: string[] = []
   if (options.testHan) parts.push(t('scoring.hanCount', { count: actual.han }))
-  const skipFu = options.ignoreFuOnLimit && actual.han >= 5
-  if (options.testFu && !skipFu) {
-    parts.push(t('scoring.fuCount', { count: options.exactFu ? actual.fuExact : actual.fu }))
-  }
+  const fu = gradedFu(actual, options)
+  if (fu !== undefined) parts.push(t('scoring.fuCount', { count: fu }))
   const split = actual.payments.fromDealer !== undefined
   if (options.testPoints) {
     parts.push(
@@ -246,6 +248,7 @@ export function ScoringPage() {
   const testsEnabled = [settings.testHan, settings.testFu, settings.testPoints].filter(
     Boolean,
   ).length
+  const fuOnly = settings.testFu && testsEnabled === 1
   const toggle = (key: keyof typeof settings, labelKey: string, disableWhenLast = false) => (
     <SettingRow label={t(labelKey)}>
       <input
@@ -265,7 +268,7 @@ export function ScoringPage() {
       {toggle('testPoints', 'scoring.settings.testPoints', true)}
       {toggle('table', 'scoring.settings.table')}
       {advanced && toggle('exactFu', 'scoring.settings.exactFu')}
-      {toggle('ignoreFuOnLimit', 'scoring.settings.ignoreFuOnLimit')}
+      {!fuOnly && toggle('ignoreFuOnLimit', 'scoring.settings.ignoreFuOnLimit')}
     </>
   )
 
@@ -404,7 +407,11 @@ export function ScoringPage() {
       {settings.testHan && (
         <NumberField name="han" label={t('scoring.hanLabel')} autoFocus tight={tight} />
       )}
-      {settings.testFu && <NumberField name="fu" label={t('scoring.fuLabel')} tight={tight} />}
+      {/* Never hide fu based on the score: that would reveal a limit before submission.
+          In a fu-only drill require an explicit answer, even when the expected fu is zero. */}
+      {settings.testFu && (
+        <NumberField name="fu" label={t('scoring.fuLabel')} tight={tight} required={fuOnly} />
+      )}
       {settings.testPoints && !split && (
         <NumberField name="points" label={singlePointsLabel} step={100} tight={tight} />
       )}
