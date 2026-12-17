@@ -4,17 +4,17 @@ import { GlossaryTerm } from '../../components/GlossaryTerm'
 import { BoardStage } from '../../components/tiles/BoardStage'
 import { Timer, TrainerToggles } from '../../components/TrainerControls'
 import { HandDisplay, River, Tile, WallDetails } from '../../components/tiles/Tile'
-import { hasLiveTileForMeld } from '../../core/policy'
 import { formatElapsedMs } from '../../lib/formatElapsed'
 import { useLogBack } from '../../lib/useLogBack'
 import { TRAINER_WIKI } from '../i18n/trainerLinks'
+import { KitaKanControls, kitaKanVisible } from '../table/KitaKanControls'
 import { Verdict } from '../table/Verdict'
 import { useAdvancedSettings } from '../settings/useAdvancedSettings'
 import { useSettings } from '../settings/settingsStore'
 import { decodeSituation, WINDS } from '../situation/urlCodec'
 import { useUrlData } from '../situation/useUrlData'
 import { efficiencyVerdictSeverity, efficiencyVerdictText } from '../efficiency/grade'
-import { NORTH, useEfficiencySoloRound, type SoloOptions } from './useEfficiencySoloRound'
+import { useEfficiencySoloRound, type SoloOptions } from './useEfficiencySoloRound'
 
 /** 1 lost out of 100 available reads as 99% accuracy; no graded choices yet reads as 100%. */
 function accuracy(lost: number, total: number): number {
@@ -38,18 +38,15 @@ export function EfficiencySoloPage() {
 
   const round = useEfficiencySoloRound(situation, options)
 
-  // tiles held four times (hand + the separated drawn tile) can be closed-kanned
-  const counts = new Map<number, number>()
-  for (const t of round.hand) counts.set(t.id, (counts.get(t.id) ?? 0) + 1)
-  if (round.drawn) counts.set(round.drawn.id, (counts.get(round.drawn.id) ?? 0) + 1)
-  const kanEligible = hasLiveTileForMeld(round.liveWall.length)
-    ? [...counts.entries()].filter(([, c]) => c === 4).map(([id]) => id)
-    : []
-  const hasNorth = options.sanma && round.hand.some((tile) => tile.id === NORTH)
-  // precise eligibility, not `options.sanma` alone — that stays true all game, so a broader
-  // check would float `BoardStage`'s positioned (`pointer-events-auto`) card over the board with
-  // nothing in it once neither applies, leaving an invisible dead zone over the felt
-  const showKitaKan = !round.finished && (hasNorth || kanEligible.length > 0)
+  const kitaKanProps = {
+    sanma: options.sanma,
+    hand: round.hand,
+    drawn: round.drawn,
+    canAct: !round.finished && round.actingPlayable && !round.snapshot?.claim,
+    wallLeft: round.liveWall.length,
+    onKita: round.kita,
+    onKan: round.kan,
+  }
 
   const { canBack, back } = useLogBack()
 
@@ -96,30 +93,9 @@ export function EfficiencySoloPage() {
       }
       chrome={<TrainerToggles {...toggles} />}
       controls={
-        showKitaKan && (
+        kitaKanVisible(kitaKanProps) && (
           <div className="flex flex-wrap items-center justify-center gap-2">
-            {hasNorth && (
-              <button
-                type="button"
-                onClick={round.kita}
-                className="flex min-h-11 w-fit items-center gap-1.5 rounded-lg border border-neutral-300 px-4 text-sm font-medium dark:border-neutral-700"
-              >
-                {t('efficiency.kitaButton')}
-              </button>
-            )}
-            {kanEligible.map((id) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => round.kan(id)}
-                className="flex min-h-11 w-fit items-center gap-1.5 rounded-lg border border-neutral-300 px-4 text-sm font-medium dark:border-neutral-700"
-              >
-                <span className="[--tile-w:calc(var(--tile-w-base)*0.6)]">
-                  <Tile id={id} />
-                </span>
-                {t('efficiency.kanButton')}
-              </button>
-            ))}
+            <KitaKanControls {...kitaKanProps} />
           </div>
         )
       }

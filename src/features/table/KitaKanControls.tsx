@@ -25,6 +25,8 @@ interface KitaKanControlsProps {
   /** Whether this seat's turn is actually live right now — the same guard each page already
    *  computes for its discard handler; this component makes no turn-order decision of its own. */
   canAct: boolean
+  /** A declared hand cannot extract a North from its locked shape. */
+  riichiLocked?: boolean
   /** Use the same live-wall limit as the engine. Kita does not use this kan limit. */
   wallLeft: number
   onKita: () => void
@@ -51,16 +53,24 @@ function kansOf({
   return kanOptions(counts, melds ?? [], melds !== undefined)
 }
 
+/** A manual turn must include a real draw, not the mandatory discard after pon. */
+type ControlState = Omit<KitaKanControlsProps, 'onKita' | 'onKan' | 'onKakan'>
+
+function kitaVisible({ sanma, canAct, hand, drawn, riichiLocked }: ControlState): boolean {
+  return (
+    sanma &&
+    canAct &&
+    drawn !== undefined &&
+    (drawn.id === NORTH || (!riichiLocked && hand.some((t) => t.id === NORTH)))
+  )
+}
+
 /** Whether `KitaKanControls` would render anything for these props — same contract as
  *  `manualControlsVisible`: a caller floating this in a positioned card must be able to tell an
  *  empty turn from a busy one before rendering the card at all. */
 // eslint-disable-next-line react-refresh/only-export-components
-export function kitaKanVisible(
-  props: Pick<KitaKanControlsProps, 'sanma' | 'hand' | 'drawn' | 'melds' | 'canAct' | 'wallLeft'>,
-): boolean {
-  if (!props.canAct) return false
-  if (props.sanma && props.hand.some((t) => t.id === NORTH)) return true
-  return kansOf(props).length > 0
+export function kitaKanVisible(props: ControlState): boolean {
+  return props.canAct && (kitaVisible(props) || kansOf(props).length > 0)
 }
 
 /**
@@ -70,18 +80,17 @@ export function kitaKanVisible(
  * offered only when the caller passes `melds`/`onKakan` — the match board alone.
  */
 export function KitaKanControls(props: KitaKanControlsProps) {
-  const { sanma, hand, onKita, onKan, onKakan } = props
+  const { onKita, onKan, onKakan } = props
   const { t } = useTranslation()
   if (!kitaKanVisible(props)) return null
 
   const kans = kansOf(props)
   const ankanIds = kans.filter((k) => k.kind === 'ankan').map((k) => k.tile)
   const kakanIds = kans.filter((k) => k.kind === 'kakan').map((k) => k.tile)
-  const hasNorth = sanma && hand.some((t) => t.id === NORTH)
 
   return (
     <>
-      {hasNorth && (
+      {kitaVisible(props) && (
         <button
           type="button"
           onClick={onKita}
