@@ -112,6 +112,9 @@ export function actionRow(
           kiriageMangan: options.kiriageMangan ?? false,
         },
         at,
+        ...(round.players[seat].algorithm === 'ev' && round.players[seat].ev.model === 'houou'
+          ? { hououObjective: round.players[seat].ev.objective }
+          : {}),
       },
     }),
   })

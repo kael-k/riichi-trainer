@@ -47,6 +47,24 @@ rather than trusted:
 Each line expands into its own terms, down to the individual wait hypotheses the deal-in figure was
 summed from, and that is why both layers underneath were built term-first rather than number-first.
 `/match`'s log shows the totals under each discard, once per model.
+These **points what-ifs** price every held discard as a push. They are not the playing bot's
+recommendation. A separate Houou policy line shows its actual shortlist-versus-fold decision
+under the live Houou seat's objective, or, on an imported game or another player's turn, a
+reference decision explicitly assuming placement. On a recorded meld it compares the best
+qualifying call with passing; a tie passes. A Tenhou log does not tell us which bot played
+or which unrecorded call offers it considered. No Houou recommendation is shown for sanma.
+Alongside these model choices, **raw tile efficiency** compares the logged discard to the
+best legal shape, or the best legal discard after a recorded chi/pon to passing. A daiminkan
+is shown before its unknown replacement draw. Shanten and unseen improving copies use the
+acting seat's public table and own tiles; “unseen” does not mean all copies are in the live
+wall or that an open hand has a yaku. Neither shape nor the statistical model infers hidden hands.
+
+For inferred open threats, the review names the opponent by wind, the observed meld count,
+any possible flush and estimated tenpai. For a discard, compare the estimated immediate ron
+risk on the tile played and on the Houou recommendation; under overlapping threats these are
+the shares attributed to each opponent, not independent probabilities. Loss if ron is a
+points estimate, even if the policy optimises placement. These are assumptions from public
+information, not knowledge of the opponent's tiles.
 
 ### A value is not an expectation
 
@@ -61,7 +79,7 @@ push was under-credited, quadratically worse the thinner the hand — hardest at
 which is the middle of the hand where the decisions are actually interesting, and it biased the whole
 decider toward folding.
 
-So the win term takes `score / soloWin`, the conditional value. The riichi decision reads the same
+So the win term takes `score / soloWin`, the conditional value. The statistical riichi decision reads the same
 helper for the same reason; the bug was invisible under the measured model, whose riichi uplift
 ignores the hand value it is handed, and showed only under the derived one.
 
@@ -200,6 +218,22 @@ cost, a riichi uplift, a win value, and a declaration of which ruleset it can sp
 A measured fold price against a derived deal-in cost would be a third model that nobody chose and
 whose terms do not decompose. So the rule is absolute, and a model that cannot speak about a board
 says so rather than silently substituting the other one's number.
+
+### Houou: riichi versus dama on the actual wait
+
+After the declaration discard, Houou scores each live wait separately for ron and tsumo, both
+with and without riichi. A wait with no dama ron yaku contributes no ordinary dama ron; furiten
+removes all ron, but not tsumo. The stick is lost on a non-win and returned on a win. The
+seat's configured objective values each outcome. A locked hand must discard nonwinning draws;
+dama may abandon the wait instead at the existing fold estimate.
+
+The relative number of ron opportunities per opponent is the pooled declared ron/tsumo **win
+count** ratio from `HOUOU_HAND_SCORE`, split by dealership and divided among three opponents.
+It is a heuristic proxy, **not** the probability an opponent discards a given tile. The projection
+keeps the public pool, hand and threat estimates fixed and uses this same exposure on both branches.
+It does not estimate how a particular player will respond to riichi, future changes to a dama wait,
+ippatsu, hidden ura, or last-tile yaku. The fold estimate is a snapshot, not an optimal defensive
+policy tree. This comparison only changes the Houou declaration decision.
 
 ### What the DP cannot reach
 

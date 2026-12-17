@@ -269,13 +269,13 @@ export function formatLogDetail(
 }
 
 /**
- * A priced action's lines — one per EV model, then the heuristic's — each a label and its facts
+ * A priced action's lines — the playing policy, points what-ifs, then riichi safety — each a label and its facts
  * joined " · ". Tiles travel as codes and the caller draws the line through `splitTileCodes`, so
  * every language names them the same way. `made` is the logged action itself (`log[at]`), which
  * is how "best" is shown only when it is not what was done.
  *
- * Deal-in and the tier appear only with somebody in riichi (`danger` present): with no threat
- * there is nothing to deal into. `soloWin` is never shown — it is not a win rate.
+ * Display modeled deal-in risk, including a zero into riichi; the tier only describes declared
+ * threats. `soloWin` is never shown — it is not a win rate.
  */
 export function formatStatsLines(
   stats: ActionStats,
@@ -306,8 +306,14 @@ export function formatStatsLines(
       if (price.best.tile !== price.chosen.tile) {
         facts.push(t('log.stats.best', { tile: tileCode(price.best.tile), ev: ev(price.best.ev) }))
       }
-      if (stats.kind === 'discard' && stats.danger) {
+      if (
+        stats.kind === 'discard' &&
+        (stats.danger || stats.policy?.openReads?.length || price.chosen.dealIn > 0)
+      ) {
         facts.push(t('log.stats.dealIn', { percent: percent.format(price.chosen.dealIn * 100) }))
+      }
+      if (price.model === 'statistical' && stats.policy?.openReads?.length) {
+        facts.push(t('log.stats.noOpenRisk'))
       }
       return line(label, facts)
     }
@@ -332,6 +338,8 @@ export function formatStatsLines(
             }),
       )
     }
+    if (price.model === 'statistical' && stats.policy?.openReads?.length)
+      facts.push(t('log.stats.noOpenRisk'))
     return line(label, facts)
   })
   if (stats.kind === 'discard' && stats.danger) {
@@ -341,6 +349,113 @@ export function formatStatsLines(
         t('log.stats.safest', { tier: t(`folding.tier.${stats.danger.safest}`) }),
       ]),
     )
+  }
+  if (stats.efficiency) {
+    const facts: string[] = []
+    const count = (shape: { shanten: number; unseen: number }) =>
+      t('log.stats.shapeCount', { shanten: shape.shanten, unseen: shape.unseen })
+    if (stats.kind === 'discard') {
+      const { recorded, best } = stats.efficiency
+      facts.push(t('log.stats.shapeCut', { tile: tileCode(recorded.tile), count: count(recorded) }))
+      // Do not name one arbitrary member of an efficiency tie as the unique better discard.
+      if (best.shanten !== recorded.shanten || best.unseen !== recorded.unseen)
+        facts.push(t('log.stats.shapeBest', { tile: tileCode(best.tile), count: count(best) }))
+    } else {
+      const { pass, bestAfter, beforeReplacement } = stats.efficiency
+      if (bestAfter)
+        facts.push(
+          t('log.stats.shapeFollow', { tile: tileCode(bestAfter.tile), count: count(bestAfter) }),
+        )
+      if (beforeReplacement)
+        facts.push(t('log.stats.shapeKan', { count: count(beforeReplacement) }))
+      facts.push(t('log.stats.shapePass', { count: count(pass) }))
+    }
+    lines.unshift(line(t('log.stats.shapeLabel'), facts))
+  }
+  const policy = stats.policy
+  if (policy) {
+    const label = t(
+      policy.source === 'live' ? 'log.stats.policyLive' : 'log.stats.policyReference',
+      {
+        objective: t(`seats.evObjective.${policy.objective}`),
+      },
+    )
+    const fmt = new Intl.NumberFormat(locale, {
+      signDisplay: 'exceptZero',
+      maximumFractionDigits: policy.objective === 'points' ? 0 : 2,
+    })
+    const value = (v: number | null) => (v === null ? '—' : fmt.format(v))
+    const facts: string[] = []
+    if (policy.kind === 'reaction') {
+      facts.push(
+        policy.call === null
+          ? t('log.stats.policyPass')
+          : t('log.stats.policyCall', {
+              kind: t(`seats.claim.${policy.call.kind}`),
+              tiles: policy.call.from.map((id) => tileCode(id)).join(' '),
+            }),
+      )
+      facts.push(
+        policy.bestCallValue === null
+          ? t('log.stats.policyNoCall')
+          : t('log.stats.policyCallVsPass', {
+              call: value(policy.bestCallValue),
+              pass: value(policy.passValue),
+            }),
+      )
+    } else {
+      const { action, comparison } = policy.decision
+      if (action.kind === 'discard') {
+        facts.push(
+          t(comparison?.branch === 'fold' ? 'log.stats.policyFold' : 'log.stats.policyPush', {
+            tile: tileCode(action.tile),
+          }),
+        )
+        if (comparison)
+          facts.push(
+            t('log.stats.policyPushVsFold', {
+              push: value(comparison.push),
+              fold: value(comparison.fold),
+            }),
+          )
+      } else if (action.kind === 'kita') {
+        facts.push(t('log.stats.policyKita'))
+      } else {
+        facts.push(t('log.stats.policyKan', { tile: tileCode(action.tile) }))
+      }
+    }
+    const evidence = (policy.openReads ?? []).map((read) => {
+      const ctx = read.evidence
+      const facts = [
+        t('log.stats.openEvidence', { melds: ctx.openMelds, tenpai: Math.round(ctx.tenpai * 100) }),
+      ]
+      if (ctx.flush)
+        facts.push(t('log.stats.openFlush', { suit: t(`chinitsu.suit.${ctx.flush.suit}`) }))
+      if (read.recorded)
+        facts.push(
+          t('log.stats.openRisk', {
+            tile: tileCode(read.recorded.tile),
+            risk: percent.format(read.recorded.risk * 100),
+          }),
+        )
+      if (read.recommended)
+        facts.push(
+          t('log.stats.openRisk', {
+            tile: tileCode(read.recommended.tile),
+            risk: percent.format(read.recommended.risk * 100),
+          }),
+        )
+      if (read.lossIfRon !== undefined)
+        facts.push(
+          t('log.stats.openLoss', {
+            points: new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(
+              read.lossIfRon,
+            ),
+          }),
+        )
+      return line(t('log.stats.openRead', { wind: t(`windFull.${WINDS[read.wind]}`) }), facts)
+    })
+    lines.unshift(line(label, facts), ...evidence)
   }
   return lines
 }

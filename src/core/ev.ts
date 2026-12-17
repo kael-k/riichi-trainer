@@ -1,3 +1,4 @@
+import { hououDeclaration } from './hououRiichi'
 import type { Meld } from './agari'
 import { akaLostOnDiscard, knownAka } from './aka'
 import type { SeatView, WinCandidate } from './algorithm'
@@ -265,15 +266,24 @@ function pricedDiscards(view: SeatView, opts: EvOptions, plannedCuts?: HououCuts
 /**
  * Whether declaring riichi is worth its stick, priced through the same identity.
  *
- * Declaring pays 1000 now and returns two things when the hand wins: the stick itself, and
- * whatever the declaration adds to the hand — ippatsu, ura and riichi's own han, which each model
- * prices from its own source. It says nothing about the cost of the discards riichi takes away
- * from you, which is real and unmodelled: a declared hand cannot fold.
+ * The statistical path uses the self-draw outlook and its own uplift. Houou compares legal
+ * ron and tsumo outcomes on both branches and the option to fold after a dangerous draw.
  */
 export function riichiWorthIt(view: SeatView, opts: EvOptions = {}): boolean {
   const model = opts.model ?? STATISTICAL
   const value = valuer(view, model, opts.objective ?? 'points')
-  const { board } = context(view, model)
+  const { board, threats, combined } = context(view, model)
+  if (model.name === 'houou') {
+    const loss = dealInPrice(model, threats, board, view.match.honba * 300)
+    return hououDeclaration(
+      view,
+      board,
+      combined,
+      loss,
+      threats.length > 0 ? foldEv(view, opts).ev : null,
+      value,
+    )
+  }
   // the thirteen-tile hand as it now stands: this is asked *after* the discard, so there is
   // nothing left to choose and nothing to rank — asking `rankDiscards` here would take a tile out
   // of a hand that has already thrown one, and a twelve-tile hand can never complete
@@ -419,7 +429,11 @@ export function bestCall(
   fromKamicha: boolean,
   opts: EvOptions = {},
 ): Call | null {
-  const ranked = rankCalls(view, tile, fromKamicha, opts)
+  return choosePricedCall(rankCalls(view, tile, fromKamicha, opts))
+}
+
+/** The live seat and replay use the same strict comparison (ties prefer passing). */
+export function choosePricedCall(ranked: readonly CallEv[]): Call | null {
   const pass = ranked.find((row) => row.call === null)
   const best = ranked[0]
   if (!best || !pass || best.call === null || best.ev <= pass.ev) return null

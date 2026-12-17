@@ -230,10 +230,11 @@ describe('LogList stats lines', () => {
     // no IntersectionObserver in jsdom, so the row asks on mount and says it is waiting
     expect(screen.getByText('Pricing…')).toBeTruthy()
     expect(
-      await screen.findByText(/^Statistic \(Points\): EV/, {}, { timeout: 15_000 }),
+      await screen.findByText(/^Statistic \(Points, what-if\): EV/, {}, { timeout: 15_000 }),
     ).toBeTruthy()
-    expect(screen.getByText(/^Houou \(Points\): EV/)).toBeTruthy()
+    expect(screen.getByText(/^Houou \(Points, what-if\): EV/)).toBeTruthy()
     expect(screen.getAllByText(/deal-in \d/)).toHaveLength(2)
-    expect(screen.getByText(/^Heuristic: /)).toBeTruthy()
+    expect(screen.getByText(/^Houou reference \(assuming Placement\):/)).toBeTruthy()
+    expect(screen.getByText(/^Riichi safety: /)).toBeTruthy()
   }, 20_000)
 })
