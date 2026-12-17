@@ -92,15 +92,38 @@ export interface LogEntry {
 
 interface LogState {
   entries: LogEntry[]
+  undoTargets: string[]
   log: (entry: Omit<LogEntry, 'id'>) => void
+  /** Pops the active decision's situation without removing its review row. */
+  undo: () => string | undefined
   clear: () => void
 }
 
+// Deals and replayed discards can be revisited from their log rows, but they are not decisions.
+const META_KEYS = new Set(['log.replay', 'log.dealt', 'log.dealtHand'])
 let nextId = 1
 
 /** Per-session action log shown in the trainer log panel. Not persisted. */
-export const useLog = create<LogState>((set) => ({
+export const useLog = create<LogState>((set, get) => ({
   entries: [],
-  log: (entry) => set((s) => ({ entries: [...s.entries, { id: nextId++, ...entry }] })),
-  clear: () => set({ entries: [] }),
+  undoTargets: [],
+  log: (entry) =>
+    set((s) => ({
+      entries: [...s.entries, { id: nextId++, ...entry }],
+      undoTargets:
+        entry.situation !== undefined && !META_KEYS.has(entry.key)
+          ? [...s.undoTargets, entry.situation]
+          : s.undoTargets,
+    })),
+  undo: () => {
+    const { entries, undoTargets } = get()
+    const target = undoTargets.at(-1)
+    if (target === undefined) return
+    set({
+      entries: [...entries, { id: nextId++, key: 'log.wentBack' }],
+      undoTargets: undoTargets.slice(0, -1),
+    })
+    return target
+  },
+  clear: () => set({ entries: [], undoTargets: [] }),
 }))
