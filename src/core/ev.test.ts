@@ -20,6 +20,8 @@ import { createMatch } from './match'
 import { dealInRisk } from './dealIn'
 import { HONOR, MAN, NUM_TILE_TYPES, PIN, parseTenhou, SOU, type TileId } from './tiles'
 import { scoreHand } from './score'
+import { hououCallCuts } from './hououCall'
+import { kuikaeDiscards } from './policy'
 import { TILES_PER_KIND } from './wall'
 
 const { statistical, houou } = EV_MODELS
@@ -570,6 +572,69 @@ describe('rankCalls', () => {
     const under = (model: 'statistical' | 'houou') =>
       rankCalls(callView({ threats }), MAN + 8, true, { model: EV_MODELS[model] }).map((r) => r.ev)
     expect(under('statistical')).not.toEqual(under('houou'))
+  })
+})
+
+describe('Houou call routes after the mandatory discard', () => {
+  function chiCase(hand: string, claim: string, own: string, overrides: Partial<SeatView> = {}) {
+    const [tile] = ids(claim)
+    const [a, b] = ids(own)
+    const view = viewOf(hand, [], { drawn: undefined, ...overrides })
+    view.seen[tile]++ // the offered discard is public
+    const counts = view.hand.counts.slice()
+    counts[a]--
+    counts[b]--
+    const after: SeatView = {
+      ...view,
+      hand: { counts, melds: 1 },
+      concealed: handToTiles({ counts, melds: 1 }),
+      melds: [{ kind: 'chi', tiles: parseTenhou(claim + own) }],
+    }
+    const rows = (model: typeof houou) => rankCalls(view, tile, true, { model })
+    const thisChi = (row: ReturnType<typeof rankCalls>[number]) =>
+      row.call?.kind === 'chi' && row.call.from[0] === a && row.call.from[1] === b
+    const held = Array.from(counts.keys()).filter((id) => counts[id] > 0)
+    return { rows, thisChi, after, cuts: () => hououCallCuts(after, held) }
+  }
+
+  it('admits open tanyao after cutting East; keeps pass and leaves the statistical gate alone', () => {
+    const f = chiCase('234m3466p45678s1z', '2p', '34p')
+    expect(f.cuts().get(HONOR)).toEqual({ distance: 0, route: 'tanyao' })
+    expect(f.rows(houou).some(f.thisChi)).toBe(true)
+    expect(f.rows(houou).some((r) => r.call === null)).toBe(true)
+    expect(f.rows(statistical).some(f.thisChi)).toBe(false)
+    expect(rankDiscards(f.after, { model: houou }).some((r) => r.tile === HONOR)).toBe(true)
+    // All the scoring waits have vanished: a complete-looking decomposition is not live.
+    for (const tile of ids('36s')) f.after.seen[tile] = TILES_PER_KIND
+    expect(f.cuts().has(HONOR)).toBe(false)
+  })
+
+  it('excludes a forbidden follow-up even if cutting it would have an offensive route', () => {
+    const f = chiCase('234m34566p45678s', '2p', '34p')
+    const [five] = ids('5p')
+    expect(f.cuts().has(five)).toBe(true)
+    const forbidden = kuikaeDiscards(ids('2p')[0], { kind: 'chi', from: ids('34p') })
+    expect(forbidden).toContain(five)
+    const actual = { ...f.after, noKuikae: true, forbiddenDiscards: forbidden }
+    expect(rankDiscards(actual, { model: houou }).some((r) => r.tile === five)).toBe(false)
+  })
+
+  it('recognises the actual open ittsuu wait even though it is not a rough route category', () => {
+    const f = chiCase('135m66p12345678s', '2m', '13m')
+    const [five] = ids('5m')
+    expect(f.cuts().get(five)).toEqual({ distance: 0, route: 'other' })
+    expect(f.rows(houou).some(f.thisChi)).toBe(true)
+    expect(f.rows(statistical).some(f.thisChi)).toBe(false)
+    // 3s and 6s still complete the shape, but neither has ittsuu or any open yaku.
+    f.after.seen[ids('9s')[0]] = TILES_PER_KIND
+    expect(f.cuts().has(five)).toBe(false)
+  })
+
+  it('cannot count two concealed triplets as a toitoi route after fixing a chi', () => {
+    const f = chiCase('11156m1999p34s33z', '2s', '34s')
+    expect(f.cuts().has(ids('1p')[0])).toBe(false)
+    expect(f.rows(houou).some(f.thisChi)).toBe(false)
+    expect(f.rows(statistical).some(f.thisChi)).toBe(true)
   })
 })
 
