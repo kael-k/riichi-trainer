@@ -46,8 +46,9 @@ export function isDragon(id: TileId): boolean {
 }
 
 /** The tile one after `id` in dora order: rank wraps within its suit (9→1), winds cycle
- *  E→S→W→N→E, dragons cycle haku→hatsu→chun→haku. */
-export function doraFromIndicator(id: TileId): TileId {
+ *  E→S→W→N→E, dragons cycle haku→hatsu→chun→haku. In sanma the manzu cycle is 1m↔9m. */
+export function doraFromIndicator(id: TileId, sanma = false): TileId {
+  if (sanma && id === MAN) return MAN + 8
   if (id < HONOR) {
     const base = id - (id % 9)
     return base + (((id % 9) + 1) % 9)

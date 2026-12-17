@@ -165,6 +165,32 @@ describe('scoreHand', () => {
     expect(kiriage.payments.total).toBeGreaterThan(plain.payments.total)
   })
 
+  it.each([
+    { sanma: true, indicator: '1m', pair: '99m', bonus: 2 },
+    { sanma: true, indicator: '9m', pair: '11m', bonus: 2 },
+    { sanma: false, indicator: '1m', pair: '99m', bonus: 0 },
+    { sanma: false, indicator: '1m', pair: '22m', bonus: 2 },
+    { sanma: false, indicator: '9m', pair: '11m', bonus: 2 },
+  ])(
+    'scores $indicator dora and ura for $pair (sanma: $sanma)',
+    ({ sanma, indicator, pair, bonus }) => {
+      // Riichi pinfu ron. Both indicator slots show the same tile, so dora and ura must agree.
+      const id = parseTenhou(indicator)[0].id
+      const result = scoreHand({
+        concealed: parseTenhou(pair + '123456p234789s'),
+        melds: [],
+        ctx: ctx({ riichi: true, seat: HONOR + 1, winTile: PIN }),
+        doraIndicators: [id],
+        uraIndicators: [id],
+        kita: 0,
+        rules: { ...NO_RULES, sanma },
+      })!
+      expect(result.dora.dora).toBe(bonus)
+      expect(result.dora.ura).toBe(bonus)
+      expect(result.payments.total).toBe(bonus ? 12000 : 2000)
+    },
+  )
+
   it('non-dealer tsumo splits dealer 2x / other non-dealers 1x each (yonma)', () => {
     const input: ScoreInput = {
       concealed: parseTenhou('234567m456678p33s'),
