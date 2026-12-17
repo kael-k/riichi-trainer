@@ -4,6 +4,7 @@ import { GlossaryTerm } from '../../components/GlossaryTerm'
 import { BoardStage } from '../../components/tiles/BoardStage'
 import { Timer, TrainerToggles } from '../../components/TrainerControls'
 import { HandDisplay, River, Tile, WallDetails } from '../../components/tiles/Tile'
+import { hasLiveTileForMeld } from '../../core/policy'
 import { formatElapsedMs } from '../../lib/formatElapsed'
 import { useLogBack } from '../../lib/useLogBack'
 import { TRAINER_WIKI } from '../i18n/trainerLinks'
@@ -41,7 +42,9 @@ export function EfficiencySoloPage() {
   const counts = new Map<number, number>()
   for (const t of round.hand) counts.set(t.id, (counts.get(t.id) ?? 0) + 1)
   if (round.drawn) counts.set(round.drawn.id, (counts.get(round.drawn.id) ?? 0) + 1)
-  const kanEligible = [...counts.entries()].filter(([, c]) => c === 4).map(([id]) => id)
+  const kanEligible = hasLiveTileForMeld(round.liveWall.length)
+    ? [...counts.entries()].filter(([, c]) => c === 4).map(([id]) => id)
+    : []
   const hasNorth = options.sanma && round.hand.some((tile) => tile.id === NORTH)
   // precise eligibility, not `options.sanma` alone — that stays true all game, so a broader
   // check would float `BoardStage`'s positioned (`pointer-events-auto`) card over the board with

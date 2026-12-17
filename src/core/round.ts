@@ -7,6 +7,7 @@ import type { MatchState, RoundResult } from './match'
 import {
   availableCalls,
   chooseDiscard,
+  hasLiveTileForMeld,
   isFuriten,
   KYUUSHU_KINDS,
   kyuushuKinds,
@@ -872,20 +873,24 @@ export function callKita(state: RoundState, options: RoundOptions, seat: number)
   return tile ? [...events, ...replacementWin(state, options, seat, tile)] : events
 }
 
-/** A manual (or replayed) seat calling a closed kan on a held quad — same reasoning as `callKita`:
- *  mutation and log entry together, formerly hand-mutated by `useTableRound.ts#kan`. No `options`
- *  parameter — unlike every other decision point here, nothing about ankan's legality or effect
- *  depends on any `RoundOptions` field (no wait-preserving-kan rule is modelled) — so it is
- *  deliberately absent rather than threaded in unused. Ankan is legal regardless of
- *  `RoundOptions.calledKan`, which only gates the two genuinely *new* meld types below
- *  (`callKakan`, and daiminkan inside `resolveReactions`) — closed kan was always in this engine. */
+/** A manual, algorithm-owned or replayed seat calling a closed kan on a held quad.
+ *  No kan is possible without a live tile to replenish the dead wall. Legality does not depend
+ *  on `RoundOptions.calledKan`, which gates only kakan and daiminkan; `options` prices a win on
+ *  the replacement, as for any other kan. */
 export function callAnkan(
   state: RoundState,
   options: RoundOptions,
   seat: number,
   id: TileId,
 ): RoundEvent[] {
-  if (state.ended || state.claim || seat !== state.seat) return []
+  if (
+    state.ended ||
+    state.claim ||
+    seat !== state.seat ||
+    !hasLiveTileForMeld(state.liveWall.length)
+  ) {
+    return []
+  }
   const player = state.players[seat]
   if (player.hand.counts[id] !== 4) return []
   const red = player.concealed.some((t) => t.id === id && t.red)
@@ -943,7 +948,15 @@ export function callKakan(
   seat: number,
   id: TileId,
 ): RoundEvent[] {
-  if (!options.calledKan || state.ended || state.claim || seat !== state.seat) return []
+  if (
+    !options.calledKan ||
+    state.ended ||
+    state.claim ||
+    seat !== state.seat ||
+    !hasLiveTileForMeld(state.liveWall.length)
+  ) {
+    return []
+  }
   const player = state.players[seat]
   const idx = player.melds.findIndex((m) => m.kind === 'pon' && m.tiles[0].id === id)
   if (idx < 0 || player.hand.counts[id] < 1) return []
@@ -1294,7 +1307,8 @@ function resolveReactions(
     state.match.riichiSticks += 1
   }
 
-  if (options.calls) {
+  // After the last discard, only the ron phase above can claim it.
+  if (options.calls && hasLiveTileForMeld(state.liveWall.length)) {
     for (const other of order) {
       const caller = state.players[other]
       if (caller.riichiAt !== undefined) continue
@@ -1393,7 +1407,7 @@ export function claimOptions(
   const player = state.players[seat]
   const claims: ClaimOption[] = []
   if (tryWin(state, seat, options, tile, false, from)) claims.push({ kind: 'ron', from: [] })
-  if (options.calls && player.riichiAt === undefined) {
+  if (options.calls && player.riichiAt === undefined && hasLiveTileForMeld(state.liveWall.length)) {
     const chi = canChi(state, options, seat, from)
     for (const call of availableCalls(player.hand, tile.id, chi, options.calledKan)) {
       claims.push({ kind: call.kind, from: call.from })
@@ -1563,10 +1577,10 @@ export function replayLog(
     // found, without ever touching a later seat's `couldHaveWon`. So once `resolved`, a pass is
     // safe to synthesize even past the log's own end; before that, running out of log genuinely
     // means "not decided yet" (see the doc comment above) — with two more exceptions. An empty
-    // live wall: passing a claim nobody has claimed simply hands the turn to the next seat, and if
-    // the wall is already dry that seat's next `beginTurn` sets `state.ended = 'exhaustive'` on its
-    // own, no further log entry required — exactly why the *last* discard of an exhausted hand
-    // logs no claim resolution at all today, live or replayed. And the caller's own real
+    // live wall and a synthetic offer to an original bot seat. A bot's actual win would have
+    // been logged; otherwise the next `beginTurn` reaches the exhaustive draw with no further
+    // entry needed. An original manual seat can still be deciding whether to ron, so a link cut
+    // there preserves their prompt. And the caller's own real
     // `options.claims` (not `replayOptions.claims`, which is always forced on): when it was false,
     // the original recording could never have had a live human mid-decision here at all — every
     // seat's ask-loop suspension is purely this function's own internal mechanism for asking a
@@ -1627,7 +1641,9 @@ export function replayLog(
         // that later entry sitting unconsumed past this window's own match search — `i` (not
         // `end`) is what proves nothing else is coming.
         if (i >= log.length) {
-          if (!resolved && options.claims && state.liveWall.length > 0) return false
+          const decisionPending =
+            state.liveWall.length > 0 || originalAlgorithms[claim.seat] === 'manual'
+          if (!resolved && options.claims && decisionPending) return false
         }
         // nothing in the window named this seat's answer — an inferred pass, not a recorded one
         emit(answerClaim(state, replayOptions, { kind: 'pass' }, false))

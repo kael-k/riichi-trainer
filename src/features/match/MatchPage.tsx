@@ -523,6 +523,7 @@ function MatchBoard({ config, onExit }: { config: MatchConfig; onExit: () => voi
     drawn: round.drawn,
     melds: round.melds[perspective],
     canAct,
+    wallLeft: round.liveWall.length,
   })
   const showControls =
     showKitaKan ||
@@ -667,6 +668,7 @@ function MatchBoard({ config, onExit }: { config: MatchConfig; onExit: () => voi
                 drawn={round.drawn}
                 melds={round.melds[perspective]}
                 canAct={canAct}
+                wallLeft={round.liveWall.length}
                 onKita={round.kita}
                 onKan={round.kan}
                 onKakan={round.kakan}

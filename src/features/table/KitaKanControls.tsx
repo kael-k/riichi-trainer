@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Tile } from '../../components/tiles/Tile'
 import type { Meld } from '../../core/agari'
 import { createHand } from '../../core/hand'
-import { kanOptions } from '../../core/policy'
+import { hasLiveTileForMeld, kanOptions } from '../../core/policy'
 import { NORTH } from '../../core/round'
 import type { ParsedTile, TileId } from '../../core/tiles'
 
@@ -25,6 +25,8 @@ interface KitaKanControlsProps {
   /** Whether this seat's turn is actually live right now — the same guard each page already
    *  computes for its discard handler; this component makes no turn-order decision of its own. */
   canAct: boolean
+  /** Use the same live-wall limit as the engine. Kita does not use this kan limit. */
+  wallLeft: number
   onKita: () => void
   onKan: (id: TileId) => void
   /** Present only where kakan is legal at all (`RoundOptions.calledKan`, match-only). */
@@ -36,7 +38,13 @@ interface KitaKanControlsProps {
  *  component tiles as held rather than a `Hand`, so the counts are rebuilt: the drawn tile is
  *  separated out on the way in and a kan on a triplet the draw just completed needs it counted.
  *  `calledKan` rides on `onKakan` being passed at all, which is the match board alone. */
-function kansOf({ hand, drawn, melds }: Pick<KitaKanControlsProps, 'hand' | 'drawn' | 'melds'>) {
+function kansOf({
+  hand,
+  drawn,
+  melds,
+  wallLeft,
+}: Pick<KitaKanControlsProps, 'hand' | 'drawn' | 'melds' | 'wallLeft'>) {
+  if (!hasLiveTileForMeld(wallLeft)) return []
   const counts = createHand()
   for (const t of hand) counts.counts[t.id]++
   if (drawn) counts.counts[drawn.id]++
@@ -48,7 +56,7 @@ function kansOf({ hand, drawn, melds }: Pick<KitaKanControlsProps, 'hand' | 'dra
  *  empty turn from a busy one before rendering the card at all. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function kitaKanVisible(
-  props: Pick<KitaKanControlsProps, 'sanma' | 'hand' | 'drawn' | 'melds' | 'canAct'>,
+  props: Pick<KitaKanControlsProps, 'sanma' | 'hand' | 'drawn' | 'melds' | 'canAct' | 'wallLeft'>,
 ): boolean {
   if (!props.canAct) return false
   if (props.sanma && props.hand.some((t) => t.id === NORTH)) return true

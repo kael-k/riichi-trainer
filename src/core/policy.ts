@@ -224,6 +224,12 @@ export function availableCalls(
   return calls
 }
 
+/** Chi, pon and all kans need a live tile left. A kan moves that tile into the dead wall
+ *  when the replacement is drawn; ron and sanma's kita are separate decisions. */
+export function hasLiveTileForMeld(wallLeft: number): boolean {
+  return wallLeft > 0
+}
+
 /** One own-turn kan this seat could declare. A discriminated pair rather than one object with a
  *  union discriminant, so it drops straight into `TurnAction` (`core/algorithm.ts`) unchanged. */
 export type KanOption = { kind: 'ankan'; tile: TileId } | { kind: 'kakan'; tile: TileId }

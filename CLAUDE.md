@@ -77,6 +77,9 @@ imports no game logic. Both rules are load-bearing.
   for almost every seat on almost every discard, and everything past it is far more expensive.
 - **Iipeikou needs menzen, not a hand with no declared sets**: an ankan can sit beside two
   identical concealed runs. It doesn't make the hand open, but it still rules out pinfu.
+- **The last discard can be ronned but not melded.** `hasLiveTileForMeld` also gates all kans:
+  the live wall must still have a tile to move into the dead wall after a replacement draw. The
+  engine checks both the offer and the action, and the bot and kan buttons use the same boundary.
 - **`referenceStandardShanten` is `standardShanten`'s specification, not dead code** — change one,
   re-run `shanten.test.ts`. Simulated seats use `bestDiscards`; ukeire prices only the tiles tied.
 
