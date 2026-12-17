@@ -100,8 +100,13 @@ export function yakuRoute(
  * fixed tie-break so the choice never depends on sort stability — shed the tile held in fewest
  * copies first, then terminals and honours ahead of simples, then the lowest id.
  */
-export function chooseDiscard(hand: Hand, seen: Uint8Array, sanma: boolean): DiscardOption {
-  const { shanten: best, discards } = bestDiscards(hand)
+export function chooseDiscard(
+  hand: Hand,
+  seen: Uint8Array,
+  sanma: boolean,
+  forbidden?: readonly TileId[],
+): DiscardOption {
+  const { shanten: best, discards } = bestDiscards(hand, forbidden)
   let choice: DiscardOption | null = null
   for (const id of discards) {
     removeTile(hand, id)
@@ -132,8 +137,9 @@ export function chooseFold(
   threats: readonly ThreatView[],
   seen: Uint8Array,
   sanma: boolean,
+  forbidden?: readonly TileId[],
 ): TileId {
-  return assessDiscards(hand, threats, seen, sanma)[0].tile
+  return assessDiscards(hand, threats, seen, sanma).find((x) => !forbidden?.includes(x.tile))!.tile
 }
 
 function preferDiscard(a: TileId, b: TileId, hand: Hand): boolean {
@@ -187,6 +193,27 @@ export interface Call {
   keepRed?: true
 }
 
+/** Tenhou kuikae applies to the mandatory discard only, to tile kinds (red and plain
+ *  fives alike). With an adjacent pair in a chi, neither end that could complete it
+ *  may leave; with a closed wait or pon only the called kind is forbidden. */
+export function kuikaeDiscards(tile: TileId, call: Call): TileId[] {
+  if (call.kind === 'minkan') return []
+  if (call.kind === 'chi') {
+    const [lo, hi] = call.from
+    if (tile < lo && tile % 9 <= 5) return [tile, hi + 1]
+    if (tile > hi && tile % 9 >= 3) return [tile, lo - 1]
+  }
+  return [tile]
+}
+
+function leavesLegalDiscard(hand: Hand, call: Call, tile: TileId): boolean {
+  if (call.kind === 'minkan') return true
+  const forbidden = kuikaeDiscards(tile, call)
+  return hand.counts.some(
+    (n, id) => n > 0 && !forbidden.includes(id) && n > call.from.filter((t) => t === id).length,
+  )
+}
+
 /** Every pon/chi (and, with `calledKan` on, minkan) this hand could legally make on `tile`; chi
  *  only when `fromKamicha` — `round.ts#canChi`'s answer, which is also false under sanma, since
  *  sanma has no chi — minkan from anyone including on an honour. Exported for the
@@ -201,13 +228,15 @@ export function availableCalls(
   tile: TileId,
   fromKamicha: boolean,
   calledKan = false,
+  noKuikae = false,
 ): Call[] {
   const calls: Call[] = []
   if (hand.counts[tile] >= 2) calls.push({ kind: 'pon', from: [tile, tile] })
   if (calledKan && hand.counts[tile] >= 3) {
     calls.push({ kind: 'minkan', from: [tile, tile, tile] })
   }
-  if (!fromKamicha || tile >= HONOR) return calls
+  if (!fromKamicha || tile >= HONOR)
+    return noKuikae ? calls.filter((c) => leavesLegalDiscard(hand, c, tile)) : calls
 
   const rank = tile % 9
   const pairs: [number, number][] = [
@@ -221,7 +250,7 @@ export function availableCalls(
       calls.push({ kind: 'chi', from: [tile + a, tile + b].sort((x, y) => x - y) })
     }
   }
-  return calls
+  return noKuikae ? calls.filter((c) => leavesLegalDiscard(hand, c, tile)) : calls
 }
 
 /** Chi, pon and all kans need a live tile left. A kan moves that tile into the dead wall
@@ -271,10 +300,10 @@ export function kanOptions(hand: Hand, melds: readonly Meld[], calledKan: boolea
  * tile missing. `shanten` is tile-count-blind, so nothing throws; the number is just wrong, and
  * it is wrong upward, which is what makes a screen built on it reject every open kan.
  */
-export function shantenAfterCall(hand: Hand, call: Call): number {
+export function shantenAfterCall(hand: Hand, call: Call, forbidden?: readonly TileId[]): number {
   for (const id of call.from) removeTile(hand, id)
   hand.melds++
-  const after = call.kind === 'minkan' ? shanten(hand) : bestDiscards(hand).shanten
+  const after = call.kind === 'minkan' ? shanten(hand) : bestDiscards(hand, forbidden).shanten
   hand.melds--
   for (const id of call.from) addTile(hand, id)
   return after
@@ -292,12 +321,13 @@ export function chooseCall(
   fromKamicha: boolean,
   round: TileId,
   seat: TileId,
+  noKuikae = false,
 ): Call | null {
   const current = shanten(hand)
   let best: { call: Call; shanten: number } | null = null
 
-  for (const call of availableCalls(hand, tile, fromKamicha)) {
-    const after = shantenAfterCall(hand, call)
+  for (const call of availableCalls(hand, tile, fromKamicha, false, noKuikae)) {
+    const after = shantenAfterCall(hand, call, noKuikae ? kuikaeDiscards(tile, call) : undefined)
     if (after >= current) continue
 
     // the yaku route is judged on the hand as it would stand once opened

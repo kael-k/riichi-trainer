@@ -14,7 +14,7 @@ import {
   type ThreatCost,
 } from './evModel'
 import { expectedResult, ranks, roundIndex } from './placement'
-import { availableCalls, shantenAfterCall, yakuRoute, type Call } from './policy'
+import { availableCalls, kuikaeDiscards, shantenAfterCall, yakuRoute, type Call } from './policy'
 import { discardOutlooks, handOutlook, type Outlook, type ScoringContext } from './probability'
 import type { ScoringRules } from './score'
 import { isMenzen } from './yaku'
@@ -194,7 +194,7 @@ export function rankDiscards(view: SeatView, opts: EvOptions = {}): DiscardEv[] 
   const { board, threats, risks, combined } = context(view, model)
   const notWinning = model.giveUpCost(threats, board)
 
-  const candidates = opts.exhaustive ? heldTiles(view) : candidateUnion(view, combined)
+  const candidates = opts.exhaustive ? discardableTiles(view) : candidateUnion(view, combined)
 
   const outlooks = discardOutlooks(view.hand, view.seen, view.sanma, board.drawsLeft, {
     objective: 'score',
@@ -331,14 +331,18 @@ export function rankCalls(
   fromKamicha: boolean,
   opts: EvOptions = {},
 ): CallEv[] {
-  const calls = availableCalls(view.hand, tile, fromKamicha, view.calledKan)
+  const calls = availableCalls(view.hand, tile, fromKamicha, view.calledKan, view.noKuikae)
   // nothing to weigh, and no reason to pay for a pass nobody asked about
   if (calls.length === 0) return []
 
   const current = shanten(view.hand)
   const priced: CallEv[] = [{ call: null, ...branchEv(view, opts) }]
   for (const call of calls) {
-    if (shantenAfterCall(view.hand, call) > current) continue
+    if (
+      shantenAfterCall(view.hand, call, view.noKuikae ? kuikaeDiscards(tile, call) : undefined) >
+      current
+    )
+      continue
     const after = afterCall(view, call, tile)
     if (yakuRoute(after.hand, [...after.melds], view.prevalentWind, view.seatWind) === null)
       continue
@@ -436,6 +440,10 @@ function afterCall(view: SeatView, call: Call, tile: TileId): SeatView {
   const tiles = [tile, ...call.from].map((id) => ({ id, red: false }))
   const meld: Meld = { kind: call.kind, tiles }
   return Object.create(view, {
+    forbiddenDiscards: {
+      value: view.noKuikae ? kuikaeDiscards(tile, call) : undefined,
+      enumerable: true,
+    },
     hand: { value: { counts, melds: view.hand.melds + 1 }, enumerable: true },
     melds: { value: [...view.melds, meld], enumerable: true },
     drawn: { value: undefined, enumerable: true },
@@ -579,8 +587,10 @@ function handShape(view: SeatView): HandShape {
  * is one where the fastest tiles are the only candidates there are.
  */
 function candidateUnion(view: SeatView, combined: DealInRisk[]): TileId[] {
-  const held = heldTiles(view)
-  const ranked = evaluateDiscards(view.hand, view.seen, view.sanma)
+  const held = discardableTiles(view)
+  const options = evaluateDiscards(view.hand, view.seen, view.sanma)
+  const forbidden = view.forbiddenDiscards
+  const ranked = forbidden ? options.filter((o) => !forbidden.includes(o.discard)) : options
   const fast = ranked.slice(0, EV_FAST_CANDIDATES).map((option) => option.discard)
   const safe =
     view.threats.length === 0
@@ -592,6 +602,12 @@ function candidateUnion(view: SeatView, combined: DealInRisk[]): TileId[] {
   // `evaluateDiscards` ranks by kind, so everything it names is held; the safe list came from the
   // hand itself. A hand with fewer distinct kinds than the union asks for just returns fewer.
   return held.filter((tile) => union.has(tile))
+}
+
+function discardableTiles(view: SeatView): TileId[] {
+  const held = heldTiles(view)
+  const forbidden = view.forbiddenDiscards
+  return forbidden ? held.filter((id) => !forbidden.includes(id)) : held
 }
 
 function heldTiles(view: SeatView): TileId[] {
@@ -966,7 +982,7 @@ export function foldRanking(view: SeatView, opts: EvOptions = {}): DiscardEv[] {
   const notWinning = value(model.giveUpCost(threats, board))
   const loss = value(-dealInPrice(model, threats, board, honba))
 
-  const priced = heldTiles(view).map((tile) => {
+  const priced = discardableTiles(view).map((tile) => {
     const terms: EvTerm[] = []
     const shares = dealInShares(tile, threats, risks, combined)
     for (let j = 0; j < threats.length; j++) {
@@ -1024,6 +1040,15 @@ export function foldEv(view: SeatView, opts: EvOptions = {}): DiscardEv {
   const model = opts.model ?? STATISTICAL
   const value = valuer(view, model, opts.objective ?? 'points')
   const { board, threats, combined } = context(view, model)
+  // the tile it throws *now* is still the safest one in hand: the sequence above says what the
+  // rest of the fold costs, not which tile leads it
+  const safest = heldTiles(view).sort(
+    (a, b) => combined[a].probability - combined[b].probability || a - b,
+  )
+  const tile = safest[0] ?? 0
+  // Only when the normal first discard is illegal, price the alternative first discard
+  // explicitly. Later turns may use every kind again.
+  if (view.forbiddenDiscards?.includes(tile)) return foldRanking(view, opts)[0]
   const loss = value(-dealInPrice(model, threats, board, view.match.honba * 300))
 
   const risks = turnRisks('safe', view, combined, board, board.drawsLeft)
@@ -1032,12 +1057,6 @@ export function foldEv(view: SeatView, opts: EvOptions = {}): DiscardEv {
   const notWinning = value(model.giveUpCost(threats, board))
   terms.push({ kind: 'notWinning', probability: 1, value: notWinning, points: notWinning })
 
-  // the tile it throws *now* is still the safest one in hand: the sequence above says what the
-  // rest of the fold costs, not which tile leads it
-  const safest = heldTiles(view).sort(
-    (a, b) => combined[a].probability - combined[b].probability || a - b,
-  )
-  const tile = safest[0] ?? 0
   return {
     tile,
     ev: terms.reduce((sum, term) => sum + term.points, 0),

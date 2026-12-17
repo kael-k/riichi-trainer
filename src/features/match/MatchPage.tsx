@@ -517,14 +517,16 @@ function MatchBoard({ config, onExit }: { config: MatchConfig; onExit: () => voi
   const canAct = perspective === round.acting && !round.finished && !round.claim
 
   const riichiTiles = round.riichiTiles()
-  const showKitaKan = kitaKanVisible({
-    sanma: config.sanma,
-    hand: round.hand,
-    drawn: round.drawn,
-    melds: round.melds[perspective],
-    canAct,
-    wallLeft: round.liveWall.length,
-  })
+  const showKitaKan =
+    !round.forbiddenDiscards?.length &&
+    kitaKanVisible({
+      sanma: config.sanma,
+      hand: round.hand,
+      drawn: round.drawn,
+      melds: round.melds[perspective],
+      canAct,
+      wallLeft: round.liveWall.length,
+    })
   const showControls =
     showKitaKan ||
     manualControlsVisible({
@@ -688,6 +690,7 @@ function MatchBoard({ config, onExit }: { config: MatchConfig; onExit: () => voi
             nuki={round.nuki[perspective]}
             onTileClick={canAct ? (i) => round.discard(i) : undefined}
             lockedToDrawn={round.riichi[round.acting]}
+            forbiddenDiscards={round.forbiddenDiscards}
           />
         </div>
       }

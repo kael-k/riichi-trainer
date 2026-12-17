@@ -40,11 +40,14 @@ export function evaluateDiscards(hand: Hand, visible?: Uint8Array, sanma = false
  * which is usually two or three. Simulated players use this first and price only the survivors,
  * which is roughly a 4x cut in the simulator's dominant cost.
  */
-export function bestDiscards(hand: Hand): { shanten: number; discards: TileId[] } {
+export function bestDiscards(
+  hand: Hand,
+  forbidden?: readonly TileId[],
+): { shanten: number; discards: TileId[] } {
   let best = Infinity
   const discards: TileId[] = []
   for (let id = 0; id < NUM_TILE_TYPES; id++) {
-    if (hand.counts[id] === 0) continue
+    if (hand.counts[id] === 0 || forbidden?.includes(id)) continue
     removeTile(hand, id)
     const value = shanten(hand)
     addTile(hand, id)

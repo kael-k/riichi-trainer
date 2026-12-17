@@ -8,6 +8,7 @@ import {
   canDeclareRiichi,
   createRound,
   finishTurn,
+  forbiddenDiscards,
   isManual,
   NORTH,
   reconsiderClaim,
@@ -565,6 +566,7 @@ export function useRound(input: UseRoundInput) {
     if (!c || c.round.ended || c.round.claim) return
     const seat = actingSeat(c)
     if (!isManual(c.round, seat) || tileCount(c.round.players[seat].hand) !== 14) return
+    if (forbiddenDiscards(c.round, c.options, seat)?.includes(tile.id)) return
     setRiichiArmed(false)
     const mine = generation.current
     const alive = () => generation.current === mine

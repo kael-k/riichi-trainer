@@ -179,6 +179,7 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
     // daiminkan/kakan — match-only ruleset, not a permission; `chooseCall` never sees the flag, so
     // no bot anywhere else ever takes a minkan regardless of this being on
     calledKan: true,
+    noKuikae: true,
   }
 
   function onEvent({ event, core, replaying, logLength }: RoundEventContext) {
@@ -289,6 +290,7 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
     callBanner: table.callBanner,
     tedashi: table.tedashi,
     turn: snapshot?.turn ?? 1,
+    forbiddenDiscards: snapshot?.forbiddenDiscards,
     doraIndicators: snapshot?.doraIndicators ?? [],
     rivers: snapshot?.rivers ?? [],
     hands: snapshot?.hands ?? [],

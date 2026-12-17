@@ -177,6 +177,7 @@ interface HandDisplayProps {
    *  discard to tsumogiri (`finishTurn`'s `forcedTsumogiri`, which the engine enforces whatever a
    *  caller hands it), so a declared seat must not be offered a choice the engine will refuse. */
   lockedToDrawn?: boolean
+  forbiddenDiscards?: readonly TileId[]
   /** A tile this hand has just thrown, still in flight to the river: its slot stays open until
    *  whoever set this clears it (`useRound`'s `tedashi`). The same hole the felt gives every other
    *  seat — the reader's own discard is the one they are looking straight at, so it is the one
@@ -193,6 +194,7 @@ export function HandDisplay({
   melds,
   nuki,
   lockedToDrawn,
+  forbiddenDiscards,
   tedashi,
 }: HandDisplayProps) {
   const gap = tedashi ? gapIndex(tiles, tedashi, concealed) : -1
@@ -201,7 +203,10 @@ export function HandDisplay({
     // `TileButton` now, playable or not — a bare `Tile` here used to swap the row's own box
     // (`p-0.5`, `min-h-11`) in and out the instant a turn arrived and left, which is what resized
     // the felt under it (`BoardStage`'s board area caps itself off this strip's own height).
-    const playable = Boolean(onTileClick) && !(lockedToDrawn && i < tiles.length)
+    const playable =
+      Boolean(onTileClick) &&
+      !(lockedToDrawn && i < tiles.length) &&
+      !forbiddenDiscards?.includes(tile.id)
     return (
       <TileButton
         key={i}
