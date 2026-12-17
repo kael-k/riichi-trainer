@@ -152,6 +152,10 @@ function computeFu(
 
 const MANGAN_BASIC = 2000
 
+export function isKiriageMangan(han: number, fu: number): boolean {
+  return (han === 4 && fu === 30) || (han === 3 && fu === 60)
+}
+
 /** Basic points (before the ron/tsumo multiplier). Han >= 6 is a flat lookup by bracket,
  *  independent of fu; below that it's the `fu * 2^(2+han)` formula, capped at mangan once it
  *  would exceed 2000 — which is also how 3han/70fu and 4han/40fu naturally land on mangan
@@ -168,7 +172,7 @@ function basicPoints(
   if (han >= 6) return { basic: 3000, limit: 'haneman' }
   const raw = fu * 2 ** (2 + han)
   if (raw >= MANGAN_BASIC) return { basic: MANGAN_BASIC, limit: 'mangan' }
-  if (kiriageMangan && ((han === 4 && fu === 30) || (han === 3 && fu === 60))) {
+  if (kiriageMangan && isKiriageMangan(han, fu)) {
     return { basic: MANGAN_BASIC, limit: 'mangan' }
   }
   return { basic: raw }

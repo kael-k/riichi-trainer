@@ -1,7 +1,15 @@
 import { createMatch, settleRound, type MatchState } from './match'
 import type { Call } from './policy'
-import { createRound, replayLog, roundResult, type LogEntry, type RoundOptions } from './round'
-import type { TenhouRules } from './tenhouLog'
+import {
+  createRound,
+  replayLog,
+  roundResult,
+  type LogEntry,
+  type RoundOptions,
+  type RoundState,
+} from './round'
+import { isKiriageMangan, scoreHand } from './score'
+import { tenhouScoreLabel, type TenhouRules } from './tenhouLog'
 import { HONOR, type ParsedTile, type TileId } from './tiles'
 import {
   DEAD_WALL_SIZE,
@@ -173,11 +181,59 @@ function asCount(value: unknown): number {
     : fail('notTenhou')
 }
 
+interface KiriageEvidence {
+  rounded: boolean
+  unrounded: boolean
+}
+
+function checkKiriageEvidence(
+  evidence: KiriageEvidence,
+  result: unknown[],
+  state: RoundState,
+  recorded: number[],
+  pays: boolean,
+  rules: TenhouRules,
+): void {
+  const win = state.win
+  if (!win || win.score.limit || !isKiriageMangan(win.score.han, win.score.fu)) return
+  const detail = result[2]
+  if (result.length !== 3 || !Array.isArray(detail)) return
+  const [seat, from, liable, label] = detail
+  if (seat !== win.seat || from !== (win.from ?? seat) || liable !== seat) return
+  if (!Array.isArray(result[1]) || result[1].length < state.players.length) return
+  if (!pays) {
+    // A genuine below-limit 4/30 or 3/60 payout contradicts a game-wide rounding rule.
+    evidence.unrounded = true
+    return
+  }
+  if (typeof label !== 'string' || !label.startsWith('満貫')) return
+
+  const { honba, dealer } = state.match
+  const score = scoreHand({ ...win, rules: { sanma: rules.sanma, honba, kiriageMangan: true } })
+  if (!score || score.limit !== 'mangan') return
+  const tsumo = win.from === undefined
+  const isDealer = win.seat === dealer
+  if (
+    label !== tenhouScoreLabel(score, tsumo, isDealer, honba) &&
+    label !== tenhouScoreLabel(score, tsumo, isDealer, 0)
+  ) {
+    return
+  }
+
+  const { deltas } = settleRound(
+    state.match,
+    { ended: 'win', win: { seat: win.seat, from: win.from, payments: score.payments } },
+    rules,
+  )
+  if (deltas.every((d, s) => d === recorded[s])) evidence.rounded = true
+}
+
 function importRound(
   raw: unknown,
   index: number,
   rules: TenhouRules,
   dealerRepeat: number,
+  evidence?: KiriageEvidence,
 ): ImportedRound {
   const entry = asArray(raw)
   if (entry.length !== 17) fail('notTenhou')
@@ -410,6 +466,7 @@ function importRound(
   // genuine 1000-per-riichi disagreement through
   const engine = settleRound(state.match, rr, { sanma, format: rules.format }).deltas
   const pays = engine.some((d, s) => d !== recorded[s])
+  if (evidence) checkKiriageEvidence(evidence, result, state, recorded, pays, rules)
   return {
     match,
     wall,
@@ -476,20 +533,38 @@ export function importTenhou(json: unknown): { game: ImportedGame } | ImportErro
     typeof rawNames[s] === 'string' ? (rawNames[s] as string) : '',
   )
 
-  const rounds: ImportedRound[] = []
-  let previous: unknown
-  let dealerRepeat = 0
-  for (const [index, raw] of record.log.entries()) {
-    try {
-      // a dealer repeat is the same kyoku number again — the format carries no counter of its own
-      const k = asArray(asArray(raw)[0])[0]
-      dealerRepeat = k === previous ? dealerRepeat + 1 : 0
-      previous = k
-      rounds.push(importRound(raw, index, rules, dealerRepeat))
-    } catch (err) {
-      if (err instanceof Malformed) return { error: err.code, kyoku: index }
-      throw err
+  function importRounds(
+    rawRounds: unknown[],
+    evidence?: KiriageEvidence,
+  ): ImportedRound[] | ImportError {
+    const rounds: ImportedRound[] = []
+    let previous: unknown
+    let dealerRepeat = 0
+    for (const [index, raw] of rawRounds.entries()) {
+      try {
+        // A dealer repeat is the same kyoku number again; the format carries no counter.
+        const k = asArray(asArray(raw)[0])[0]
+        dealerRepeat = k === previous ? dealerRepeat + 1 : 0
+        previous = k
+        rounds.push(importRound(raw, index, rules, dealerRepeat, evidence))
+      } catch (err) {
+        if (err instanceof Malformed) return { error: err.code, kyoku: index }
+        throw err
+      }
     }
+    return rounds
+  }
+
+  // Tenhou6's rule header has no kiriage field. Only a corroborating mangan label and
+  // exact settlement from a replayed 4/30 or 3/60 win justify switching the whole replay.
+  // Contradictory records and files without enough evidence retain standard Tenhou scoring.
+  const evidence: KiriageEvidence = { rounded: false, unrounded: false }
+  let rounds = importRounds(record.log, evidence)
+  if (!Array.isArray(rounds)) return rounds
+  if (evidence.rounded && !evidence.unrounded) {
+    rules.kiriageMangan = true
+    rounds = importRounds(record.log)
+    if (!Array.isArray(rounds)) return rounds
   }
   return { game: { rules, names, rounds } }
 }
