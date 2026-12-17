@@ -223,8 +223,9 @@ describe('match golden determinism', () => {
    * is a property of the arithmetic, so a deliberate change to the identity moves them.
    * `golden-12`/`golden-19` were the pair before the win term stopped counting `P(win)` twice;
    * `golden-2`/`golden-6` after that; `golden-2`/`golden-8` after every decision point was priced;
-   * `golden-2`/`golden-6`/`golden-16` since the candidate union stopped padding a quiet board with
-   * its two lowest tile ids and a tie stopped resolving toward 1m. Each is the whole twenty-seed
+   * `golden-2`/`golden-6`/`golden-16` when the candidate union stopped padding a quiet board with
+   * its two lowest tile ids and a tie stopped resolving toward 1m; only 6 and 16 after Houou
+   * began evaluating routes after the compulsory discard. Each is the whole twenty-seed
    * sweep re-run. What the test pins is the claim — the objective is a switch, not a label — never
    * these particular walls.
    */
@@ -245,6 +246,6 @@ describe('match golden determinism', () => {
         hash(serialize(playRound(seed, 4, evSeat('placement')).events)) !==
         hash(serialize(playRound(seed, 4, evSeat('points')).events)),
     )
-    expect(diverged).toEqual(['golden-2', 'golden-6', 'golden-16'])
+    expect(diverged).toEqual(['golden-6', 'golden-16'])
   })
 })

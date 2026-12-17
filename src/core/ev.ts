@@ -3,6 +3,7 @@ import type { SeatView, WinCandidate } from './algorithm'
 import { combineThreats, dealInRisk, type DealInRisk } from './dealIn'
 import { evaluateDiscards } from './efficiency'
 import { tileCount } from './hand'
+import { hououCallCuts, hououOpenRoute } from './hououCall'
 import { hououOpenRisk, inferHououThreats, type HououOpenContext } from './hououThreat'
 import {
   NOTEN_PENALTY,
@@ -187,6 +188,12 @@ const NORTH = HONOR + 3
  * tile still held.
  */
 export function rankDiscards(view: SeatView, opts: EvOptions = {}): DiscardEv[] {
+  return pricedDiscards(view, opts)
+}
+
+type HououCuts = ReturnType<typeof hououCallCuts>
+
+function pricedDiscards(view: SeatView, opts: EvOptions, plannedCuts?: HououCuts): DiscardEv[] {
   // a thirteen-tile hand has nothing to choose between, and taking a tile out of one leaves a
   // twelve-tile hand the DP can never complete — it would explore every future to no end
   if (tileCount(view.hand) % 3 !== 2) {
@@ -197,9 +204,22 @@ export function rankDiscards(view: SeatView, opts: EvOptions = {}): DiscardEv[] 
   const { board, threats, risks, combined } = context(view, model)
   const notWinning = model.giveUpCost(threats, board)
 
-  const candidates = opts.exhaustive
-    ? discardableTiles(view)
-    : candidateUnion(view, combined, threats.length)
+  // Reuse the same set on the actual mandatory throw and in the pre-call simulation.
+  // An exhaustive discard review still shows every legal tile. A manual call with no
+  // offensive route must still have a legal discard, so fall back to the ordinary ranking.
+  const lastMeld = view.melds.at(-1)
+  const afterChiPon = !view.drawn && (lastMeld?.kind === 'chi' || lastMeld?.kind === 'pon')
+  const cuts =
+    plannedCuts ??
+    (model.name === 'houou' && afterChiPon
+      ? hououCallCuts(view, discardableTiles(view))
+      : undefined)
+  const candidates =
+    cuts?.size && (plannedCuts || !opts.exhaustive)
+      ? [...cuts.keys()]
+      : opts.exhaustive
+        ? discardableTiles(view)
+        : candidateUnion(view, combined, threats.length)
 
   const outlooks = discardOutlooks(view.hand, view.seen, view.sanma, board.drawsLeft, {
     objective: 'score',
@@ -220,6 +240,7 @@ export function rankDiscards(view: SeatView, opts: EvOptions = {}): DiscardEv[] 
       combined,
       outlooks.get(tile),
       notWinning,
+      cuts?.get(tile)?.route,
     ),
   )
   // a total order, never sort stability — see `byValue`
@@ -273,12 +294,12 @@ export function keepEv(view: SeatView, opts: EvOptions = {}): number {
 
 /** Whichever branch this hand should take, and the arithmetic behind it. `keepEv` is its `ev`;
  *  everything that has to *show* the comparison wants the terms too. */
-function branchEv(view: SeatView, opts: EvOptions): Omit<CallEv, 'call'> {
+function branchEv(view: SeatView, opts: EvOptions, cuts?: HououCuts): Omit<CallEv, 'call'> {
   const fold = foldEv(view, opts)
   const push =
     tileCount(view.hand) % 3 === 1
       ? passEv(view, opts)
-      : (rankDiscards(view, opts)[0] as
+      : (pricedDiscards(view, opts, cuts)[0] as
           { ev: number; terms: EvTerm[]; outlook?: Outlook } | undefined)
   if (push && push.ev >= fold.ev) return { ev: push.ev, terms: push.terms, outlook: push.outlook }
   return { ev: fold.ev, terms: fold.terms, outlook: fold.outlook }
@@ -310,7 +331,9 @@ export interface CallEv {
  * would waste. What is loosened is `chooseCall`'s demand that a call *lower* shanten: every
  * daiminkan is shanten-neutral by construction (a concealed triplet is already a complete block),
  * and so is a pon taken for value or for tempo, so a strict rule is exactly the rule that can
- * never say yes to the calls this function exists to weigh.
+ * never say yes to the calls this function exists to weigh. The statistical gate checks a rough
+ * route immediately after the meld. Houou checks the legal post-discard shapes instead (exact
+ * scorer at tenpai); a spare tile about to be thrown must not hide the route.
  *
  * **Three ceilings, stated the way `bestKan` states its own.**
  *
@@ -347,9 +370,21 @@ export function rankCalls(
     )
       continue
     const after = afterCall(view, call, tile)
-    if (yakuRoute(after.hand, [...after.melds], view.prevalentWind, view.seatWind) === null)
+    let cuts: HououCuts | undefined
+    if (opts.model?.name === 'houou') {
+      if (call.kind === 'minkan') {
+        // A kan owes no immediate discard; price the actual pre-replacement shape.
+        if (hououOpenRoute(after, after.hand, shanten(after.hand)) === null) continue
+      } else {
+        cuts = hououCallCuts(after, discardableTiles(after))
+        if (![...cuts.values()].some((cut) => cut.distance <= current)) continue
+      }
+    } else if (
+      yakuRoute(after.hand, [...after.melds], view.prevalentWind, view.seatWind) === null
+    ) {
       continue
-    const branch = branchEv(after, opts)
+    }
+    const branch = branchEv(after, opts, cuts)
     // a kan flips one more indicator, which the post-kan hand cannot be shown holding — the
     // indicator is still face down. Priced as the multiplier it is instead of left at zero
     priced.push({ call, ...(call.kind === 'minkan' ? withKanDora(branch) : branch) })
@@ -677,6 +712,7 @@ function evTerms(
   combined: DealInRisk[],
   outlook: Outlook | undefined,
   notWinning: number,
+  postCallRoute?: HandShape['route'],
 ): EvTerm[] {
   const terms: EvTerm[] = []
   const honba = view.match.honba * 300
@@ -686,9 +722,10 @@ function evTerms(
   // it. Adding it again paid the repeat counter twice — invisible until a hand is played at
   // honba > 0, which no seeded test ever was. Riichi sticks are the other way round: nothing in
   // `score.ts` knows about them, so they are collected exactly once, here.
+  const shape = handShape(view)
+  if (postCallRoute !== undefined) shape.route = postCallRoute
   const winValue = value(
-    conditionalWin(outlook, model.winValue(handShape(view), board)) +
-      view.match.riichiSticks * RIICHI_STICK,
+    conditionalWin(outlook, model.winValue(shape, board)) + view.match.riichiSticks * RIICHI_STICK,
   )
   if (outlook) {
     terms.push({ kind: 'win', probability: win, value: winValue, points: win * winValue })
@@ -769,6 +806,7 @@ function price(
   combined: DealInRisk[],
   outlook: Outlook | undefined,
   notWinning: number,
+  postCallRoute?: HandShape['route'],
 ): DiscardEv {
   const terms = evTerms(
     tile,
@@ -781,6 +819,7 @@ function price(
     combined,
     outlook,
     notWinning,
+    postCallRoute,
   )
   return {
     tile,

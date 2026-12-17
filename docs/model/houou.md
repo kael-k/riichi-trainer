@@ -71,6 +71,18 @@ Confirmed against the analyzer source, along with three things that convention d
   as a matrix rather than marginalised, because
   [collapsing it loses the wait width](./danger.md#ceilings).
 
+## What a chi or pon leaves behind
+
+Houou compares passing with the hand *after* each candidate call and obligatory discard. A
+spare honour does not disqualify open tanyao if that honour can be the discard. At tenpai,
+Houou checks unseen completing tiles with the scorer, so an open ittsuu can qualify even
+though there is no ittsuu column in the measured table. Dora alone cannot qualify a wait.
+This tests for an ordinary winning draw, not permission to ron: furiten and a yaku that only
+scores on tsumo still matter. Away from tenpai the yaku routes are estimates, but a chi
+can never count as a route to toitoi. These checks select offensive candidates; the live
+decision can still pass, or fold rather than push. The statistical model keeps its original
+screen.
+
 ## What the numbers are checked against
 
 The strongest check is free, and it caught a real modelling error before anything shipped.

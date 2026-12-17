@@ -546,7 +546,7 @@ describe('actionStats', () => {
     expect(actionStats(job(0, 41))).toBeNull()
   })
 
-  it('prices a call against the pass, and a pruned call as not priced', () => {
+  it('prices a call against the pass and shows a route only the Houou screen admits', () => {
     const pon = actionStats(job(0, 14))
     if (pon?.kind !== 'call') throw new Error('expected call stats')
     for (const m of pon.models) {
@@ -558,7 +558,14 @@ describe('actionStats', () => {
 
     const chi = actionStats(job(1, 34))
     if (chi?.kind !== 'call') throw new Error('expected call stats')
-    for (const m of chi.models) expect(m).toMatchObject({ unsupported: false, call: null })
+    expect(chi.models.find((m) => m.model === 'statistical')).toMatchObject({
+      unsupported: false,
+      call: null,
+    })
+    expect(chi.models.find((m) => m.model === 'houou')).toMatchObject({
+      unsupported: false,
+      call: expect.any(Number),
+    })
   })
 
   it('marks houou unsupported in sanma instead of borrowing the statistical model', () => {
