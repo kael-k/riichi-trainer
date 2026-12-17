@@ -62,6 +62,15 @@ test('a pinned hand is posed, its waits picked and confirmed, then the stream mo
   ).toHaveCount(0)
 })
 
+test('a linked kokushi hand can pick its missing honour', async ({ page }) => {
+  await page.goto('/chinitsu?hand=119m19p19s123456z')
+  await answerTile(page, 'chun').click()
+  await page.getByRole('button', { name: 'Confirm waits' }).click()
+
+  await openPanel(page)
+  await expect(scoreLine(page, 'Correct: 1 / 1')).toHaveCount(1)
+})
+
 test('a wrong set names the real waits and what was picked', async ({ page }) => {
   await page.goto(PINNED)
   await answerTile(page, '7p').click()

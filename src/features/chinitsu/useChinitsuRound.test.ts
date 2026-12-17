@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { HONOR, parseTenhou, PIN, SOU, suitOf } from '../../core/tiles'
+import { HONOR, NUM_TILE_TYPES, parseTenhou, PIN, SOU, suitOf } from '../../core/tiles'
 import { useLog } from '../../store/log'
 import { decodeChinitsuLink, type ChinitsuLink } from './chinitsuUrl'
 import {
@@ -200,9 +200,9 @@ describe('candidateTiles', () => {
     expect(singleSuit(candidates)).toBe('s')
   })
 
-  it('offers every suit a mixed linked hand holds', () => {
-    const candidates = candidateTiles(parseTenhou('123m456m789m55p34s'))
-    expect(candidates).toHaveLength(27)
+  it('offers the full palette for mixed hands even when no honour completes them', () => {
+    const candidates = candidateTiles(parseTenhou('123456789m1123p'))
+    expect(candidates).toEqual([...Array(NUM_TILE_TYPES).keys()])
     expect(singleSuit(candidates)).toBeUndefined()
   })
 })

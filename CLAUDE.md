@@ -455,8 +455,9 @@ shanten's.
   hand already holds all four of** (karaten), the rule `improvingTiles` applies, and
   `waits.test.ts` holds the two to the same set. `core/flush.ts#dealFlushHand` rejects any hand
   with a karaten wait, so only a link can ever pose one.
-- **The answer row is derived from the hand** (all nine of each suit it holds, plus its honours),
-  never from the suit setting — a linked hand can be any suit, or several.
+- **The answer row is derived from the hand**, never from the suit setting or the waits. A flush
+  gets its full suit and held honours; a link mixing numbered suits gets all 34 tile kinds. Kokushi
+  can wait on an absent honour, and adding it only when needed would give away the answer.
 - **Manzu reads as pinzu under sanma** (`resolveFlushSuit`): the stored choice is untouched, the
   button disabled, and the dealt suit is the resolved one.
 - **A not-tenpai hand's answer is the empty set** (`submitNotTenpai`, or confirming nothing). The

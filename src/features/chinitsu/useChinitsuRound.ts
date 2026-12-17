@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { dealFlushHand, type FlushOptions } from '../../core/flush'
+import { dealFlushHand, FLUSH_SUIT_BASE, type FlushOptions } from '../../core/flush'
 import { createHand } from '../../core/hand'
 import { shanten } from '../../core/shanten'
 import {
@@ -50,17 +50,19 @@ function countsOf(tiles: ParsedTile[]): Uint8Array {
 
 const plain = (ids: TileId[]): ParsedTile[] => ids.map((id) => ({ id, red: false }))
 
-/** The tiles offered as answers: all nine of every suit the hand holds, then each honour it holds.
- *  For a dealt flush that is one suit plus its honours, as the issue asks; deriving it from the
- *  hand rather than the suit setting is what keeps a linked hand (any suit, or several) honest. A
- *  honour the hand does not hold can never be a wait, so it is never offered. */
+/** A flush needs only its numbered suit and the honours it holds. A link can mix suits, though,
+ *  and kokushi can wait on an absent honour. Offer all tiles for every mixed hand, not just for
+ *  kokushi — the picker must not give away the answer. */
 export function candidateTiles(hand: ParsedTile[]): TileId[] {
   const counts = countsOf(hand)
+  const suits = Object.values(FLUSH_SUIT_BASE).filter((base) =>
+    counts.subarray(base, base + 9).some(Boolean),
+  )
+  if (suits.length > 1) return [...Array(NUM_TILE_TYPES).keys()]
+
   const result: TileId[] = []
-  for (const base of [0, 9, 18]) {
-    let held = false
-    for (let rank = 0; rank < 9; rank++) held ||= counts[base + rank] > 0
-    if (held) for (let rank = 0; rank < 9; rank++) result.push(base + rank)
+  if (suits.length === 1) {
+    for (let rank = 0; rank < 9; rank++) result.push(suits[0] + rank)
   }
   for (let id = HONOR; id < NUM_TILE_TYPES; id++) if (counts[id] > 0) result.push(id)
   return result
