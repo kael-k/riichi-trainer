@@ -118,7 +118,15 @@ function MatchSetup({
   // the reader opts into choosing. `resolved` still resolves seat-by-seat position 0..n-1 either
   // way — only the row's label, and whether Start shuffles the result, differ.
   const [chooseSeats, setChooseSeats] = useState(false)
-  const resolved = resolveSeatConfig(seatConfig, players, 0, matchDefaultModes(players), false)
+  const configured = resolveSeatConfig(seatConfig, players, 0, matchDefaultModes(players), false)
+  // Use the same supported assignment in the picker and at Start, even when shuffling.
+  // Leave the stored selection alone so switching back to four players restores Houou.
+  const resolved = {
+    ...configured,
+    ev: configured.ev.map((ev) =>
+      ev && EV_MODELS[ev.model].unsupported(sanma) ? { ...ev, model: 'statistical' as const } : ev,
+    ),
+  }
 
   function start() {
     let seats = resolved
@@ -127,7 +135,7 @@ function MatchSetup({
         Array.from({ length: players }, (_, i) => i),
         mulberry32(String(Date.now())),
       )
-      seats = { modes: order.map((i) => resolved.modes[i]), ev: order.map((i) => resolved.ev?.[i]) }
+      seats = { modes: order.map((i) => resolved.modes[i]), ev: order.map((i) => resolved.ev[i]) }
     }
     onStart({ format, sanma, aka, kiriageMangan, seats })
   }
@@ -189,7 +197,9 @@ function MatchSetup({
                 })}
                 onChange={(e) => {
                   const choice = SEAT_CHOICES.find((c) => choiceValue(c) === e.target.value)
-                  if (!choice) return
+                  if (!choice || (choice.model && EV_MODELS[choice.model].unsupported(sanma))) {
+                    return
+                  }
                   setSeatConfig({
                     modes: withSeatMode(seatConfig?.modes ?? [], seat, choice.mode),
                     ev: choice.model
@@ -200,13 +210,12 @@ function MatchSetup({
                 className={SELECT_CLASS}
               >
                 {SEAT_CHOICES.map((choice) => {
-                  const hououReason =
-                    choice.model === 'houou' ? EV_MODELS.houou.unsupported(sanma) : null
+                  const unsupported = choice.model && EV_MODELS[choice.model].unsupported(sanma)
                   return (
                     <option
                       key={choiceValue(choice)}
                       value={choiceValue(choice)}
-                      disabled={hououReason !== null}
+                      disabled={Boolean(unsupported)}
                     >
                       {choice.model
                         ? `${t(`seats.evChoice.${choice.model}`)} (${t('common.alpha')})`
