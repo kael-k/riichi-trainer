@@ -200,6 +200,7 @@ export function EfficiencyPage() {
     hand: round.hand,
     drawn: round.drawn,
     canAct,
+    wallLeft: round.liveWall.length,
   })
   const riichiTiles = round.riichiTiles()
   // whether `controls` has anything to float at all — `showKitaKan` covers the kita/kan row,
@@ -392,6 +393,7 @@ export function EfficiencyPage() {
                 hand={round.hand}
                 drawn={round.drawn}
                 canAct={canAct}
+                wallLeft={round.liveWall.length}
                 onKita={round.kita}
                 onKan={round.kan}
               />

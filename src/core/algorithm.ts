@@ -21,6 +21,7 @@ import {
   chooseCall,
   chooseDiscard,
   chooseFold,
+  hasLiveTileForMeld,
   kanOptions,
   type Call,
   type KanOption,
@@ -346,6 +347,7 @@ const ev: Algorithm = {
  * no difference between one indicator and another.
  */
 function bestKan(view: SeatView, best: DiscardEv | undefined): KanOption | undefined {
+  if (!hasLiveTileForMeld(view.wallLeft)) return undefined
   const options = kanOptions(view.hand, view.melds, view.calledKan)
   if (options.length === 0) return undefined
   const scaled =

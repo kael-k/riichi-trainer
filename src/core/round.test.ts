@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { ALGORITHMS } from './algorithm'
 import { assessDiscards } from './danger'
 import { rankCalls } from './ev'
 import { EV_MODELS } from './evModel'
@@ -1625,6 +1626,182 @@ describe('called kan', () => {
     const on: RoundOptions = { ...off, calledKan: true }
     expect(callKakan(state, on, 0, SOU + 8)).toEqual([]) // not seat 0's pon
     expect(callKakan(state, on, 1, MAN)).toEqual([]) // no pon of 1m to upgrade
+  })
+})
+
+describe('the last live tile', () => {
+  const options: RoundOptions = {
+    ...YONMA,
+    claims: true,
+    calledKan: true,
+    algorithms: manual(0, 1, 2, 3),
+    abortiveDraws: false,
+  }
+  const quiet = { ...options, calls: false, wins: false }
+
+  function discardDrawn(state: RoundState, rules = quiet): RoundEvent[] {
+    return finishTurn(state, rules, { tile: state.players[state.seat].drawn!, fromDrawn: true })
+  }
+
+  function drawDownTo(state: RoundState, left: number): void {
+    while (state.liveWall.length > left) {
+      beginTurn(state, quiet)
+      discardDrawn(state)
+    }
+  }
+
+  function lastDiscardWall() {
+    // West can chi, pon or daiminkan South's 6m. North has a kanchan on that same 6m and
+    // no other yaku. Swap the last undealt 6m into the last live slot without adding copies.
+    const wall = wallWithHands(
+      [[], [], parseTenhou('45666m123p123s11z'), parseTenhou('57m456789p234s11z')],
+      false,
+      false,
+      'last-discard-melds',
+    )
+    const last = wall.length - DEAD_WALL_SIZE - 1
+    const spare = wall.findIndex(
+      (tile, index) => index >= 4 * INITIAL_HAND_SIZE && tile.id === MAN + 5,
+    )
+    expect(spare).toBeGreaterThanOrEqual(4 * INITIAL_HAND_SIZE)
+    const lastLive = wall[last]
+    wall[last] = wall[spare]
+    wall[spare] = lastLive
+    return wall
+  }
+
+  it('does not offer chi, pon or daiminkan with zero tiles left, but still offers houtei ron', () => {
+    const state = createRound(lastDiscardWall(), 4, options)
+    drawDownTo(state, 1)
+    expect(state.seat).toBe(1)
+    const last = state.liveWall[0]
+    expect(last.id).toBe(MAN + 5)
+    expect(claimOptions(state, options, 2, last, 1).map((o) => o.kind)).toEqual(
+      expect.arrayContaining(['chi', 'pon', 'minkan']),
+    )
+    beginTurn(state, quiet)
+    expect(state.liveWall).toHaveLength(0)
+    expect(claimOptions(state, options, 2, last, 1)).toEqual([])
+    discardDrawn(state, options)
+    expect(discardClaim(state)).toMatchObject({ seat: 3, options: [{ kind: 'ron' }] })
+    // A link made before the reader answers must not silently pass their final ron.
+    const fresh = createRound(lastDiscardWall(), 4, options)
+    expect(replayLog(fresh, options, state.log)).toBe(state.log.length)
+    expect(discardClaim(fresh)).toMatchObject({ seat: 3, options: [{ kind: 'ron' }] })
+    expect(answerClaim(fresh, options, { kind: 'ron' }).map((event) => event.kind)).toEqual(['win'])
+    expect(fresh.win?.score.yaku).toEqual([{ name: 'houtei', han: 1 }])
+    expect(answerClaim(state, options, { kind: 'ron' }).map((event) => event.kind)).toEqual(['win'])
+    expect(state.win?.score.yaku).toEqual([{ name: 'houtei', han: 1 }])
+  })
+
+  it('leaves the last discard in the river even if an old replay records a meld on it', () => {
+    const wall = lastDiscardWall()
+    const state = createRound(wall, 4, options)
+    drawDownTo(state, 0)
+    const fresh = createRound(wall, 4, options)
+    replayLog(fresh, { ...options, wins: false }, [
+      ...state.log,
+      { kind: 'call', from: 1, seat: 2, call: { kind: 'chi', from: [MAN + 3, MAN + 4] } },
+    ])
+    expect(fresh.players[1].river.at(-1)?.id).toBe(MAN + 5)
+    expect(fresh.players[2].melds).toEqual([])
+    expect(fresh.ended).toBe('exhaustive')
+  })
+
+  it('allows ankan with one live tile left, but not one draw later', () => {
+    const hand = parseTenhou('1111456789m112p')
+    const penultimate = createRound(
+      wallWithHand(0, hand, false, false, 'last-live-ankan'),
+      4,
+      options,
+    )
+    drawDownTo(penultimate, 2)
+    beginTurn(penultimate, quiet)
+    expect(penultimate.seat).toBe(0)
+    const deadTiles = penultimate.deadWall.length
+    expect(callAnkan(penultimate, quiet, 0, MAN).map((event) => event.kind)).toEqual([
+      'ankan',
+      'draw',
+    ])
+    expect(penultimate.liveWall).toHaveLength(0)
+    expect(penultimate.deadWall).toHaveLength(deadTiles)
+
+    const wall = wallWithHand(1, hand, false, false, 'last-live-ankan')
+    const last = createRound(wall, 4, options)
+    drawDownTo(last, 1)
+    beginTurn(last, quiet)
+    expect(last.seat).toBe(1)
+    expect(last.players[1].hand.counts[MAN]).toBe(4)
+    expect(callAnkan(last, quiet, 1, MAN)).toEqual([])
+    expect(last.players[1].melds).toEqual([])
+    expect(last.deadWall).toHaveLength(deadTiles)
+    expect(last.replacements).toBe(0)
+    discardDrawn(last)
+    const fresh = createRound(wall, 4, options)
+    replayLog(fresh, quiet, [
+      ...last.log.slice(0, -1),
+      { kind: 'ankan', seat: 1, tile: MAN },
+      last.log.at(-1)!,
+    ])
+    expect(fresh.players[1].melds).toEqual([])
+    expect(fresh.ended).toBe('exhaustive')
+  })
+
+  it('bot reactions skip melds and an attempted final kan falls through to one discard', () => {
+    const state = createRound(
+      wallWithHand(1, parseTenhou('1111456789m112p'), false, false, 'last-live-ankan'),
+      4,
+      options,
+    )
+    drawDownTo(state, 1)
+    beginTurn(state, quiet)
+    state.players[1].algorithm = 'efficiency'
+    state.players[2].algorithm = 'efficiency'
+    const turn = vi
+      .spyOn(ALGORITHMS.efficiency, 'turn')
+      .mockReturnValue({ kind: 'ankan', tile: MAN })
+    const call = vi.spyOn(ALGORITHMS.efficiency, 'call')
+    try {
+      expect(finishTurn(state, { ...options, wins: false }).map((event) => event.kind)).toEqual([
+        'discard',
+      ])
+      expect(turn).toHaveBeenCalledTimes(1)
+      expect(call).not.toHaveBeenCalled()
+      expect(beginTurn(state, quiet)).toEqual([{ kind: 'exhaustive' }])
+    } finally {
+      turn.mockRestore()
+      call.mockRestore()
+    }
+  })
+
+  it('does not upgrade a real pon to kakan after the last live draw', () => {
+    const wall = wallWithHands(
+      [[], parseTenhou('2468m2468p9s2345z'), parseTenhou('999s24689m2468p1z')],
+      false,
+      false,
+      'last-live-kakan',
+    )
+    const state = createRound(wall, 4, options)
+    beginTurn(state, quiet)
+    discardDrawn(state)
+    beginTurn(state, quiet)
+    finishTurn(
+      state,
+      { ...options, wins: false },
+      { tile: { id: SOU + 8, red: false }, fromDrawn: false },
+    )
+    expect(discardClaim(state).seat).toBe(2)
+    answerClaim(state, { ...options, wins: false }, { kind: 'pon', from: [SOU + 8, SOU + 8] })
+    finishTurn(state, quiet, { tile: { id: MAN + 1, red: false }, fromDrawn: false })
+    drawDownTo(state, 1)
+    beginTurn(state, quiet)
+    expect(state.seat).toBe(2)
+    expect(state.players[2].hand.counts[SOU + 8]).toBe(1)
+    const deadTiles = state.deadWall.length
+    expect(callKakan(state, quiet, 2, SOU + 8)).toEqual([])
+    expect(state.players[2].melds.map((meld) => meld.kind)).toEqual(['pon'])
+    expect(state.deadWall).toHaveLength(deadTiles)
+    expect(state.replacements).toBe(0)
   })
 })
 
