@@ -47,6 +47,8 @@ export function ShantenPage() {
   // (every quick-guess answer is a single digit, so there's nothing to buffer before Enter)
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      // Only plain keys belong to the drill. Leave browser shortcuts such as Ctrl+0 alone.
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
       const tag = (e.target as HTMLElement | null)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return
       if (e.code === 'Space') {

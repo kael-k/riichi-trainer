@@ -449,6 +449,8 @@ URL names must gate on `fromLink`**, or "new hand" re-poses the link's hand fore
 **Shanten is a continuous stream**: `submit()` grades, then bumps `handIndex` carrying `running`
 forward, so the next hand is dealt already revealed with the previous feedback in `lastResult` —
 which holds **its own tiles**, since the on-screen hand has moved on.
+The global digit and Space shortcuts handle only unmodified keys; browser shortcuts such as Ctrl+0
+must not answer a hand or have their default action cancelled.
 
 **Chinitsu (`/chinitsu`) is the same stream, answered with a set of tiles** — right only when it is
 exactly the waits. It has its own codec (`chinitsuUrl.ts`), so `Situation`'s `seed`/`hand` stay

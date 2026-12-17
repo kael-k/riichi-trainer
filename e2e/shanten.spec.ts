@@ -117,3 +117,35 @@ test('typing a digit on the keyboard submits the guess', async ({ page }) => {
   await expect(panel(page).getByText(/Hand 1: guessed 0, actual 0.*correct/)).toBeVisible()
   await expect(scoreLine(page, 'Correct: 1 / 1')).toHaveCount(1)
 })
+
+test('modified shortcuts are left to the browser, not the drill', async ({ page }) => {
+  await page.goto(PINNED)
+  await expect(handTiles(page)).toHaveCount(13)
+  await expect(scoreLine(page, 'Correct: 0 / 0')).toHaveCount(1)
+
+  // Observe cancellation after all keydown listeners have run. The browser's zoom UI itself is
+  // outside the page and not available in the headless browser.
+  await page.evaluate(() => {
+    window.addEventListener('keydown', (event) => {
+      if (event.code === 'Digit0' || event.code === 'Space') {
+        setTimeout(() => {
+          document.body.dataset.shortcutPrevented = String(event.defaultPrevented)
+        }, 0)
+      }
+    })
+  })
+  for (const shortcut of ['Control+0', 'Meta+0', 'Alt+0', 'Shift+0', 'Shift+Space']) {
+    await page.locator('body').evaluate((body) => {
+      delete body.dataset.shortcutPrevented
+    })
+    await page.keyboard.press(shortcut)
+    await expect(page.locator('body')).toHaveAttribute('data-shortcut-prevented', 'false')
+    await expect(scoreLine(page, 'Correct: 0 / 0')).toHaveCount(1)
+    await expect(page.getByRole('button', { name: 'Pause timer' })).toBeVisible()
+  }
+
+  await page.keyboard.press('Space')
+  await expect(page.getByRole('button', { name: 'Resume timer' })).toBeVisible()
+  await page.keyboard.press('Space')
+  await expect(page.getByRole('button', { name: 'Pause timer' })).toBeVisible()
+})
