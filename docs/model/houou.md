@@ -73,7 +73,7 @@ Confirmed against the analyzer source, along with three things that convention d
 
 ## What a chi or pon leaves behind
 
-Houou compares passing with the hand *after* each candidate call and obligatory discard. A
+Houou compares passing with the hand _after_ each candidate call and obligatory discard. A
 spare honour does not disqualify open tanyao if that honour can be the discard. At tenpai,
 Houou checks unseen completing tiles with the scorer, so an open ittsuu can qualify even
 though there is no ittsuu column in the measured table. Dora alone cannot qualify a wait.
@@ -82,6 +82,10 @@ scores on tsumo still matter. Away from tenpai the yaku routes are estimates, bu
 can never count as a route to toitoi. These checks select offensive candidates; the live
 decision can still pass, or fold rather than push. The statistical model keeps its original
 screen.
+
+When a public discard is a red five, Houou includes that known dora in the hypothetical meld, just
+as in the real call. This can change the exact scored outcomes for the call, not the pass. Statistical
+call prices still use only the tile kind for the offer.
 
 ## What the numbers are checked against
 
