@@ -564,6 +564,7 @@ export function seatView(state: RoundState, options: RoundOptions, seat: number)
       riichi: p.riichiAt !== undefined,
       nuki: p.nuki.length,
     })),
+    discardHistory: state.discards,
     prevalentWind: state.match.prevalentWind,
     seatWind: HONOR + ((seat - state.match.dealer + state.players.length) % state.players.length),
     dealer: seat === state.match.dealer,

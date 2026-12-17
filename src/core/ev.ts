@@ -3,6 +3,7 @@ import type { SeatView, WinCandidate } from './algorithm'
 import { combineThreats, dealInRisk, type DealInRisk } from './dealIn'
 import { evaluateDiscards } from './efficiency'
 import { tileCount } from './hand'
+import { hououOpenRisk, inferHououThreats, type HououOpenContext } from './hououThreat'
 import {
   NOTEN_PENALTY,
   STATISTICAL,
@@ -108,6 +109,8 @@ export interface EvTerm {
   points: number
   /** Which threat a deal-in term belongs to. */
   seat?: number
+  /** Public evidence behind a Houou-only inferred open threat, when applicable. */
+  inferredOpen?: HououOpenContext
 }
 
 export interface DiscardEv {
@@ -194,7 +197,9 @@ export function rankDiscards(view: SeatView, opts: EvOptions = {}): DiscardEv[] 
   const { board, threats, risks, combined } = context(view, model)
   const notWinning = model.giveUpCost(threats, board)
 
-  const candidates = opts.exhaustive ? discardableTiles(view) : candidateUnion(view, combined)
+  const candidates = opts.exhaustive
+    ? discardableTiles(view)
+    : candidateUnion(view, combined, threats.length)
 
   const outlooks = discardOutlooks(view.hand, view.seen, view.sanma, board.drawsLeft, {
     objective: 'score',
@@ -320,10 +325,8 @@ export interface CallEv {
  * identical on both branches, so the classic reason to pon from toimen — arriving at your own turn
  * two seats early — is invisible here. Understates every call, again in a known direction.
  *
- * **On a quiet board a call has no cost side at all.** `dealIn.ts` refuses to speak about a seat
- * that has not declared, so opening is priced at zero risk and this seat will open more in the
- * first half of a hand than it should. Same stated refusal `bestKan` carries, and it lifts in the
- * same place: when the model can read a silent tenpai.
+ * **On a quiet board a call has no deal-in cost.** The statistical model counts declarations
+ * only; Houou also prices credible open threats. Neither infers closed dama in this path.
  */
 export function rankCalls(
   view: SeatView,
@@ -579,21 +582,21 @@ function handShape(view: SeatView): HandShape {
  * The tiles worth pricing: the fastest few, plus the safest few. Duplicates collapse, so a tile
  * that is both is counted once and the union is usually smaller than the sum.
  *
- * **With nobody declared there is no safe half at all**, and that is not an optimisation. Every
+ * **With no priced threats there is no safe half at all**, and that is not an optimisation. Every
  * entry of `combined` is zero on a quiet board, so the sort falls straight through to its `a - b`
  * tie-break and the "safest" tiles are simply the two lowest ids in the hand — measured at 216 of
  * 216 quiet boards. That spends two of five slots on nothing, and it spends them at the manzu end
  * of the hand, which is where a dora is as likely to be as anywhere. A board with no threats on it
  * is one where the fastest tiles are the only candidates there are.
  */
-function candidateUnion(view: SeatView, combined: DealInRisk[]): TileId[] {
+function candidateUnion(view: SeatView, combined: DealInRisk[], threatCount: number): TileId[] {
   const held = discardableTiles(view)
   const options = evaluateDiscards(view.hand, view.seen, view.sanma)
   const forbidden = view.forbiddenDiscards
   const ranked = forbidden ? options.filter((o) => !forbidden.includes(o.discard)) : options
   const fast = ranked.slice(0, EV_FAST_CANDIDATES).map((option) => option.discard)
   const safe =
-    view.threats.length === 0
+    threatCount === 0
       ? []
       : [...held]
           .sort((a, b) => combined[a].probability - combined[b].probability || a - b)
@@ -669,7 +672,7 @@ function evTerms(
   model: EvModel,
   value: Value,
   board: BoardCost,
-  threats: readonly ThreatCost[],
+  threats: readonly EvThreat[],
   risks: readonly DealInRisk[][],
   combined: DealInRisk[],
   outlook: Outlook | undefined,
@@ -699,9 +702,7 @@ function evTerms(
     // the points go *to* that seat, which is worth naming under the placement objective: dealing
     // into the seat above you and dealing into the seat below you are the same points and are not
     // remotely the same decision
-    const seat = view.threats[j].seat
-    const cost = value(-(model.dealInCost(threats[j], board) + honba), seat)
-    terms.push({ kind: 'dealIn', probability, value: cost, points: probability * cost, seat })
+    terms.push(dealInTerm(model, value, threats[j], board, honba, probability))
   }
 
   // and the turns after it. This turn's own tile is already priced above, so the walk starts one
@@ -763,7 +764,7 @@ function price(
   model: EvModel,
   value: Value,
   board: BoardCost,
-  threats: readonly ThreatCost[],
+  threats: readonly EvThreat[],
   risks: readonly DealInRisk[][],
   combined: DealInRisk[],
   outlook: Outlook | undefined,
@@ -938,8 +939,13 @@ function dealInPrice(
 ): number {
   if (threats.length === 0) return 0
   let cost = 0
-  for (const threat of threats) cost += model.dealInCost(threat, board) + honba
-  return cost / threats.length
+  let weight = 0
+  for (const threat of threats) {
+    const readiness = threat.open?.tenpai ?? 1
+    cost += readiness * (model.dealInCost(threat, board) + honba)
+    weight += readiness
+  }
+  return weight > 0 ? cost / weight : 0
 }
 
 /**
@@ -988,9 +994,7 @@ export function foldRanking(view: SeatView, opts: EvOptions = {}): DiscardEv[] {
     for (let j = 0; j < threats.length; j++) {
       const probability = shares[j]
       if (probability === 0) continue
-      const seat = view.threats[j].seat
-      const cost = value(-(model.dealInCost(threats[j], board) + honba), seat)
-      terms.push({ kind: 'dealIn', probability, value: cost, points: probability * cost, seat })
+      terms.push(dealInTerm(model, value, threats[j], board, honba, probability))
     }
 
     const alive = (1 - combined[tile].probability) * (1 - board.tsumoChance)
@@ -1106,12 +1110,35 @@ function valuer(view: SeatView, model: EvModel, objective: EvObjective): Value {
   }
 }
 
+interface EvThreat extends ThreatCost {
+  seat: number
+}
+
+function dealInTerm(
+  model: EvModel,
+  value: Value,
+  threat: EvThreat,
+  board: BoardCost,
+  honba: number,
+  probability: number,
+): EvTerm {
+  const cost = value(-(model.dealInCost(threat, board) + honba), threat.seat)
+  return {
+    kind: 'dealIn',
+    probability,
+    value: cost,
+    points: probability * cost,
+    seat: threat.seat,
+    ...(threat.open ? { inferredOpen: threat.open } : {}),
+  }
+}
+
 /** Everything a decision reads off the board, computed once: the deal-in risks under this model's
  *  own prior, their union, and the cost context the model prices against. */
 function context(
   view: SeatView,
   model: EvModel,
-): { board: BoardCost; threats: ThreatCost[]; risks: DealInRisk[][]; combined: DealInRisk[] } {
+): { board: BoardCost; threats: EvThreat[]; risks: DealInRisk[][]; combined: DealInRisk[] } {
   const players = view.sanma ? 3 : 4
   const unseen = new Uint8Array(NUM_TILE_TYPES)
   let pool = 0
@@ -1119,7 +1146,16 @@ function context(
     unseen[id] = inTileSet(id, view.sanma) ? Math.max(0, TILES_PER_KIND - view.seen[id]) : 0
     pool += unseen[id]
   }
+  const threats = threatCosts(view)
   const risks = view.threats.map((threat) => dealInRisk(threat, view.seen, view.sanma, model.prior))
+  if (model.name === 'houou') {
+    for (const inferred of inferHououThreats(view)) {
+      const seat = inferred.view.seat
+      if (threats.some((threat) => threat.seat === seat)) continue
+      threats.push({ seat, dealer: seat === view.match.dealer, open: inferred.open })
+      risks.push(hououOpenRisk(inferred, view.seen))
+    }
+  }
   return {
     board: {
       dealer: view.dealer,
@@ -1130,7 +1166,7 @@ function context(
       dora: view.doraIndicators.map((indicator) => doraFromIndicator(indicator.id)),
       tsumoChance: tsumoChance(risks, unseen, pool),
     },
-    threats: threatCosts(view),
+    threats,
     risks,
     combined: combineThreats(risks),
   }
@@ -1158,8 +1194,9 @@ export function tsumoChance(
   return 1 - safe
 }
 
-function threatCosts(view: SeatView): ThreatCost[] {
+function threatCosts(view: SeatView): EvThreat[] {
   return view.threats.map((threat) => ({
+    seat: threat.seat,
     dealer: threat.seat === view.match.dealer,
     riichiTurn: threat.riichiTurn,
   }))
