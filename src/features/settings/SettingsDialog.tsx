@@ -1,10 +1,11 @@
 import { BookOpen, HelpCircle, Moon, Settings, Sun, SunMoon, X } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { GlossaryTerm } from '../../components/GlossaryTerm'
 import { InfoPopover } from '../../components/InfoPopover'
 import { ChromeLabel, CHROME_BUTTON } from '../../components/TrainerControls'
+import { SettingsModalContext, useModalKeyboard } from '../../lib/modalKeyboard'
 import { useMediaQuery } from '../../lib/useMediaQuery'
 import { resolveLocale } from '../i18n'
 import { DOCS_URL } from '../i18n/trainerLinks'
@@ -437,26 +438,20 @@ export function SettingsButton({ title, children, app, labelled, container }: Se
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
 
-  // the panel is a plain positioned overlay, not a <dialog>: iOS Safari kept losing it to
-  // top-layer/sizing quirks (a modal dialog whose own height is auto collapses there, so the
-  // backdrop dimmed over nothing), and nothing here actually needs the dialog element
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    document.addEventListener('keydown', onKey)
-    // the page behind must not scroll while the panel is up
-    const { overflow } = document.body.style
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = overflow
-    }
-  }, [open])
+  const trigger = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const initial = useRef<HTMLButtonElement>(null)
+  const close = useCallback(() => setOpen(false), [])
+
+  // Keep the positioned sheet: the native dialog's auto height collapsed in iOS Safari.
+  useModalKeyboard({ open, panel, trigger, initial, onClose: close })
 
   return (
-    <>
+    <SettingsModalContext.Provider value={true}>
       <button
         type="button"
+        ref={trigger}
+        aria-haspopup="dialog"
         aria-label={t('settings.button')}
         aria-expanded={open}
         onClick={() => setOpen(true)}
@@ -474,12 +469,14 @@ export function SettingsButton({ title, children, app, labelled, container }: Se
       {open &&
         createPortal(
           <div
+            ref={panel}
             role="dialog"
+            tabIndex={-1}
             aria-modal="true"
             aria-label={t('settings.button')}
             onClick={(e) => {
               // only an "outside" click, i.e. one that landed on the scrim itself
-              if (e.target === e.currentTarget) setOpen(false)
+              if (e.target === e.currentTarget) close()
             }}
             // `absolute` against the stage (which is `relative`), so `inset-0` is the stage's own
             // box: on an ultrawide the sheet justifies against the capped right edge and the scrim
@@ -488,16 +485,17 @@ export function SettingsButton({ title, children, app, labelled, container }: Se
             className={`${container ? 'absolute' : 'fixed'} inset-0 z-50 flex items-center justify-center bg-black/40 p-3 md:items-stretch md:justify-end md:p-0`}
           >
             {/* a centred card below `md`; from there up the same column the session panel docks
-                into — `clamp(24rem,26vw,28rem)` is the panel's own ramp with today's 24rem as the
-                floor, so the two line up exactly wherever the panel is at its widest and the sheet
-                never narrows on the way there. Flush and bordered like the panel and the drawer,
-                not rounded: it ends on the stage's edge, which is a real one. */}
+              into — `clamp(24rem,26vw,28rem)` is the panel's own ramp with today's 24rem as the
+              floor, so the two line up exactly wherever the panel is at its widest and the sheet
+              never narrows on the way there. Flush and bordered like the panel and the drawer,
+              not rounded: it ends on the stage's edge, which is a real one. */}
             <div className="flex max-h-full w-[min(90vw,24rem)] flex-col overflow-hidden rounded-xl bg-white text-neutral-900 md:h-full md:w-[clamp(24rem,26vw,28rem)] md:max-w-[90vw] md:rounded-none md:border-l md:border-neutral-200 dark:bg-neutral-900 dark:text-neutral-100 dark:md:border-neutral-800">
               <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
                 <h2 className="font-semibold">{t('settings.button')}</h2>
                 <button
                   type="button"
-                  onClick={() => setOpen(false)}
+                  ref={initial}
+                  onClick={close}
                   className="flex size-11 items-center justify-center"
                   aria-label={t('common.close')}
                 >
@@ -529,8 +527,8 @@ export function SettingsButton({ title, children, app, labelled, container }: Se
                 <MiscSettings />
                 <hr className="border-neutral-200 dark:border-neutral-800" />
                 {/* the one surface that reaches every trainer: the home page's footer is the only
-                    other docs link, and a board page has no footer to put one in. A plain anchor,
-                    never `<Link>` — see `DOCS_URL`. */}
+                  other docs link, and a board page has no footer to put one in. A plain anchor,
+                  never `<Link>` — see `DOCS_URL`. */}
                 <a
                   href={DOCS_URL}
                   className="flex min-h-11 items-center gap-2 text-sm text-neutral-500 underline underline-offset-2 hover:text-neutral-800 dark:hover:text-neutral-200"
@@ -543,6 +541,6 @@ export function SettingsButton({ title, children, app, labelled, container }: Se
           </div>,
           container ?? document.body,
         )}
-    </>
+    </SettingsModalContext.Provider>
   )
 }

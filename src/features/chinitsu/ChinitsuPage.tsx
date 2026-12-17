@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { hasOpenModal } from '../../lib/modalKeyboard'
 import { GlossaryTerm } from '../../components/GlossaryTerm'
 import { BoardStage } from '../../components/tiles/BoardStage'
 import { HandDisplay, Tile } from '../../components/tiles/Tile'
@@ -114,6 +115,7 @@ export function ChinitsuPage() {
   // on, 0 answers "Not tenpai" — the digit row's own "no tile"
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      if (e.defaultPrevented || hasOpenModal()) return
       // Ctrl/⌘+digit switches browser tabs; that is never an answer
       if (e.ctrlKey || e.metaKey || e.altKey) return
       const target = e.target as HTMLElement | null

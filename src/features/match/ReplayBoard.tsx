@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, SkipBack, SkipForward, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { hasOpenModal } from '../../lib/modalKeyboard'
 import { ResetButton } from '../../components/TrainerControls'
 import { BoardStage } from '../../components/tiles/BoardStage'
 import { Table, type SeatView } from '../../components/tiles/Table'
@@ -102,12 +103,12 @@ export function ReplayBoard({ game, onExit }: { game: ImportedGame; onExit: () =
 
   // ←/→ step from anywhere but a field that takes its own arrows — the range input among them —
   // or while a dialog is up (the wall, the settings sheet, a popover). None of those moves focus
-  // into itself, so the target alone cannot tell: an open one is found by its `aria-modal`
+  // into itself consistently, so check the modal rather than relying on the target.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-      if (document.querySelector('[aria-modal="true"]')) return
+      if (hasOpenModal()) return
       const el = e.target
       if (
         el instanceof HTMLElement &&
