@@ -1,4 +1,4 @@
-import { hououDeclaration } from './hououRiichi'
+import { hououDeclarationEdge } from './hououRiichi'
 import type { Meld } from './agari'
 import { akaLostOnDiscard, knownAka } from './aka'
 import type { SeatView, WinCandidate } from './algorithm'
@@ -19,7 +19,15 @@ import {
 } from './evModel'
 import { settleRound } from './match'
 import { expectedResult, ranks, resultPoints, roundIndex } from './placement'
-import { availableCalls, kuikaeDiscards, shantenAfterCall, yakuRoute, type Call } from './policy'
+import {
+  availableCalls,
+  isFuriten,
+  kuikaeDiscards,
+  shantenAfterCall,
+  waits,
+  yakuRoute,
+  type Call,
+} from './policy'
 import {
   DEFAULT_EXACT_MAX_SHANTEN,
   discardOutlooks,
@@ -118,7 +126,7 @@ function dealInShares(
 
 /** One line of the arithmetic, in the shape a reader can check: how often, times how much. */
 export interface EvTerm {
-  kind: 'win' | 'dealIn' | 'danger' | 'notWinning' | 'tenpai'
+  kind: 'win' | 'dealIn' | 'danger' | 'notWinning' | 'tenpai' | 'riichiOpportunity'
   probability: number
   /** Points the outcome is worth — negative for a cost. */
   value: number
@@ -279,6 +287,32 @@ function pricedDiscards(view: SeatView, opts: EvOptions, plannedCuts?: HououCuts
       akaLostOnDiscard(view.hand, aka, tile),
     ),
   )
+  // The leaf DP values self-draws without a declaration. Discard selection must also
+  // see the *immediate* option to declare, before finishTurn commits to a different cut.
+  if (
+    model.name === 'houou' &&
+    view.riichiEnabled &&
+    !view.riichi &&
+    view.drawn &&
+    view.wallLeft >= 4 &&
+    view.match.points[view.seat] >= RIICHI_STICK &&
+    isMenzen([...view.melds]) &&
+    shanten(view.hand) <= 0
+  ) {
+    for (const row of priced) {
+      const after = afterDeclarationCut(view, row.tile)
+      if (!after) continue
+      const loss = dealInPrice(model, threats, board, view.match.honba * 300)
+      const fold = threats.length > 0 ? foldEv(after, opts).ev : null
+      const edge = hououDeclarationEdge(after, board, combined, loss, fold, value, true)
+      if (edge <= 0) continue
+      // The declaration only becomes established if this throw itself survives.
+      const probability = 1 - row.dealIn
+      const points = probability * edge
+      row.terms.push({ kind: 'riichiOpportunity', probability, value: edge, points })
+      row.ev += points
+    }
+  }
   // a total order, never sort stability — see `byValue`
   const tieDora =
     aka === 0
@@ -286,6 +320,32 @@ function pricedDiscards(view: SeatView, opts: EvOptions, plannedCuts?: HououCuts
       : [...board.dora, ...candidates.filter((tile) => akaLostOnDiscard(view.hand, aka, tile))]
   priced.sort(byValue(tieDora))
   return priced
+}
+
+/** Snapshot at the same seam as finishTurn: visible copy counts do not change when a
+ *  held tile becomes a public discard, and temporary furiten expires on that discard. */
+function afterDeclarationCut(view: SeatView, tile: TileId): SeatView | undefined {
+  const counts = Uint8Array.from(view.hand.counts)
+  counts[tile]--
+  const hand = { ...view.hand, counts }
+  if (shanten(hand) !== 0) return undefined
+  const waiting = waits(hand, view.sanma)
+  const history = view.discardHistory ?? view.river.map((t) => ({ seat: view.seat, tile: t }))
+  const furiten = waiting.includes(tile) || isFuriten(waiting, view.seat, history)
+  const concealed = [...view.concealed]
+  // pickTile preserves a red duplicate, exactly as when the chosen discard is committed.
+  const plain = concealed.findIndex((t) => t.id === tile && !t.red)
+  const at = plain < 0 ? concealed.findIndex((t) => t.id === tile) : plain
+  if (at < 0) return undefined
+  concealed.splice(at, 1)
+  // Replay review wraps its source view in a prototype, so an object spread here
+  // would lose the match, players and seen counts. Keep those public getters lazy.
+  return Object.create(view, {
+    hand: { value: hand },
+    concealed: { value: concealed },
+    drawn: { value: undefined },
+    furiten: { value: furiten },
+  }) as SeatView
 }
 
 /**
@@ -299,14 +359,17 @@ export function riichiWorthIt(view: SeatView, opts: EvOptions = {}): boolean {
   const value = valuer(view, model, opts.objective ?? 'points')
   const { board, threats, combined } = context(view, model)
   if (model.name === 'houou') {
+    if (view.match.points[view.seat] < RIICHI_STICK) return false
     const loss = dealInPrice(model, threats, board, view.match.honba * 300)
-    return hououDeclaration(
-      view,
-      board,
-      combined,
-      loss,
-      threats.length > 0 ? foldEv(view, opts).ev : null,
-      value,
+    return (
+      hououDeclarationEdge(
+        view,
+        board,
+        combined,
+        loss,
+        threats.length > 0 ? foldEv(view, opts).ev : null,
+        value,
+      ) > 0
     )
   }
   // the thirteen-tile hand as it now stands: this is asked *after* the discard, so there is

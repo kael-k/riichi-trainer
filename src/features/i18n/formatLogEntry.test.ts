@@ -180,6 +180,28 @@ describe('formatStatsLines', () => {
     ])
   })
 
+  it('explains the priced immediate riichi option in the policy’s own units', () => {
+    const lines = formatStatsLines(
+      {
+        kind: 'discard',
+        models: [],
+        policy: {
+          kind: 'turn',
+          objective: 'placement',
+          source: 'live',
+          decision: {
+            action: { kind: 'discard', tile: SOU + 5, fromDrawn: false },
+            comparison: { branch: 'push', push: 7.22, fold: -2.2, riichiOpportunity: 0.99 },
+          },
+        },
+      },
+      discard,
+      t,
+      'en',
+    )
+    expect(lines[0]).toContain('declaring riichi now adds +0.99 versus waiting')
+  })
+
   it('identifies an inferred dealer flush and compares per-seat risks without claiming a certain hand', () => {
     const lines = formatStatsLines(
       {

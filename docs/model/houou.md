@@ -158,3 +158,19 @@ not reuse the riichi-only betaori cost for an inferred open hand. These readines
 are heuristic starting points, not measured posterior probabilities. Validate them on held-out
 four-player logs; disagreement with a reviewer can identify positions to inspect, not calibrate
 a probability. The statistical model and its threat assumptions are unchanged.
+
+## Declaring now, not just reaching tenpai
+
+A closed hand's discard ranking can pass up a two-sided wait before the seat ever gets asked
+whether to declare riichi. Its underlying draw search prices self-draws without a declaration.
+Houou therefore compares declaring immediately with the better of (a) staying dama, and
+(b) reaching the next discard with the *same* wait and declaring then, if the wall still
+allows it. Giving a slower hand the same future wait is deliberately generous. Only the
+positive difference belongs to the immediate opportunity. The model does **not** add the
+entire value of a riichi hand on top of the draw forecast.
+
+The declaration tile must survive first. The comparison prices the stick, ron eligibility
+including discard furiten, seen tiles and locked future discards. A delayed declaration
+cannot collect double riichi. Points or placement use the same currency as the discard.
+All three branches hold the board fixed; this is not an estimate of a particular opponent's
+response to riichi. It does not force taking tenpai or change the statistical model.

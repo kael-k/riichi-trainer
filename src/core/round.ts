@@ -564,6 +564,7 @@ export function seatView(
     melds: player.melds,
     river: player.river,
     riichi: player.riichiAt !== undefined,
+    riichiEnabled: Boolean(options.riichi),
     nuki: player.nuki.length,
     players: state.players.map((p) => ({
       river: p.river,

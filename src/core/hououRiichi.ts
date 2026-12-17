@@ -19,17 +19,18 @@ function ronPerOpponent(dealer: boolean): number {
 
 /** Houou-only decision at the declaration seam, after a closed hand reaches tenpai. Compare
  *  the same waits in dama and riichi. The existing statistical decision uses none of this. */
-export function hououDeclaration(
+export function hououDeclarationEdge(
   view: SeatView,
   board: BoardCost,
   risks: readonly DealInRisk[],
   dealInPoints: number,
   foldValue: number | null,
   value: (points: number) => number,
-): boolean {
+  compareDelayed = false,
+): number {
   const pool = board.unseen.reduce((a, b) => a + b, 0)
   const live = waits(view.hand, view.sanma).filter((t) => board.unseen[t] > 0)
-  if (pool === 0 || live.length === 0) return false
+  if (pool === 0 || live.length === 0) return 0
   const winTiles = new Set(live)
   const share = ronPerOpponent(view.dealer)
   const pot = STICK * view.match.riichiSticks
@@ -37,7 +38,7 @@ export function hououDeclaration(
   const first = view.turn === 1 && !view.river.length && view.players.every((p) => !p.melds.length)
   const melds = [...view.melds]
   const indicators = view.doraIndicators.map((t) => t.id)
-  const branch = (declare: boolean): number => {
+  const outcomes = (declare: boolean, double: boolean) => {
     let ronP = 0,
       ronValue = 0,
       tsumoP = 0,
@@ -58,8 +59,8 @@ export function hououDeclaration(
             seat: view.seatWind,
             winTile: tile,
             tsumo,
-            riichi: declare && !first,
-            doubleRiichi: declare && first,
+            riichi: declare && !double,
+            doubleRiichi: declare && double,
             ippatsu: false,
             rinshan: false,
             chankan: false,
@@ -79,17 +80,35 @@ export function hououDeclaration(
         }
       }
     }
+    return { ronP, ronValue, tsumoP, tsumoValue }
+  }
+  const dama = outcomes(false, false)
+  const ready = outcomes(true, first)
+  // On a first discard the delayed alternative can declare ordinary, not double, riichi.
+  const later = compareDelayed && first ? outcomes(true, false) : ready
+  const playerCount = view.players.length
+  const quietStop = value(0)
+  const paidStop = value(-STICK)
+  const quietHit = foldValue === null ? 0 : value(-dealInPoints)
+  const paidHit = foldValue === null ? 0 : value(-dealInPoints - STICK)
+  const branch = (mode: 'now' | 'never' | 'later'): number => {
     // A no-win outcome loses the declared stick. Deal-in and win outcomes are net score
     // changes from the original board, so a non-linear placement utility isn't double-charged.
-    const noWin = value(declare ? -STICK : 0)
-    const hit = value(-dealInPoints - (declare ? STICK : 0))
-    let ev = noWin
+    let ev = mode === 'never' ? quietStop : paidStop
     // Work backwards from the next own draw. A locked hand must discard each non-winner.
     // A dama hand may instead abandon the hand at the existing fold price. Never count both
     // the win from holding the wait and protection from dismantling it on the same branch.
     const opponents = view.players.length - 1
     const oppTsumo = 1 - Math.pow(1 - board.tsumoChance, 1 / opponents)
     for (let step = view.wallLeft; step > 0; step--) {
+      const declare = mode === 'now' || (mode === 'later' && step > playerCount)
+      const { ronP, ronValue, tsumoP, tsumoValue } = !declare
+        ? dama
+        : mode === 'now'
+          ? ready
+          : later
+      const noWin = declare ? paidStop : quietStop
+      const hit = declare ? paidHit : quietHit
       // The first opportunity after our discard belongs to an opponent. An incomplete last
       // orbit still gives the remaining opponents a chance to deal in.
       if (step % view.players.length !== 0) {
@@ -111,5 +130,11 @@ export function hououDeclaration(
     }
     return ev
   }
-  return branch(true) > branch(false)
+  const now = branch('now')
+  const never = branch('never')
+  // Ordinary declaration decides now vs never, as before. For a discard comparison,
+  // generously give the not-ready alternative the *same* wait on its next discard. Only
+  // the advantage of declaring this orbit, not the whole rest of the hand, is credited.
+  if (!compareDelayed || now <= never || view.wallLeft - view.players.length < 4) return now - never
+  return now - Math.max(never, branch('later'))
 }

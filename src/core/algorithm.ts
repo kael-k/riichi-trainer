@@ -61,6 +61,8 @@ export interface SeatView {
   readonly melds: readonly Meld[]
   readonly river: readonly RiverTile[]
   readonly riichi: boolean
+  /** Whether this game enables declarations at all. */
+  readonly riichiEnabled?: boolean
   readonly nuki: number
 
   /** Everyone, in seat order, public information only. */
@@ -280,7 +282,12 @@ function evOptions(view: SeatView): EvOptions {
 export type EvTurnDecision = {
   action: TurnAction
   /** Present only when a free discard competed with folding. Both values are in the seat's objective. */
-  comparison?: { branch: 'push' | 'fold'; push: number | null; fold: number }
+  comparison?: {
+    branch: 'push' | 'fold'
+    push: number | null
+    fold: number
+    riichiOpportunity?: number
+  }
 }
 
 /** Shared by the playing seat and replay review: the policy, not an exhaustive push-only ranking. */
@@ -299,9 +306,17 @@ export function evTurnDecision(view: SeatView, opts = evOptions(view)): EvTurnDe
   const fold = foldEv(view, opts)
   const pushing = push !== undefined && push.ev >= fold.ev
   const tile = pushing ? push.tile : fold.tile
+  const riichiOpportunity = pushing
+    ? push.terms.find((term) => term.kind === 'riichiOpportunity')?.points
+    : undefined
   return {
     action: { kind: 'discard', tile, fromDrawn: tile === view.drawn?.id },
-    comparison: { branch: pushing ? 'push' : 'fold', push: push?.ev ?? null, fold: fold.ev },
+    comparison: {
+      branch: pushing ? 'push' : 'fold',
+      push: push?.ev ?? null,
+      fold: fold.ev,
+      ...(riichiOpportunity !== undefined && { riichiOpportunity }),
+    },
   }
 }
 
