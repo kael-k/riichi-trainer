@@ -584,7 +584,9 @@ function buildContext(
     riichi: riichi && !double,
     doubleRiichi: double,
     ippatsu: riichi && player.ippatsu,
-    haitei: tsumo && state.liveWall.length === 0,
+    // A replacement can empty the live wall by backfilling the dead wall, but it isn't a
+    // live-wall draw. The ensuing final discard can still give another seat houtei.
+    haitei: tsumo && !rinshan && state.liveWall.length === 0,
     houtei: !tsumo && state.liveWall.length === 0,
     // rinshan kaihou: passed in rather than derived, because "this tile came off the dead wall"
     // is known only at the call site — `replacementWin` and the daiminkan's own replacement check

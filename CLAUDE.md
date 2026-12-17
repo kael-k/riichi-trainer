@@ -191,6 +191,9 @@ unchanged) makes a manual seat get _asked_ about another seat's discard.
 - **The rinshan check lives in the three `call*` functions** (`replacementWin`), not their callers,
   which is why `callAnkan` takes `RoundOptions`, and each passes `tryWin` its `rinshan` flag, so the
   yaku scores.
+- **An empty live wall is not enough for haitei.** `buildContext` distinguishes a last live-wall
+  tsumo from a replacement draw whose backfill emptied the wall. Ron on the ensuing final
+  discard still earns houtei in either case.
 
 **Permissions live entirely in `RoundOptions`, never in `Table`.** Four flags, each shared by every
 seat:
