@@ -73,6 +73,8 @@ imports no game logic. Both rules are load-bearing.
 - Win legality is free from existing code — `decompose()` non-empty is the shape, `scoreHand()`
   returning null is "no yaku" — but **guard both behind a single `shanten()` call**: that gate fails
   for almost every seat on almost every discard, and everything past it is far more expensive.
+- **Iipeikou needs menzen, not a hand with no declared sets**: an ankan can sit beside two
+  identical concealed runs. It doesn't make the hand open, but it still rules out pinfu.
 - **`referenceStandardShanten` is `standardShanten`'s specification, not dead code** — change one,
   re-run `shanten.test.ts`. Simulated seats use `bestDiscards`; ukeire prices only the tiles tied.
 

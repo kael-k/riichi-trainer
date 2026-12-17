@@ -121,6 +121,37 @@ describe('scoreHand', () => {
     expect(scoreHand(input)).toBeNull()
   })
 
+  it('scores iipeikou with a concealed kan but not with the same kan open', () => {
+    // 123m 123m 456p 22s with a 9s kan. Ron on 6p is ryanmen, but the kan rules out pinfu.
+    const input: ScoreInput = {
+      concealed: parseTenhou('112233m456p22s'),
+      melds: [{ kind: 'ankan', tiles: parseTenhou('9999s') }],
+      ctx: ctx({ seat: HONOR + 1, winTile: PIN + 5 }),
+      doraIndicators: [],
+      uraIndicators: [],
+      kita: 0,
+      rules: NO_RULES,
+    }
+    expect(scoreHand(input)).toMatchObject({
+      yaku: [{ name: 'iipeikou', han: 1 }],
+      han: 1,
+      fu: 70,
+      payments: { main: 2300, total: 2300 },
+    })
+    expect(scoreHand({ ...input, ctx: { ...input.ctx, riichi: true } })).toMatchObject({
+      yaku: [
+        { name: 'riichi', han: 1 },
+        { name: 'iipeikou', han: 1 },
+      ],
+      han: 2,
+      fu: 70,
+      payments: { main: 4500, total: 4500 },
+    })
+    expect(
+      scoreHand({ ...input, melds: [{ kind: 'minkan', tiles: input.melds[0].tiles }] }),
+    ).toBeNull()
+  })
+
   it('chiitoitsu is always flat 25 fu', () => {
     // odd, non-adjacent ranks (1/3/5/7/9m) plus two honor pairs: no 3 consecutive ranks
     // share a suit and no count ever reaches 3, so no standard reading exists at all —
