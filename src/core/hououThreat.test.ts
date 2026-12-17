@@ -76,7 +76,7 @@ describe('Houou open threats', () => {
       inferredOpen: { openMelds: 3, flush: { suit: 'p', honoursMelded: false } },
     })
     // Follow the same shortlist, hazard and fold branch the player itself reads.
-    expect(ALGORITHMS.ev.turn(view)).toMatchObject({ kind: 'discard', tile: id('6s') })
+    expect(ALGORITHMS.ev.turn(view)).toMatchObject({ kind: 'discard', tile: id('2m') })
     // 2m is genbutsu and not one of the three fastest cuts: inference must add it to the real
     // shortlist, not just to the exhaustive ranking used on the review screen.
     expect(rankDiscards(view, houou)).toContainEqual(
@@ -138,7 +138,23 @@ describe('Houou open threats', () => {
     const ranked = rankCalls(view, id('4s'), true, opts)
     const call = ranked.find((row) => row.call?.kind === 'chi')!
     const quiet = rankCalls({ ...view, players: [] }, id('4s'), true, opts)
+    // The called branch now has reason to pick a genbutsu discard. Its future danger remains.
     expect(call.terms).toContainEqual(
+      expect.objectContaining({ kind: 'danger', probability: expect.any(Number) }),
+    )
+    const postChi = {
+      ...view,
+      hand: handFromTenhou('23479m559p', 2),
+      concealed: parseTenhou('23479m559p'),
+      drawn: undefined,
+      melds: [...view.melds, meld('234s', 'chi')],
+    }
+    const discards = rankDiscards(postChi, opts)
+    const risky = discards.find((row) => row.tile === id('9p'))!
+    const safe = discards.find((row) => row.tile === id('2m'))!
+    expect(safe.dealIn).toBe(0)
+    expect(risky.dealIn).toBeGreaterThan(0)
+    expect(risky.terms).toContainEqual(
       expect.objectContaining({
         kind: 'dealIn',
         seat: 0,

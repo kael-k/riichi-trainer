@@ -572,6 +572,22 @@ export function seatView(
       nuki: p.nuki.length,
     })),
     discardHistory: state.discards,
+    get preCallShanten() {
+      const last = state.log.at(-1)
+      if (
+        state.seat !== seat ||
+        player.drawn !== undefined ||
+        last?.kind !== 'call' ||
+        last.seat !== seat ||
+        (last.call.kind !== 'chi' && last.call.kind !== 'pon')
+      )
+        return undefined
+      // Rebuild only our own counts before the call. The log records which tiles the
+      // caller spent; the opponent's offered tile was never in the concealed hand.
+      const counts = Uint8Array.from(player.hand.counts)
+      for (const id of last.call.from) counts[id]++
+      return shanten({ counts, melds: player.hand.melds - 1 })
+    },
     prevalentWind: state.match.prevalentWind,
     seatWind: HONOR + ((seat - state.match.dealer + state.players.length) % state.players.length),
     dealer: seat === state.match.dealer,

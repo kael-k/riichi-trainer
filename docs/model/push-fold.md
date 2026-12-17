@@ -94,8 +94,11 @@ when the wall runs out, and then it collects rather than pays.
 
 So the push branch carries a `tenpai` term the fold branch does not have: the probability of ending
 tenpai without having won, valued at **twice** the noten penalty — the payment not made plus the
-payment received — and discounted by the same survival factor the give-up cost uses, so the two
-agree about whether the hand reaches the draw at all.
+payment received — and discounted by the modeled chance that the opponents have not won by tsumo.
+Houou also discounts this positive credit
+by the chance of surviving the modeled discards, including the immediate discard after a chi or
+pon. A hand that deals in cannot collect a tenpai payment. This does not add a background ending
+risk for a table with no priced threats.
 
 ## What a deal-in costs
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SeatView } from './algorithm'
+import { decodeLog } from './actionLog'
 import type { ThreatView } from './danger'
 import {
   bestCall,
@@ -23,6 +24,8 @@ import { scoreHand } from './score'
 import { hououCallCuts } from './hououCall'
 import { kuikaeDiscards } from './policy'
 import { TILES_PER_KIND } from './wall'
+import { seatView } from './round'
+import { replayTo } from './table'
 
 const { statistical, houou } = EV_MODELS
 
@@ -300,6 +303,60 @@ describe('the push and fold branches', () => {
     expect(tenpai!.probability).toBeGreaterThan(0)
     expect(tenpai!.probability).toBeLessThan(1)
     expect(foldEv(view, { model: statistical }).terms.some((t) => t.kind === 'tenpai')).toBe(false)
+  })
+
+  it.each([3, 4, 16])(
+    'requires Houou tenpai credit to survive ron with %i live tiles left',
+    (wallLeft) => {
+      const threat = threatOf('1z2z3z')
+      const view = viewOf(TENPAI, [threat], { wallLeft })
+      const draws = Math.floor(wallLeft / 4)
+      const from = (model: typeof houou) => rankDiscards(view, { model, exhaustive: true })
+      const hououCut = from(houou).find(
+        (entry) => entry.dealIn > 0 && entry.terms.some((term) => term.kind === 'tenpai'),
+      )!
+      expect(hououCut).toBeDefined()
+      for (const model of [houou, statistical]) {
+        const cut = from(model).find((entry) => entry.tile === hououCut.tile)!
+        const risks = dealInRisk(threat, view.seen, false, model.prior)
+        const tsumoSurvival = (1 - tsumoChance([risks], unseenOf(view), poolOf(view))) ** draws
+        const held = [...new Set(handToTiles(view.hand).map((tile) => tile.id))]
+        const futureRisk =
+          held.reduce((total, id) => total + risks[id].probability, 0) / held.length
+        const ronSurvival =
+          model === houou
+            ? (1 - risks[cut.tile].probability) * (1 - futureRisk) ** Math.max(0, draws - 1)
+            : 1
+        const tenpai = cut.terms.find((term) => term.kind === 'tenpai')!
+        const stillTenpai = cut.outlook!.soloTenpai - cut.outlook!.soloWin
+        expect(tenpai.probability).toBeCloseTo(stillTenpai * tsumoSurvival * ronSurvival, 10)
+      }
+    },
+  )
+
+  it('counts all future modeled discards but no immediate one when Houou passes', () => {
+    const threat = threatOf('1z2z3z')
+    const draws = 3
+    const tile = parseTenhou('4m')[0]
+    const view = viewOf('234m234p2345567s', [threat], { wallLeft: draws * 4, drawn: undefined })
+    view.seen[tile.id]++
+    const pass = rankCalls(view, tile, true, { model: houou }).find((row) => row.call === null)!
+    const risks = dealInRisk(threat, view.seen, false, houou.prior)
+    const held = [...new Set(handToTiles(view.hand).map((known) => known.id))]
+    const futureRisk = held.reduce((total, id) => total + risks[id].probability, 0) / held.length
+    const raw = pass.outlook!.soloTenpai - pass.outlook!.soloWin
+    const tsumo = tsumoChance([risks], unseenOf(view), poolOf(view))
+    expect(pass.terms.find((term) => term.kind === 'tenpai')!.probability).toBeCloseTo(
+      raw * ((1 - tsumo) * (1 - futureRisk)) ** draws,
+      10,
+    )
+  })
+
+  it('does not reduce Houou tenpai credit when there are no priced threats', () => {
+    const entry = rankDiscards(viewOf(TENPAI), { model: houou })[0]
+    const raw = entry.outlook!.soloTenpai - entry.outlook!.soloWin
+    expect(raw).toBeGreaterThan(0)
+    expect(entry.terms.find((term) => term.kind === 'tenpai')?.probability).toBe(raw)
   })
 })
 
@@ -753,5 +810,120 @@ describe('known Houou red fives', () => {
         (row) => row.call?.kind === 'chi' && row.call.from.includes(MAN + 4),
       )!
     expect(chi(hand).outlook?.score).toBeGreaterThan(chi(plain).outlook!.score!)
+  })
+})
+
+describe('Houou call search at the exact/fallback boundary', () => {
+  const opts = { model: houou, objective: 'placement' as const }
+
+  function replayClaim(wall: string, log: string, match: ReturnType<typeof createMatch>) {
+    const round = { wall: parseTenhou(wall), log: decodeLog(log), match }
+    const rules = { aka: true, sanma: false, kiriageMangan: false }
+    const at = round.log.length - 2
+    const before = replayTo(round, rules, at)
+    const after = replayTo(round, rules, at + 1)
+    const offered = before.round.discards.at(-1)!
+    return {
+      before: seatView(before.round, before.options, 0),
+      after: seatView(after.round, after.options, 0),
+      tile: offered.tile,
+      fromKamicha: offered.seat === 3,
+    }
+  }
+
+  it('passes v29 South 3 honba 2 instead of relying on a collapsed post-chi cut', () => {
+    const { before, after, tile, fromKamicha } = replayClaim(
+      '2s6z6s2z3p37s3m0s75z2s0p8m7p6m8p7m36p0371m3s1m21p8s8m71p84s2p23m35z95m9s4m4z1m8s42m3s19p43s4213z8m6p5m68s4z1p6z5p6m4p1s67z5s5749m38p1s55p6m2p4m9s4p4z2p92m4p7z989p5z3p2s8p3z8m1z4s5z6s61z76s6p5s91m1s21z7s97p1s7m4s7p5s23z3m7s4p7z6p99s26m2s',
+      'D21mD31pD02mD11zTD29pD34zD06zD13zD23zD30pD04zTD15zD24zD35pTD06sD11mD25zD36zTD08sD17sD26zD31mD07zD14pD27zD34sC03H2s3sD02p',
+      createMatch(false, {
+        prevalentWind: HONOR + 1,
+        dealer: 2,
+        round: 3,
+        honba: 2,
+        dealerRepeat: 2,
+        points: [22600, 11500, 29300, 36600],
+      }),
+    )
+    expect(before.preCallShanten).toBeUndefined()
+    expect(after.preCallShanten).toBe(2)
+    const ranked = rankCalls(before, tile, fromKamicha, opts)
+    expect(ranked).toHaveLength(2)
+    expect(ranked[0].call).toBeNull()
+    expect(ranked[1].call?.kind).toBe('chi')
+    expect(ranked[1].outlook?.exact).toBe(true)
+
+    const push = rankDiscards(after, opts)
+    expect(push[0].tile).toBe(MAN + 3) // 4m keeps the post-call hand at 2-shanten.
+    expect(push[0].ev).toBeCloseTo(ranked[1].ev)
+    expect(push.every((row) => row.outlook?.exact)).toBe(true)
+
+    // The old phantom winner, 2p, is still legal and inspectable; it breaks to 3-shanten.
+    const exhaustive = evOf(rankDiscards(after, { ...opts, exhaustive: true }), '2p')!
+    expect(exhaustive.outlook?.exact).toBe(false)
+    expect(exhaustive.ev).toBeGreaterThan(ranked[0].ev)
+    expect(foldRanking(after, opts).some((row) => row.tile === PIN + 1)).toBe(true)
+  })
+
+  it('does not favor a collapsed pass over its comparable v13 South 1 pon', () => {
+    const { before, after, tile, fromKamicha } = replayClaim(
+      '2z1s7m61p3s1z0p2m2674p2z6p6m8s8p72s5p3m8p3z9p1162s6m1p67z6p8m8s4z3p2s4p1z4s8p6m9s5p1z9m4z8m2p4s3m8s2m9p0m1p84m7z497s59m75z9p2m2p9s5z7p4m97p42s6z6m6z5m5z7m3p11m1p4z2p63s3p3z9m1z9s4m36s527m1s7p4z8m73z1m5p05s33m7s4m75s8p2z6s4p62z7m8s4p3z3p3s9m5z1m5s',
+      'D02zD11zD26mD31zD04zD14zD28mTD32zD03mD13zD26pC02P6p6pD01s',
+      createMatch(false, { prevalentWind: HONOR + 1, points: [53900, 20100, 5900, 20100] }),
+    )
+    expect(after.preCallShanten).toBe(3)
+    const ranked = rankCalls(before, tile, fromKamicha, opts)
+    expect(ranked[0].call?.kind).toBe('pon')
+    expect(ranked[0].outlook?.exact).toBe(false)
+    expect(ranked[1].call).toBeNull()
+    expect(ranked[1].outlook?.exact).toBe(false)
+    const push = rankDiscards(after, opts)
+    expect(push[0].tile).toBe(SOU)
+    expect(push[0].ev).toBeCloseTo(ranked[0].ev)
+    expect(push.some((row) => row.outlook?.exact)).toBe(true)
+  })
+
+  it('retains the fallback when every offensive cut in v47 is beyond the exact search', () => {
+    const view = viewOf('79m7p1449s113556z', [], {
+      turn: 2,
+      wallLeft: 62,
+      prevalentWind: HONOR + 1,
+      seatWind: HONOR,
+      dealer: true,
+      noKuikae: true,
+      doraIndicators: parseTenhou('6m'),
+      match: createMatch(false, {
+        prevalentWind: HONOR + 1,
+        points: [35600, 15100, 30900, 18400],
+      }),
+      seen: Uint8Array.from([
+        0, 0, 1, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0, 1, 3, 1, 1, 3,
+        3, 1, 0,
+      ]),
+    })
+    const rows = rankCalls(view, HONOR + 4, true, opts)
+    expect(rows[0].call?.kind).toBe('pon')
+    expect(rows.every((row) => row.outlook?.exact === false)).toBe(true)
+  })
+
+  it('keeps v13’s worthwhile exact red-dragon pon', () => {
+    const hand = '340578p12056s77z'
+    const view = viewOf(hand, [], {
+      concealed: parseTenhou(hand),
+      turn: 6,
+      wallLeft: 46,
+      seatWind: HONOR,
+      dealer: true,
+      noKuikae: true,
+      doraIndicators: parseTenhou('7p'),
+      match: createMatch(false, { honba: 1, points: [43000, 19000, 19000, 19000] }),
+      seen: Uint8Array.from([
+        1, 1, 1, 0, 0, 0, 2, 3, 2, 0, 1, 1, 1, 3, 0, 2, 1, 1, 1, 1, 0, 0, 2, 2, 0, 1, 1, 1, 3, 0, 0,
+        3, 0, 3,
+      ]),
+    })
+    const rows = rankCalls(view, HONOR + 6, true, opts)
+    expect(rows[0].call?.kind).toBe('pon')
+    expect(rows[0].outlook?.exact).toBe(true)
+    expect(rows[0].ev).toBeGreaterThan(rows.find((row) => row.call === null)!.ev + 1)
   })
 })

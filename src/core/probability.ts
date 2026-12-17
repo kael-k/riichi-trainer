@@ -67,6 +67,9 @@ export interface ScoringContext {
   knownAka?: number
 }
 
+/** The default highest shanten that uses the draw-by-draw search rather than the fallback. */
+export const DEFAULT_EXACT_MAX_SHANTEN = 2
+
 export interface OutlookOptions {
   /**
    * What the choice at each fourteen-tile node maximises. This is not a presentation detail: the
@@ -193,7 +196,7 @@ function solve(
   caches: HandCaches,
   knownAka: number,
 ): Outlook {
-  const maxShanten = opts.maxShanten ?? 2
+  const maxShanten = opts.maxShanten ?? DEFAULT_EXACT_MAX_SHANTEN
   const thresholds = opts.thresholds ?? []
   if (shanten(hand) > maxShanten) return collapsed(hand, seen, sanma, draws)
 
