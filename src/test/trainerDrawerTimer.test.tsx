@@ -15,12 +15,12 @@ function viewport(docked: boolean) {
   }))
 }
 
-const pause = () => screen.getByRole('button', { name: 'Pause timer', exact: true })
-const resume = () => screen.getByRole('button', { name: 'Resume timer', exact: true })
+const pause = () => screen.getByRole('button', { name: 'Pause timer' })
+const resume = () => screen.getByRole('button', { name: 'Resume timer' })
 const closeDrawer = () => fireEvent.keyDown(document, { key: 'Escape' })
 
 function openDrawer() {
-  fireEvent.click(screen.getByRole('button', { name: 'Show log', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'Show log' }))
   expect(screen.getByTestId('log-drawer')).toBeInTheDocument()
 }
 
@@ -75,8 +75,8 @@ it('does not reveal a stopped Shanten hand when the drawer closes', () => {
       <Page />
     </MemoryRouter>,
   )
-  fireEvent.click(screen.getByRole('button', { name: 'New hand', exact: true }))
-  const reveal = () => screen.getByRole('button', { name: 'Reveal hand', exact: true })
+  fireEvent.click(screen.getByRole('button', { name: 'New hand' }))
+  const reveal = () => screen.getByRole('button', { name: 'Reveal hand' })
   expect(reveal()).toBeInTheDocument()
   openDrawer()
   closeDrawer()
