@@ -240,11 +240,10 @@ export function scoreHand(input: ScoreInput): ScoreResult | null {
   if (arrangements.length === 0) return null
 
   const allPhysicalTiles = [...concealed, ...melds.flatMap((m) => m.tiles)]
-  const doraCount = countMatches(allPhysicalTiles, doraIndicators.map(doraFromIndicator))
+  const toDora = (indicator: TileId) => doraFromIndicator(indicator, rules.sanma)
+  const doraCount = countMatches(allPhysicalTiles, doraIndicators.map(toDora))
   const uraCount =
-    ctx.riichi || ctx.doubleRiichi
-      ? countMatches(allPhysicalTiles, uraIndicators.map(doraFromIndicator))
-      : 0
+    ctx.riichi || ctx.doubleRiichi ? countMatches(allPhysicalTiles, uraIndicators.map(toDora)) : 0
   const akaCount = allPhysicalTiles.filter((t) => t.red).length
   const dealer = ctx.seat === HONOR
 
