@@ -1,4 +1,5 @@
 import type { Meld } from './agari'
+import { akaLostOnDiscard, knownAka } from './aka'
 import type { SeatView, WinCandidate } from './algorithm'
 import { combineThreats, dealInRisk, type DealInRisk } from './dealIn'
 import { evaluateDiscards } from './efficiency'
@@ -21,7 +22,14 @@ import { discardOutlooks, handOutlook, type Outlook, type ScoringContext } from 
 import type { ScoringRules } from './score'
 import { isMenzen } from './yaku'
 import { shanten } from './shanten'
-import { doraFromIndicator, HONOR, inTileSet, NUM_TILE_TYPES, type TileId } from './tiles'
+import {
+  doraFromIndicator,
+  HONOR,
+  inTileSet,
+  NUM_TILE_TYPES,
+  type ParsedTile,
+  type TileId,
+} from './tiles'
 import { TILES_PER_KIND } from './wall'
 
 /**
@@ -221,10 +229,11 @@ function pricedDiscards(view: SeatView, opts: EvOptions, plannedCuts?: HououCuts
         ? discardableTiles(view)
         : candidateUnion(view, combined, threats.length)
 
+  const aka = model.name === 'houou' ? knownAka(view.concealed) : 0
   const outlooks = discardOutlooks(view.hand, view.seen, view.sanma, board.drawsLeft, {
     objective: 'score',
     maxShanten: opts.maxShanten,
-    scoring: scoringContext(view),
+    scoring: scoringContext(view, aka),
     candidates,
   })
 
@@ -241,10 +250,15 @@ function pricedDiscards(view: SeatView, opts: EvOptions, plannedCuts?: HououCuts
       outlooks.get(tile),
       notWinning,
       cuts?.get(tile)?.route,
+      akaLostOnDiscard(view.hand, aka, tile),
     ),
   )
   // a total order, never sort stability — see `byValue`
-  priced.sort(byValue(board.dora))
+  const tieDora =
+    aka === 0
+      ? board.dora
+      : [...board.dora, ...candidates.filter((tile) => akaLostOnDiscard(view.hand, aka, tile))]
+  priced.sort(byValue(tieDora))
   return priced
 }
 
@@ -369,7 +383,7 @@ export function rankCalls(
       current
     )
       continue
-    const after = afterCall(view, call, tile)
+    const after = afterCall(view, call, tile, opts.model?.name === 'houou')
     let cuts: HououCuts | undefined
     if (opts.model?.name === 'houou') {
       if (call.kind === 'minkan') {
@@ -469,13 +483,21 @@ function first(row: CallEv): number {
  * is not — a kan flips an indicator nobody can see yet — which is the first ceiling `rankCalls`
  * states.
  *
- * `red: false` on the meld is correct rather than lazy: the DP draws at kind level and never sees
- * redness on the pass branch either (`probability.ts#priceWin`), so both sides stay comparable.
+ * The statistical branch stays counts-only. In Houou, a known red from our hand moves into the
+ * meld instead of disappearing from the price or being counted in both places. This interface
+ * supplies only the kind of the offered discard, not whether that copy is itself red.
  */
-function afterCall(view: SeatView, call: Call, tile: TileId): SeatView {
+function afterCall(view: SeatView, call: Call, tile: TileId, physicalCopies: boolean): SeatView {
   const counts = Uint8Array.from(view.hand.counts)
-  for (const id of call.from) counts[id]--
-  const tiles = [tile, ...call.from].map((id) => ({ id, red: false }))
+  const tiles: ParsedTile[] = [{ id: tile, red: false }]
+  const concealed = physicalCopies && knownAka(view.concealed) !== 0 ? [...view.concealed] : null
+  for (const id of call.from) {
+    counts[id]--
+    // Mirror resolveReactions: move the red unless keepRed requests a plain copy first.
+    const preferred = concealed?.findIndex((t) => t.id === id && t.red === !call.keepRed) ?? -1
+    const i = preferred >= 0 ? preferred : (concealed?.findIndex((t) => t.id === id) ?? -1)
+    tiles.push(concealed && i >= 0 ? concealed.splice(i, 1)[0] : { id, red: false })
+  }
   const meld: Meld = { kind: call.kind, tiles }
   return Object.create(view, {
     forbiddenDiscards: {
@@ -484,6 +506,7 @@ function afterCall(view: SeatView, call: Call, tile: TileId): SeatView {
     },
     hand: { value: { counts, melds: view.hand.melds + 1 }, enumerable: true },
     melds: { value: [...view.melds, meld], enumerable: true },
+    ...(concealed && { concealed: { value: concealed, enumerable: true } }),
     drawn: { value: undefined, enumerable: true },
   }) as SeatView
 }
@@ -588,11 +611,28 @@ function conditionalWin(outlook: Outlook | undefined, fallback: number): number 
 }
 
 /**
+ * Deep hands use a measured Houou average, already pooled across red-dora counts. Treat it as
+ * the baseline for retaining the hand, not as a zero-red hand with a bonus added. When spending
+ * an actual red copy, discount the hand payment (not honba or sticks). A quarter is a conservative
+ * approximation: removing a han can halve uncapped payments, or cost nothing within a limit
+ * bracket. No data in this fallback say which case we'll reach. Exact leaves use the real scorer.
+ */
+function collapsedWinValue(
+  shape: HandShape,
+  model: EvModel,
+  board: BoardCost,
+  losesAka: boolean,
+): number {
+  const base = model.winValue(shape, board)
+  const honba = board.rules.honba * 300
+  return losesAka && base > honba ? honba + (base - honba) * 0.75 : base
+}
+
+/**
  * The hand as a price sees it — four facts, no tiles (`EvModel.HandShape`).
  *
- * Dora are counted at *kind* level, off `hand.counts` plus the melds plus the kita pile, which is
- * the same blindness the DP's own leaf has (`probability.ts` never sees redness), so the two halves
- * of the win term stay comparable rather than one of them being quietly richer.
+ * Indicator dora are counted at kind level. The empirical Houou fallback already includes red
+ * dora in its measured averages; a known red thrown now adjusts that estimate separately.
  */
 function handShape(view: SeatView): HandShape {
   const dora = view.doraIndicators.map((indicator) => doraFromIndicator(indicator.id))
@@ -668,10 +708,10 @@ function heldTiles(view: SeatView): TileId[] {
  *
  * A dora is the right thing to keep on that tie for the reason the tie exists: the model has run
  * out of things to say, and holding the tile that is worth a han if the hand is somehow still
- * alive costs nothing when it isn't. It reads redness nowhere — the ranking is per kind, and
- * `round.ts#pickTile` already throws the plain copy of a pair first.
+ * alive costs nothing when it isn't. Houou also keeps a known red copy on an exact tie, unless
+ * the discard can spend a plain copy instead.
  *
- * `board.dora` is the indicators already resolved, so this is a set membership and not a scan.
+ * The input lists the kinds whose loss is worth avoiding on a tie.
  */
 function byValue(dora: readonly TileId[]): (a: DiscardEv, b: DiscardEv) => number {
   const isDora = new Set(dora)
@@ -713,6 +753,7 @@ function evTerms(
   outlook: Outlook | undefined,
   notWinning: number,
   postCallRoute?: HandShape['route'],
+  losesAka = false,
 ): EvTerm[] {
   const terms: EvTerm[] = []
   const honba = view.match.honba * 300
@@ -725,7 +766,8 @@ function evTerms(
   const shape = handShape(view)
   if (postCallRoute !== undefined) shape.route = postCallRoute
   const winValue = value(
-    conditionalWin(outlook, model.winValue(shape, board)) + view.match.riichiSticks * RIICHI_STICK,
+    conditionalWin(outlook, collapsedWinValue(shape, model, board, losesAka)) +
+      view.match.riichiSticks * RIICHI_STICK,
   )
   if (outlook) {
     terms.push({ kind: 'win', probability: win, value: winValue, points: win * winValue })
@@ -806,7 +848,8 @@ function price(
   combined: DealInRisk[],
   outlook: Outlook | undefined,
   notWinning: number,
-  postCallRoute?: HandShape['route'],
+  postCallRoute: HandShape['route'] | undefined,
+  losesAka: boolean,
 ): DiscardEv {
   const terms = evTerms(
     tile,
@@ -820,6 +863,7 @@ function price(
     outlook,
     notWinning,
     postCallRoute,
+    losesAka,
   )
   return {
     tile,
@@ -867,7 +911,7 @@ function holdOutlook(view: SeatView, board: BoardCost, opts: EvOptions): Outlook
   return handOutlook(view.hand, view.seen, view.sanma, board.drawsLeft, {
     objective: 'score',
     maxShanten: opts.maxShanten,
-    scoring: scoringContext(view),
+    scoring: scoringContext(view, opts.model?.name === 'houou' ? knownAka(view.concealed) : 0),
   })
 }
 
@@ -1245,7 +1289,7 @@ function scoringRules(view: SeatView): ScoringRules {
   return { kiriageMangan: view.kiriageMangan, honba: view.match.honba, sanma: view.sanma }
 }
 
-function scoringContext(view: SeatView): ScoringContext {
+function scoringContext(view: SeatView, aka: number): ScoringContext {
   return {
     round: view.prevalentWind,
     seat: view.seatWind,
@@ -1253,5 +1297,6 @@ function scoringContext(view: SeatView): ScoringContext {
     rules: scoringRules(view),
     melds: [...view.melds],
     kita: view.nuki,
+    ...(aka !== 0 && { knownAka: aka }),
   }
 }
