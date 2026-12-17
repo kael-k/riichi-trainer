@@ -232,7 +232,7 @@ export interface SeatRead {
   tenpai: boolean
   /** Wait tiles with copies still unseen from *this* seat's own point of view. */
   waits: { tile: TileId; remaining: number }[]
-  /** Permanent (a wait sitting in the seat's own river) or temporary (`missedWin`) — either way,
+  /** Discard-based (a wait among the seat's past discards) or temporary (`missedWin`) — either way,
    *  a furiten seat cannot ron (`tryWin`, guarded by a regression test in `round.test.ts`). */
   furiten: boolean
 }
@@ -248,7 +248,7 @@ export function seatRead(state: RoundState, seat: number, sanma: boolean): SeatR
   return {
     tenpai: waitTiles.length > 0,
     waits: waitTiles.map((tile) => ({ tile, remaining: TILES_PER_KIND - seen[tile] })),
-    furiten: isFuriten(waitTiles, player.river) || player.missedWin,
+    furiten: isFuriten(waitTiles, seat, state.discards) || player.missedWin,
   }
 }
 

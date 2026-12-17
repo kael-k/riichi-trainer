@@ -123,7 +123,7 @@ export interface PlayerState {
   ippatsu: boolean
   nuki: ParsedTile[]
   /** Passed on a discard that would have won: no ron until this player's next draw (and, under
-   *  riichi, not for the rest of the hand). Own-river furiten is derived, not stored. */
+   *  riichi, not for the rest of the hand). Discard furiten is derived, not stored. */
   missedWin: boolean
   /** How the engine plays this seat. LIVE: flip it mid-hand and the next turn obeys — no redeal,
    *  no new match. `'manual'` is not "a person" but "ask, don't decide", and once set the engine
@@ -303,7 +303,7 @@ export interface RoundState {
   /** Every face-up tile: all rivers, all melds, every flipped indicator. Feeds ukeire. */
   visible: Uint8Array
   /** Every discard in order, seat included. Not the same as the rivers: a claimed tile is popped
-   *  out of `river` (below) and it is still a tile that seat threw, which genbutsu depends on.
+   *  out of `river` (below) and it is still a tile that seat threw, which genbutsu and furiten depend on.
    *  Never popped — anything counting tiles must read the rivers and melds, not this. */
   discards: { seat: number; tile: RiverTile }[]
   /** Every seat's decision, in order, from the top of the hand — the full record `replayLog`
@@ -562,7 +562,7 @@ export function seatView(state: RoundState, options: RoundOptions, seat: number)
     },
     get furiten() {
       return (furitenCache ??=
-        isFuriten(seatWaits(player, options.sanma), player.river) || player.missedWin)
+        isFuriten(seatWaits(player, options.sanma), seat, state.discards) || player.missedWin)
     },
   }
 }
@@ -635,7 +635,10 @@ function tryWin(
   }
   if (!complete) return null
   // furiten is only worth computing once the tile is known to complete the hand
-  if (!tsumo && (player.missedWin || isFuriten(waits(player.hand, options.sanma), player.river))) {
+  if (
+    !tsumo &&
+    (player.missedWin || isFuriten(waits(player.hand, options.sanma), seat, state.discards))
+  ) {
     return null
   }
 
@@ -1745,7 +1748,7 @@ function seatsFrom(state: RoundState, seat: number): number[] {
  * then probes a *fifteen*-tile hand. What comes back is not this hand's wait — it is the union of
  * the waits of every discard that would leave the seat tenpai. `123m456m789m 11p 22p 3p` reads as
  * 1p/2p/4p, because throwing the 3p waits 1p/2p and throwing a 2p waits 1p/4p. Any one of that
- * union sitting in the seat's own river lit the furiten mark for the whole time the reader was
+ * union in the seat's prior discards lit the furiten mark for the whole time the reader was
  * deciding, and cleared it the instant they discarded.
  *
  * Mutate-and-restore, the same shape `tryWin` and `couldHaveWon` already use on this hand.

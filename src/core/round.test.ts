@@ -30,7 +30,7 @@ import {
   type RoundOptions,
   type RoundState,
 } from './round'
-import { availableCalls, type SeatAlgorithm } from './policy'
+import { availableCalls, waits, type SeatAlgorithm } from './policy'
 import { scoreHand } from './score'
 import { shanten } from './shanten'
 import {
@@ -959,7 +959,9 @@ describe('manual claims', () => {
     )
     const state = createRound(wall, 4, options)
     beginTurn(state, options)
-    state.players[1].river.push({ id: SOU + 1, red: false })
+    const ownDiscard = { id: SOU + 1, red: false }
+    state.players[1].river.push(ownDiscard)
+    state.discards.push({ seat: 1, tile: ownDiscard })
 
     expect(
       claimOptions(state, options, 1, { id: SOU + 1, red: false }, 0).some((o) => o.kind === 'ron'),
@@ -969,6 +971,79 @@ describe('manual claims', () => {
 
     expect(state.claim).toBeUndefined()
     expect(state.win).toBeUndefined()
+  })
+
+  it('keeps a called discard in furiten history but still allows tsumo', () => {
+    const options: RoundOptions = {
+      ...YONMA,
+      aka: false,
+      claims: true,
+      algorithms: manual(0, 1, 2, 3),
+    }
+    const wall = wallWithHands(
+      [parseTenhou('123456m678p2234s'), parseTenhou('1479m1479p126s15z')],
+      false,
+      false,
+      'ordinary-furiten',
+    )
+    const firstDraw = 4 * INITIAL_HAND_SIZE
+    for (const [offset, tile] of parseTenhou('9p23z5s712z6s').entries()) {
+      const index = firstDraw + offset
+      const spare = wall.findIndex((t, i) => i >= index && t.id === tile.id)
+      expect(spare).toBeGreaterThanOrEqual(index)
+      ;[wall[index], wall[spare]] = [wall[spare], wall[index]]
+    }
+    const state = createRound(wall, 4, options)
+    function discard(code: string) {
+      const [tile] = parseTenhou(code)
+      finishTurn(state, options, {
+        tile,
+        fromDrawn: state.players[state.seat].drawn?.id === tile.id,
+      })
+    }
+    function passClaims() {
+      while (state.claim?.kind === 'discard') answerClaim(state, options, { kind: 'pass' })
+    }
+
+    beginTurn(state, options)
+    discard('3s')
+    expect(discardClaim(state).seat).toBe(1)
+    answerClaim(state, options, { kind: 'chi', from: [SOU, SOU + 1] })
+    passClaims()
+    expect(state.players[0].river).toEqual([])
+    expect(state.players[1].melds[0].tiles.map((t) => t.id)).toEqual([SOU, SOU + 1, SOU + 2])
+    expect(state.discards[0]).toMatchObject({ seat: 0, tile: { id: SOU + 2 } })
+
+    // East's second turn draws 5s, then discards 9p to enter a 3s/6s wait on a pinfu hand.
+    for (const code of ['1z', '2z', '3z', '9p']) {
+      beginTurn(state, options)
+      discard(code)
+      passClaims()
+    }
+    const [sixSou] = parseTenhou('6s')
+    expect(waits(state.players[0].hand, false)).toEqual([SOU + 2, sixSou.id])
+    expect(state.players[0].missedWin).toBe(false)
+    expect(claimOptions(state, options, 0, sixSou, 1)).not.toContainEqual({ kind: 'ron', from: [] })
+    expect(seatView(state, options, 0).furiten).toBe(true)
+
+    // Furiten never affects self-draw: two more seats discard, then East draws 6s.
+    beginTurn(state, options)
+    discard('6s')
+    passClaims()
+    expect(state.win).toBeUndefined()
+    for (const seat of [2, 3]) {
+      expect(state.seat).toBe(seat)
+      const draw = beginTurn(state, options).find((event) => event.kind === 'draw')
+      if (state.claim?.kind === 'win') answerClaim(state, options, { kind: 'pass' })
+      expect(draw).toBeDefined()
+      finishTurn(state, options, { tile: draw!.tile, fromDrawn: true })
+      passClaims()
+    }
+    expect(state.seat).toBe(0)
+    beginTurn(state, options)
+    expect(state.claim).toMatchObject({ kind: 'win', seat: 0, tile: sixSou })
+    answerClaim(state, options, { kind: 'tsumo' })
+    expect(state.win).toMatchObject({ seat: 0, ctx: { tsumo: true } })
   })
 
   it('never offers a ron once the seat has missed a win on this tenpai (temporary furiten)', () => {
