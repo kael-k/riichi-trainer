@@ -76,6 +76,14 @@ not a reason to stop the clock. The pause is reported from an effect on that one
 resize, Escape and the scrim each resume exactly once, and none of them lifts a pause the reader
 pressed themselves.
 
+## Scoring context
+
+A linked or constructed hand has no played river, so the table names Ron or Tsumo as the
+boardless view does. A played table keeps its usual win-tile highlight instead. If the winner
+really is, or still appears to be, on the first turn after declaring, melds and nuki on the
+finished table do not show their timing. In that case show the scored Ippatsu status rather than
+asking the reader to guess when a call happened.
+
 ## The log
 
 **No severity is not `'ok'`.** A rewind, a replayed discard, the tenpai note and every `/match` row

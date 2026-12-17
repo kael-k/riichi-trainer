@@ -210,17 +210,26 @@ export function ScoringPage() {
   const flagBadges = FLAG_KEYS.filter((key) => ctx[key]).map((key) => (
     <span key={key}>{badge(termName('flags', key))}</span>
   ))
-  // a hand that was really played says all of this on the board, and reading the board is the
-  // drill: riichi is the bet stick (double riichi, the declaration lying on the first discard),
-  // haitei/houtei is the wall count at zero, ippatsu is the win landing before the declarer's own
-  // next discard. A link-pinned or generated hand has no rivers and no wall behind it, so there
-  // the badges are the only place those conditions exist and they stay.
-  const tableFlagBadges = round.round
-    ? []
-    : FLAG_KEYS.filter((key) => key !== 'riichi' && ctx[key]).map((key) => (
-        <span key={key}>{badge(termName('flags', key))}</span>
-      ))
   const winBadge = badge(t(ctx.tsumo ? 'scoring.tsumo' : 'scoring.ron'))
+
+  // Pinned and constructed hands have no winning river: the tile is separated for both
+  // win methods, so the table must name the method just as the flat view does.
+  const played = round.round
+  const lastWinningSeatDiscard = played?.log.findLast(
+    (entry) => entry.kind === 'discard' && entry.seat === round.seat,
+  )
+  // The true and visible windows can differ: a call may take the winner's later discard
+  // out of the river, or move the riichi mark if the declaration tile itself was claimed.
+  // In either window a finished table with calls doesn't establish their timing. Use the
+  // scored flag, never infer cancellation from an open hand.
+  const afterRiichiDiscard =
+    lastWinningSeatDiscard?.kind === 'discard' && lastWinningSeatDiscard.riichi
+  const visibleRiichiDiscard = played?.players[round.seat].river.at(-1)?.riichi
+  const showPlayedIppatsu =
+    (ctx.riichi || ctx.doubleRiichi) &&
+    (afterRiichiDiscard || visibleRiichiDiscard) &&
+    played?.players.some((player) => player.melds.length > 0 || player.nuki.length > 0)
+  const tableFlags = !played ? FLAG_KEYS.filter((key) => key !== 'riichi' && ctx[key]) : []
 
   // the hand was actually played, so the board shows the real thing: every seat's real river,
   // the ronned tile ringed where it truly was discarded, real melds. A link-pinned or fallback
@@ -469,9 +478,14 @@ export function ScoringPage() {
             wallCount={round.round?.liveWall.length}
             honba={round.situation!.honba}
           >
-            {tableFlagBadges.length > 0 && (
+            {(!played || showPlayedIppatsu) && (
               <span className="flex flex-wrap items-center justify-center gap-[1cqw]">
-                {tableFlagBadges}
+                {!played && winBadge}
+                {tableFlags.map((key) => (
+                  <span key={key}>{badge(termName('flags', key))}</span>
+                ))}
+                {showPlayedIppatsu &&
+                  badge(ctx.ippatsu ? termName('flags', 'ippatsu') : t('scoring.noIppatsu'))}
               </span>
             )}
           </Table>

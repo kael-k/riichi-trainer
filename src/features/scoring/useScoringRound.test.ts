@@ -201,6 +201,16 @@ describe('useScoringRound', () => {
     },
   )
 
+  it('grades the North indicator bonus as regular dora without swallowing kita', async () => {
+    const link = decodeScoringUrl(
+      new URLSearchParams('hand=12345556p234789s&win=1p&dora=3z&nuki=1&seat=S&sanma=1'),
+    )
+    const result = await deal(link, { ...FULL, sanma: true })
+    act(() => result.current.check({ han: 3, fu: 30, points: 3900 }))
+    expect(result.current.lastResult?.correct).toBe(true)
+    expect(result.current.actual?.dora).toEqual({ dora: 1, aka: 0, ura: 0, kita: 1 })
+  })
+
   it('is reproducible from the same wall', async () => {
     // a wall that itself contains a legal win, so both hooks resolve it directly rather than
     // falling through to two independently-random searches

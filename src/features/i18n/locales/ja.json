@@ -317,6 +317,7 @@
     "honbaCount_other": "{{count}}本場",
     "tsumo": "ツモ",
     "ron": "ロン",
+    "noIppatsu": "一発なし",
     "flags": {
       "riichi": "リーチ",
       "doubleRiichi": "ダブルリーチ",

@@ -240,10 +240,15 @@ export function scoreHand(input: ScoreInput): ScoreResult | null {
   if (arrangements.length === 0) return null
 
   const allPhysicalTiles = [...concealed, ...melds.flatMap((m) => m.tiles)]
-  const toDora = (indicator: TileId) => doraFromIndicator(indicator, rules.sanma)
-  const doraCount = countMatches(allPhysicalTiles, doraIndicators.map(toDora))
-  const uraCount =
-    ctx.riichi || ctx.doubleRiichi ? countMatches(allPhysicalTiles, uraIndicators.map(toDora)) : 0
+  const countIndicatedDora = (indicators: TileId[]) => {
+    const targets = indicators.map((indicator) => doraFromIndicator(indicator, rules.sanma))
+    // An extracted North is outside the hand's shape, but it can still be dora in addition
+    // to its fixed kita bonus. Repeated indicators count just as they do for a held North.
+    const nukiMatches = rules.sanma ? targets.filter((t) => t === HONOR + 3).length * kita : 0
+    return countMatches(allPhysicalTiles, targets) + nukiMatches
+  }
+  const doraCount = countIndicatedDora(doraIndicators)
+  const uraCount = ctx.riichi || ctx.doubleRiichi ? countIndicatedDora(uraIndicators) : 0
   const akaCount = allPhysicalTiles.filter((t) => t.red).length
   const dealer = ctx.seat === HONOR
 
