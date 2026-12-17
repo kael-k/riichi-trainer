@@ -505,11 +505,17 @@ Other rules that hold across trainers:
   bare seat arithmetic.
 - **Kita is graded, not free**: it reuses north's own `evaluateDiscards` entry (`NORTH = HONOR + 3`)
   against `ranked[0]` with `isBestDiscard`. No special tie-break is needed.
+- **Shape warnings leave the first-ply ranking and accuracy intact.** Only top plain discards at 1-shanten with
+  identical live immediate draw sets are compared. On every unseen, non-improving draw, one line's
+  best following discard must normally be no worse (shanten then ukeire), and better on at
+  least one. The only fallback is equal follow-up shanten throughout, exactly one draw in each
+  line's favor for the same ukeire gain, and more unseen copies of the alternative's draw. A
+  discarded copy stays seen, and a simulated draw adds one seen copy. Free kan/kita warnings take
+  precedence; all warnings count as correct, and Advanced EV skips this lookahead.
 - **The table app (never solo) can grade a plain discard on the EV model instead of ukeire,
   Advanced-only and alpha.** `EfficiencyOptions.ev` exists only on the table hook's own types, so
   the mode is structurally unreachable in solo, not merely defaulted off. `applyEvGrade` overrides
-  only `grade` (collapsed to binary ok/error — ukeire's `'warning'` already means "missed a free
-  kan/kita", a different question) and leaves `yours`/`best`/`missed` untouched. **Kita and kan stay
+  the verdict with binary ok/error and leaves `yours`/`best`/`missed` untouched. **Kita and kan stay
   ukeire-graded regardless**, being themselves the call under evaluation.
 
 **Stores.** Zustand: `settingsStore.ts` (persisted, **custom section-wise `merge` — extend it when

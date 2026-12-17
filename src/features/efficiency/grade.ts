@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { evaluateKan, isBestDiscard, type DiscardOption } from '../../core/efficiency'
 import type { DiscardEv } from '../../core/ev'
 import type { EvModelName } from '../../core/evModel'
@@ -8,6 +9,7 @@ import { tileCode, type ParsedTile, type TileId } from '../../core/tiles'
 import type { LogDetail, LogEntry } from '../../store/log'
 import { evBandDetail, gradeEv, type EvBands } from '../table/evGrade'
 import type { VerdictSeverity } from '../table/Verdict'
+import { findShapeWarning, type ShapeWarning } from './shapeWarning'
 
 /**
  * Pure grading shared by both efficiency apps (table and solitaire) — no React, no zustand, no
@@ -24,16 +26,18 @@ export interface TurnResult {
    *  changes the DiscardFeedback labels, since both reuse the `DiscardOption` shape. */
   kind: 'discard' | 'kita' | 'kan'
   /** 'error' when the chosen action itself loses shanten/ukeire vs. the true best.
-   *  'warning' only applies to a plain discard that ties the best line while passing up a
-   *  same-value kan/kita call — no ukeire is lost, so it's a softer nudge than 'error'. */
+   *  'warning' is a top immediate tie with a passed-up kan/kita or a more flexible
+   *  alternative. Neither costs immediate ukeire. */
   grade: 'ok' | 'warning' | 'error'
-  /** Set alongside a 'warning' grade: which call was available for free and skipped. */
+  /** The missed free call, when it is the reason for a warning. */
   missed?: { kind: 'kan' | 'kita'; tile: TileId }
+  /** A shape preference on an immediate tie, separate from passing up a free call. */
+  shape?: ShapeWarning
   /** Set only when this turn was graded on the EV model's push branch instead of ukeire — the
    *  table app's own Advanced setting, alpha.
    *  `grade` above already reflects it (`applyEvGrade` collapses to a plain ok/error: the
-   *  ukeire-specific 'warning' — a missed free kan/kita — is a different question EV does not
-   *  answer, so `missed` still rides on the ukeire pass underneath, unaffected by this). */
+   *  ukeire-specific hints aren't EV bands. `missed` still rides on the ukeire pass underneath;
+   *  the shape lookahead doesn't run for EV). */
   ev?: {
     model: EvModelName
     bands: EvBands
@@ -52,10 +56,8 @@ export interface TurnResult {
  * an oversight.
  *
  * Collapses to a binary `grade` (`'ok'`/`'error'`) rather than reusing `'warning'` for a
- * near-miss: `'warning'` already means one specific thing here (a discard that tied ukeire's best
- * while passing up a free kan/kita), and reusing it for "close in EV but not quite" would conflate
- * two different questions. The finer partial credit still exists — `ev.quality` — for whatever
- * reads it (the session average, in place of the ukeire-based one).
+ * near-miss: ukeire hints answer a different question. The finer partial credit still exists as
+ * `ev.quality` for the session average, in place of the ukeire-based one.
  */
 export function applyEvGrade(
   result: TurnResult,
@@ -67,6 +69,7 @@ export function applyEvGrade(
   return {
     ...result,
     grade: graded.correct ? 'ok' : 'error',
+    shape: undefined,
     ev: { model, bands, ranking, delta: graded.delta, quality: graded.quality },
   }
 }
@@ -88,10 +91,20 @@ export function efficiencyVerdictSeverity(result: TurnResult): VerdictSeverity {
 }
 
 /** The i18n key for each severity's compact verdict text. */
-export const EFFICIENCY_VERDICT_TEXT_KEY: Record<VerdictSeverity, string> = {
+const EFFICIENCY_VERDICT_TEXT_KEY: Record<VerdictSeverity, string> = {
   ok: 'discardFeedback.verdictOk',
   warning: 'discardFeedback.verdictWarning',
   error: 'discardFeedback.verdictError',
+}
+
+export function efficiencyVerdictText(result: TurnResult, t: TFunction): string {
+  if (!result.shape) return t(EFFICIENCY_VERDICT_TEXT_KEY[efficiencyVerdictSeverity(result)])
+  return t(
+    result.shape.tradeoff
+      ? 'discardFeedback.verdictShapePreference'
+      : 'discardFeedback.verdictShape',
+    { alternate: tileCode(result.shape.discard) },
+  )
 }
 
 /** Ukeire given up by playing `yours` instead of `best`. Counts only compare directly at the
@@ -146,7 +159,12 @@ export function actionStats(
 }
 
 /** Grades one discard/kita/kan against the pre-action ranking. */
-export function gradeAction(stats: ActionStats, turn: number, sanma: boolean): TurnResult {
+export function gradeAction(
+  stats: ActionStats,
+  turn: number,
+  sanma: boolean,
+  mode: 'ukeire' | 'ev' = 'ukeire',
+): TurnResult {
   const { kind, yours, best, analysis } = stats
   const isBest = isBestDiscard(yours, best)
 
@@ -166,8 +184,12 @@ export function gradeAction(stats: ActionStats, turn: number, sanma: boolean): T
     }
   }
 
-  const grade: TurnResult['grade'] = !isBest ? 'error' : missed ? 'warning' : 'ok'
-  return { turn, yours, best, kind, grade, missed }
+  const shape =
+    mode === 'ukeire' && kind === 'discard' && isBest && !missed
+      ? findShapeWarning(analysis.hand, analysis.seen, analysis.ranked, yours, sanma)
+      : undefined
+  const grade: TurnResult['grade'] = !isBest ? 'error' : missed || shape ? 'warning' : 'ok'
+  return { turn, yours, best, kind, grade, missed, shape }
 }
 
 type LogRow = Omit<LogEntry, 'id' | 'situation'>
@@ -181,7 +203,7 @@ type LogRow = Omit<LogEntry, 'id' | 'situation'>
  *  and the block closes on one legend saying what the number under each tile is — a footnote line
  *  rather than a `title`, since a hover is not available to the phone this trainer is built for. */
 export function discardDetail(result: TurnResult): LogDetail[] {
-  const { yours, best, grade, ev } = result
+  const { yours, best, grade, ev, shape } = result
   const detail: LogDetail[] = []
   // EV decides the verdict in this mode, and the band it graded against is shown;
   // the ukeire lines below still carry the vocabulary the trainer otherwise teaches, unconditionally
@@ -200,6 +222,34 @@ export function discardDetail(result: TurnResult): LogDetail[] {
       params: { count: best.ukeireCount },
       tiles: [{ id: best.discard, red: false }],
       ukeire: best.ukeireTiles,
+    })
+  }
+  if (shape?.tradeoff) {
+    detail.push({
+      key: 'log.efficiency.shapeVisibility',
+      params: {
+        alternate: tileCode(shape.discard),
+        draw: tileCode(shape.draw),
+        betterCopies: shape.tradeoff.betterCopies,
+        otherDraw: tileCode(shape.tradeoff.yoursDraw),
+        yoursCopies: shape.tradeoff.yoursCopies,
+        gain: shape.better.ukeireCount - shape.yours.ukeireCount,
+      },
+    })
+  } else if (shape) {
+    detail.push({
+      key:
+        shape.better.shanten < shape.yours.shanten
+          ? 'log.efficiency.shapeShanten'
+          : 'log.efficiency.shapeUkeire',
+      params: {
+        draw: tileCode(shape.draw),
+        alternate: tileCode(shape.discard),
+        yoursShanten: shape.yours.shanten,
+        betterShanten: shape.better.shanten,
+        yoursUkeire: shape.yours.ukeireCount,
+        betterUkeire: shape.better.ukeireCount,
+      },
     })
   }
   if (detail.some((line) => line.ukeire && line.ukeire.length > 0)) {
@@ -223,14 +273,28 @@ export function efficiencyLogRows(
   drawn: ParsedTile | undefined,
   tile: ParsedTile,
 ): LogRow[] {
-  const { turn, yours, best, kind, grade, missed } = result
+  const { turn, yours, best, kind, grade, missed, shape } = result
   const rows: LogRow[] = []
   const severity = efficiencyVerdictSeverity(result)
   const detail = discardDetail(result)
 
   if (kind === 'discard') {
     const drawnCode = drawn ? tileCode(drawn.id, drawn.red) : undefined
-    if (grade !== 'error') {
+    if (shape) {
+      rows.push({
+        key: shape.tradeoff
+          ? 'log.efficiency.discardShapePreference'
+          : 'log.efficiency.discardShape',
+        params: {
+          turn,
+          tile: tileCode(tile.id, tile.red),
+          alternate: tileCode(shape.discard),
+          ukeire: yours.ukeireCount,
+        },
+        severity,
+        detail,
+      })
+    } else if (grade !== 'error') {
       rows.push({
         key: drawnCode ? 'log.efficiency.discardBestDrew' : 'log.efficiency.discardBest',
         params: {

@@ -177,7 +177,12 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
     const situationBefore = encodeSituation(
       table.situation(seatIndex, core.round.log.slice(0, logLength)),
     )
-    let result = gradeAction(actionStats(analysis, kind, tile.id, sanma), core.round.turn, sanma)
+    let result = gradeAction(
+      actionStats(analysis, kind, tile.id, sanma),
+      core.round.turn,
+      sanma,
+      input.ev ? 'ev' : 'ukeire',
+    )
 
     if (kind !== 'discard') {
       pending.current = { result, tile, situationBefore }

@@ -13,7 +13,7 @@ import { useAdvancedSettings } from '../settings/useAdvancedSettings'
 import { useSettings } from '../settings/settingsStore'
 import { decodeSituation, WINDS } from '../situation/urlCodec'
 import { useUrlData } from '../situation/useUrlData'
-import { EFFICIENCY_VERDICT_TEXT_KEY, efficiencyVerdictSeverity } from '../efficiency/grade'
+import { efficiencyVerdictSeverity, efficiencyVerdictText } from '../efficiency/grade'
 import { NORTH, useEfficiencySoloRound, type SoloOptions } from './useEfficiencySoloRound'
 
 /** 1 lost out of 100 available reads as 99% accuracy; no graded choices yet reads as 100%. */
@@ -134,7 +134,7 @@ export function EfficiencySoloPage() {
         round.lastResult && (
           <Verdict
             severity={efficiencyVerdictSeverity(round.lastResult)}
-            text={t(EFFICIENCY_VERDICT_TEXT_KEY[efficiencyVerdictSeverity(round.lastResult)])}
+            text={efficiencyVerdictText(round.lastResult, t)}
           />
         )
       }

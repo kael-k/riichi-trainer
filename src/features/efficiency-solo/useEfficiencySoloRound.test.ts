@@ -1,7 +1,13 @@
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { parseTenhou } from '../../core/tiles'
-import { INITIAL_HAND_SIZE, wallWithHand } from '../../core/wall'
+import { parseTenhou, PIN } from '../../core/tiles'
+import {
+  dealtIndices,
+  fullWallSize,
+  INITIAL_HAND_SIZE,
+  wallWithHand,
+  wallWithPinned,
+} from '../../core/wall'
 import {
   useEfficiencyRound,
   type EfficiencyOptions as TableRoundOptions,
@@ -73,6 +79,37 @@ describe('useEfficiencySoloRound', () => {
     expect(solo.result.current.lastResult?.yours.ukeireCount).toBe(
       table.result.current.lastResult?.yours.ukeireCount,
     )
+  })
+
+  it('warns about the same inefficient shape tie in Solo and at a full table', () => {
+    const hand = parseTenhou('12378m126p234s55z')
+    const [draw] = parseTenhou('9p')
+    const [indicator] = parseTenhou('1z')
+    function scenario(players: number) {
+      const pinned = new Map(dealtIndices(0, players).map((index, i) => [index, hand[i]]))
+      pinned.set(players * INITIAL_HAND_SIZE, draw)
+      pinned.set(fullWallSize(false) - 6, indicator) // initial dora, irrelevant to the shape
+      return {
+        ...emptySituation(),
+        wall: wallWithPinned(pinned, false, false, 'shape-warning'),
+      }
+    }
+    const soloSituation = scenario(1)
+    const tableSituation = scenario(4)
+    const solo = renderHook(() => useEfficiencySoloRound(soloSituation, BARE))
+    const table = renderHook(() => useEfficiencyRound(tableSituation, TABLE_BARE))
+    for (const game of [solo, table]) {
+      expect(game.result.current.drawn).toEqual(draw)
+      const six = game.result.current.hand.findIndex((tile) => tile.id === PIN + 5)
+      expect(six).toBeGreaterThanOrEqual(0)
+      act(() => game.result.current.discard(six))
+      expect(game.result.current.lastResult).toMatchObject({
+        grade: 'warning',
+        shape: { discard: PIN + 8, draw: PIN + 3 },
+      })
+      expect(game.result.current.cumulativeLost).toBe(0)
+      expect(game.result.current.cumulativeTotal).toBe(12)
+    }
   })
 
   it('ends the round as soon as a discard reaches tenpai, leaving 13 tiles', () => {

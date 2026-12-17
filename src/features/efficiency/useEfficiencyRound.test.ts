@@ -1,8 +1,17 @@
 import { renderHook, act } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { HONOR, parseTenhou, SOU } from '../../core/tiles'
-import { completeWall, INITIAL_HAND_SIZE, wallWithHand, wallWithHands } from '../../core/wall'
+import { HONOR, parseTenhou, PIN, SOU } from '../../core/tiles'
+import {
+  completeWall,
+  dealtIndices,
+  fullWallSize,
+  INITIAL_HAND_SIZE,
+  wallWithHand,
+  wallWithHands,
+  wallWithPinned,
+} from '../../core/wall'
 import { useLog } from '../../store/log'
+import { decodeLog } from '../../core/actionLog'
 import { decodeSituation, emptySituation, type Situation } from '../situation/urlCodec'
 import { NORTH, useEfficiencyRound, type EfficiencyOptions } from './useEfficiencyRound'
 
@@ -52,6 +61,38 @@ describe('useEfficiencyRound', () => {
     const { result } = renderHook(() => useEfficiencyRound(situation, BARE))
     expect(result.current.hand).toHaveLength(13)
     expect(result.current.drawn).toEqual(drawn)
+  })
+
+  it('uses an opponent’s public pon to explain a copy-count shape preference', () => {
+    const pinned = new Map<number, ReturnType<typeof parseTenhou>[number]>()
+    for (const [seat, hand] of ['12345689m8p1155z', '77p123m234p345s22z'].entries()) {
+      const tiles = parseTenhou(hand)
+      dealtIndices(seat, 4).forEach((index, i) => pinned.set(index, tiles[i]))
+    }
+    for (const [i, tile] of parseTenhou('7p34z8s').entries()) {
+      pinned.set(4 * INITIAL_HAND_SIZE + i, tile)
+    }
+    pinned.set(fullWallSize(false) - 6, parseTenhou('7z')[0])
+    const situation = {
+      ...emptySituation(),
+      wall: wallWithPinned(pinned, false, false, 'public-pon-visibility'),
+      // East discards 7p; South pons and discards 2z. West and North discard their draws.
+      log: decodeLog('D07pTC10P7p7pD12zD23zTD34zT'),
+    }
+    const { result } = renderHook(() => useEfficiencyRound(situation, BARE))
+    expect(result.current.drawn?.id).toBe(SOU + 7)
+    expect(result.current.melds[1][0].tiles.map((tile) => tile.id)).toEqual(Array(3).fill(PIN + 6))
+
+    act(() => result.current.discard(result.current.hand.length))
+    expect(result.current.lastResult).toMatchObject({
+      grade: 'warning',
+      shape: {
+        discard: PIN + 7,
+        draw: SOU + 6,
+        tradeoff: { betterCopies: 4, yoursDraw: PIN + 6, yoursCopies: 1 },
+      },
+    })
+    expect(result.current.cumulativeLost).toBe(0)
   })
 
   it('runs until tenpai, not for a fixed turn count', () => {

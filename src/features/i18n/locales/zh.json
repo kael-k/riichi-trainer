@@ -232,6 +232,8 @@
     "tilesSuffix_other": "· {{count}}种",
     "verdictOk": "最佳切牌",
     "verdictWarning": "并非最佳",
+    "verdictShape": "当前进张相同；打出{{alternate}}有更多改良机会",
+    "verdictShapePreference": "从牌形看，建议打出{{alternate}}",
     "verdictError": "退向听"
   },
   "shanten": {
@@ -576,6 +578,11 @@
       "kanBest": "第{{turn}}巡: 开杠{{tile}} — 免费 (进张{{ukeire}}){{shantenSuffix}}",
       "kanMistake": "第{{turn}}巡: 开杠{{tile}} (进张{{yours}}); 最佳为{{best}} (进张{{bestUkeire}}){{shantenSuffix}}",
       "missedKita": "第{{turn}}巡: 错过了{{tile}}的免费拔北",
+      "discardShape": "第{{turn}}巡：打出{{tile}} — 当前进张相同（{{ukeire}}张），但打出{{alternate}}有更多改良机会。",
+      "discardShapePreference": "第{{turn}}巡：打出{{tile}} — 当前进张相同（{{ukeire}}张）。从牌形看，建议打出{{alternate}}。",
+      "shapeVisibility": "摸到{{draw}}（还有{{betterCopies}}张未见）时，打出{{alternate}}这条路线更有利；摸到{{otherDraw}}（还有{{yoursCopies}}张未见）时，你的打法更有利。两种情况下各自的进张优势都是下一次舍牌后多{{gain}}张。",
+      "shapeUkeire": "例如下一巡摸到{{draw}}时，选择另一种打法并再打出一张后，进张是{{betterUkeire}}张而不是{{yoursUkeire}}张。",
+      "shapeShanten": "例如下一巡摸到{{draw}}时，选择另一种打法并再打出一张后，是{{betterShanten}}向听而不是{{yoursShanten}}向听。",
       "missedKan": "第{{turn}}巡: 错过了{{tile}}的免费开杠",
       "yourDiscardTotal_other": "你的出牌——可进张 {{count}} 张",
       "bestDiscardTotal_other": "最佳出牌——可进张 {{count}} 张"

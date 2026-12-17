@@ -21,7 +21,7 @@ import { useBotDelay, useSettings } from '../settings/settingsStore'
 import { useTableSettings, type SeatConfig } from '../settings/tableSettings'
 import { decodeSituation } from '../situation/urlCodec'
 import { useUrlData } from '../situation/useUrlData'
-import { EFFICIENCY_VERDICT_TEXT_KEY, efficiencyVerdictSeverity } from './grade'
+import { efficiencyVerdictSeverity, efficiencyVerdictText } from './grade'
 import { useEfficiencyRound, type EfficiencyOptions } from './useEfficiencyRound'
 
 /** 1 lost out of 100 available reads as 99% accuracy; no graded choices yet reads as 100%. */
@@ -340,7 +340,7 @@ export function EfficiencyPage() {
         round.lastResult && (
           <Verdict
             severity={efficiencyVerdictSeverity(round.lastResult)}
-            text={t(EFFICIENCY_VERDICT_TEXT_KEY[efficiencyVerdictSeverity(round.lastResult)])}
+            text={efficiencyVerdictText(round.lastResult, t)}
           />
         )
       }
