@@ -174,9 +174,64 @@ describe('formatStatsLines', () => {
       'en',
     )
     expect(lines).toEqual([
-      'Statistic (Points): EV -120 · best 6p +180 · deal-in 5.4%',
-      'Houou (Points): EV +90 · deal-in 7.1%',
-      'Heuristic: Suji · safest Genbutsu',
+      'Statistic (Points, what-if): EV -120 · best push 6p +180 · deal-in 5.4%',
+      'Houou (Points, what-if): EV +90 · deal-in 7.1%',
+      'Riichi safety: Suji · safest Genbutsu',
+    ])
+  })
+
+  it('identifies an inferred dealer flush and compares per-seat risks without claiming a certain hand', () => {
+    const lines = formatStatsLines(
+      {
+        kind: 'discard',
+        models: [
+          {
+            model: 'statistical',
+            objective: 'points',
+            unsupported: false,
+            chosen: priced(PIN + 8, 500),
+            best: priced(PIN + 8, 500),
+          },
+        ],
+        efficiency: {
+          recorded: { tile: PIN + 8, shanten: 1, unseen: 19 },
+          best: { tile: SOU + 5, shanten: 1, unseen: 19 },
+        },
+        policy: {
+          kind: 'turn',
+          objective: 'placement',
+          source: 'reference',
+          decision: {
+            action: { kind: 'discard', tile: SOU + 5, fromDrawn: false },
+            comparison: { branch: 'fold', push: -0.11, fold: -0.02 },
+          },
+          openReads: [
+            {
+              seat: 2,
+              wind: 0,
+              evidence: {
+                openMelds: 2,
+                tenpai: 0.52,
+                visibleDora: 1,
+                yakuhaiHan: 0,
+                flush: { suit: 'p', confidence: 0.7, honoursMelded: false },
+              },
+              recorded: { tile: PIN + 8, risk: 0.037 },
+              recommended: { tile: SOU + 5, risk: 0 },
+              lossIfRon: 7800,
+            },
+          ],
+        },
+      },
+      discard,
+      t,
+      'en',
+    )
+    expect(lines).toEqual([
+      'Houou reference (assuming Placement): fold: discard 6s · best shortlisted push -0.11 vs fold -0.02',
+      'Houou read: East: 2 open melds; estimated tenpai 52% · possible Pinzu flush · 9p ron risk 3.7% · 6s ron risk 0.0% · estimated loss if ron: 7,800 points',
+      'Raw tile efficiency: 9p: 1 shanten, 19 unseen improving copies',
+      'Statistic (Points, what-if): EV +500 · deal-in 0.0% · open threats not modeled',
     ])
   })
 
@@ -199,7 +254,10 @@ describe('formatStatsLines', () => {
       t,
       'en',
     )
-    expect(lines).toEqual(['Statistic (Points): EV +40', 'Houou (Points): no three-player data'])
+    expect(lines).toEqual([
+      'Statistic (Points, what-if): EV +40',
+      'Houou (Points, what-if): no three-player data',
+    ])
   })
 
   it('prices a call against the pass, and says so when the call was not priced', () => {
@@ -236,8 +294,8 @@ describe('formatStatsLines', () => {
       'en',
     )
     expect(lines).toEqual([
-      'Statistic (Points): call +350 · pass +120',
-      'Houou (Points): call not priced · pass +120 · best Chi 6s 7s',
+      'Statistic (Points, what-if): call +350 · pass +120',
+      'Houou (Points, what-if): call not priced · pass +120 · best Chi 6s 7s',
     ])
   })
 })

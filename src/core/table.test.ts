@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
+import { ALGORITHMS } from './algorithm'
 import { assessDiscards } from './danger'
 import { evaluateDiscards } from './efficiency'
 import { tileCount } from './hand'
 import { createMatch } from './match'
 import {
   beginTurn,
+  canChi,
+  seatView,
   createRound,
   findRound,
   finishTurn,
@@ -15,6 +18,7 @@ import type { SeatAlgorithm } from './policy'
 import { importTenhou } from './tenhouImport'
 import { tenhouTile } from './tenhouLog'
 import convlog from './testdata/convlog.json'
+import openRead from './testdata/houou-open-read.json'
 import { NUM_TILE_TYPES, parseTenhou, PIN, SOU } from './tiles'
 import { DEAD_WALL_SIZE, INITIAL_HAND_SIZE, wallWithHands } from './wall'
 import {
@@ -515,6 +519,99 @@ describe('actionStats', () => {
   const { rules, rounds } = fixture
   const job = (round: number, at: number) => ({ round: rounds[round], rules, at })
 
+  it.each(['placement', 'points'] as const)(
+    'reports the live Houou turn under its own %s objective',
+    (objective) => {
+      // H1, East 1, first discard from the Mortal audit. The live shortlist and an exhaustive
+      // points push need not even contain the same best tile; compare the policy to the real
+      // engine turn, not to a golden tile that would break when the heuristic improves.
+      const options: RoundOptions = {
+        ...YONMA,
+        calledKan: true,
+        algorithms: ['ev'],
+        ev: [{ model: 'houou', objective }],
+      }
+      const core = createRound([], 4, options, 'houou-audit-h1-27-1-0')
+      beginTurn(core, options)
+      finishTurn(core, options)
+      const made = core.log[0]
+      if (made.kind !== 'discard') throw new Error('expected opening discard')
+      const round = { match: options.match, wall: core.wall, log: core.log }
+      const stats = actionStats({ round, rules, at: 0, hououObjective: objective })
+      expect(stats?.policy).toMatchObject({
+        source: 'live',
+        objective,
+        kind: 'turn',
+        decision: {
+          action: { kind: 'discard', tile: made.tile.id },
+          comparison: {
+            branch: expect.stringMatching(/^(push|fold)$/),
+            push: expect.any(Number),
+            fold: expect.any(Number),
+          },
+        },
+      })
+      expect(stats?.models.map((p) => p.objective)).toEqual(['points', 'points'])
+      expect(actionStats({ round, rules, at: 0 })?.policy).toMatchObject({
+        source: 'reference',
+        objective: 'placement',
+      })
+    },
+  )
+
+  it('reconstructs call versus pass with the playing policy, not the exhaustive points column', () => {
+    for (const [round, at] of [
+      [0, 14],
+      [1, 34],
+    ]) {
+      const request = job(round, at)
+      const made = request.round.log[at]
+      if (made.kind !== 'call') throw new Error('expected a call')
+      const core = replayTo(request.round, request.rules, at)
+      core.round.players[made.seat].ev = { model: 'houou', objective: 'placement' }
+      const view = seatView(core.round, core.options, made.seat)
+      const call = ALGORITHMS.ev.call(
+        view,
+        core.round.discards.at(-1)!.tile.id,
+        canChi(core.round, core.options, made.seat, made.from),
+      )
+      expect(actionStats(request)?.policy).toMatchObject({
+        kind: 'reaction',
+        call,
+        passValue: expect.any(Number),
+        source: 'reference',
+      })
+    }
+  })
+
+  it('explains the public read on the dealer in H4 without attributing it to statistics', () => {
+    const imported = importTenhou(openRead)
+    if ('error' in imported) throw new Error(imported.error)
+    const {
+      rules,
+      rounds: [round],
+    } = imported.game
+    const at = round.log.findIndex(
+      (entry, index) =>
+        index >= 40 && entry.kind === 'discard' && entry.seat === 0 && entry.tile.id === PIN + 8,
+    )
+    expect(at).toBeGreaterThanOrEqual(40)
+    const stats = actionStats({ round, rules, at })
+    if (stats?.kind !== 'discard') throw new Error('expected a discard')
+    const dealer = stats.policy?.openReads?.find((r) => r.seat === round.match.dealer)
+    expect(dealer).toMatchObject({
+      wind: 0,
+      evidence: { openMelds: 2, flush: { suit: 'p' } },
+      recorded: { tile: PIN + 8 },
+    })
+    expect(stats.efficiency?.recorded).toEqual({ tile: PIN + 8, shanten: 1, unseen: 19 })
+    expect(dealer!.recorded!.risk).toBeGreaterThan(0)
+    expect(dealer!.lossIfRon).toBeGreaterThan(0)
+    expect(stats.models.find((m) => m.model === 'statistical')).toMatchObject({
+      chosen: { dealIn: 0 },
+    })
+  })
+
   it('prices a discard under both models, with no deal-in and no tier on a quiet board', () => {
     const thrown = rounds[0].log[0]
     const stats = actionStats(job(0, 0))
@@ -565,6 +662,25 @@ describe('actionStats', () => {
     expect(chi.models.find((m) => m.model === 'houou')).toMatchObject({
       unsupported: false,
       call: expect.any(Number),
+    })
+  })
+
+  it('compares the legal shape after a recorded call to passing, without looking at the next draw', () => {
+    const pon = actionStats(job(0, 14))
+    expect(pon?.efficiency).toEqual({
+      pass: { shanten: 1, unseen: 9 },
+      bestAfter: { tile: 3, shanten: 1, unseen: 12 },
+    })
+    const chi = actionStats(job(1, 34))
+    expect(chi?.efficiency).toEqual({
+      pass: { shanten: 1, unseen: 13 },
+      bestAfter: { tile: SOU + 4, shanten: 0, unseen: 4 },
+    })
+    const kan = actionStats(job(1, 26))
+    expect(kan?.efficiency).toEqual({
+      pass: { shanten: 1, unseen: 11 },
+      bestAfter: null,
+      beforeReplacement: { shanten: 1, unseen: 11 },
     })
   })
 

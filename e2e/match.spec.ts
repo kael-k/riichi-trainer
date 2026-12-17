@@ -55,7 +55,34 @@ test('a loaded game steps forward, its log growing and priced', async ({ page })
   await expect(log.getByText(/^Statistic \(/).first()).toBeVisible({ timeout: 60_000 })
   await expect(log.getByText(/^Houou \(/).first()).toBeVisible({ timeout: 60_000 })
 
+  await expect(log.getByText(/^Houou reference \(assuming Placement\):/).first()).toBeVisible({
+    timeout: 60_000,
+  })
+
   expect(errors).toEqual([])
+})
+
+test('H4 explains the open dealer read in the real review worker', async ({ page }) => {
+  await page.goto('/match')
+  await page.getByLabel('Load a game').setInputFiles('src/core/testdata/houou-open-read.json')
+  await expect(position(page)).toHaveText(/^East 3 · 7 honba · 0\/\d+$/)
+  // The 9p was thrown at log[44]. Stop immediately afterwards; a later result is not evidence.
+  for (let i = 0; i < 45; i++) await page.keyboard.press('ArrowRight')
+  await expect(position(page)).toHaveText(/ · 45\/\d+$/)
+  if (!(await page.getByTestId('session-panel').count())) {
+    await page.getByRole('button', { name: 'Show log' }).click()
+  }
+  const log = page.getByTestId('session-panel').or(page.getByTestId('log-drawer'))
+  const read = log.getByText(/^Houou read: East: 2 open melds/).first()
+  await expect(read).toBeVisible({ timeout: 60_000 })
+  await expect(read).toContainText('possible Pinzu flush')
+  await expect(read).toContainText('estimated loss if ron')
+  await expect(
+    log.getByText(/^Raw tile efficiency:.*19 unseen improving copies/).first(),
+  ).toBeVisible()
+  await expect(
+    log.getByText(/^Statistic .*deal-in 0.0% · open threats not modeled/).first(),
+  ).toBeVisible()
 })
 
 test('an old /lab situation link lands on /match with its query intact', async ({ page }) => {
