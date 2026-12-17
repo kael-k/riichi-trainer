@@ -637,6 +637,9 @@ perspective, not "the user's seat".
   translated sentence): `LogEntry.tiles` carries only what it **cannot** name, and **a locale string
   never contains a bare code** (`0p`, `4z`) — `formatLogEntry.test.ts` walks the four JSONs.
 - Its rewind/share buttons are the one sharing surface a trainer has — no page-level copy-link.
+- **Undo pops the active decision stack in `store/log.ts`, not the review rows.** Answers made
+  after an Undo append to that shorter stack; the abandoned decisions stay individually
+  rewindable in the log. Clear resets both the review rows and the stack.
 
 **Feedback is one line, everywhere.** `status` is **never panel content**: a HUD strip above the
 board at every viewport, **except held sideways** (`short:`), and **only its wrapper is

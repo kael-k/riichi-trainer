@@ -93,3 +93,46 @@ test('undo re-poses the previous hand, and works more than once', async ({ page 
   // nothing left to undo — the button disables itself rather than looping back to hand 3
   await expect(undoButton(page)).toBeDisabled()
 })
+
+test('undo follows the new branch while abandoned decisions stay rewindable from the log', async ({
+  page,
+}) => {
+  await page.goto(PINNED)
+  await expect(handTiles(page)).toHaveCount(13)
+  const answer = () => page.getByRole('button', { name: '0', exact: true }).click()
+  const undo = undoButton(page)
+
+  const hand1 = await tileLabels(page)
+  await answer()
+  const hand2 = await nextHandAfter(page, hand1)
+  await answer()
+  const hand3 = await nextHandAfter(page, hand2)
+  await answer()
+  await nextHandAfter(page, hand3)
+
+  await undo.click()
+  await expect.poll(() => tileLabels(page)).toEqual(hand3)
+  await undo.click()
+  await expect.poll(() => tileLabels(page)).toEqual(hand2)
+
+  // Answer the second hand again, branching away from the old answer to hand 3.
+  // The stream may deal the same tiles after a pinned rewind, so wait for the answer, not a deal.
+  await answer()
+  await expect(page.getByTestId('board-area').getByText(/^Correct: \d+ \/ 4$/)).toHaveCount(1)
+  await undo.click()
+  await expect.poll(() => tileLabels(page)).toEqual(hand2)
+  await undo.click()
+  await expect.poll(() => tileLabels(page)).toEqual(hand1)
+  await expect(undo).toBeDisabled()
+
+  await openPanel(page)
+  // Row 6 was hand 3's answer (one deal and one answer for each of the first three hands).
+  const oldAnswer = page
+    .getByRole('listitem')
+    .filter({ has: page.locator('p > span:first-child').filter({ hasText: /^6$/ }) })
+  await oldAnswer.getByRole('button', { name: 'Rewind to before this action' }).click()
+  await expect(page.getByText('Rewound to entry 6')).toBeVisible()
+  await closePanel(page)
+  await expect.poll(() => tileLabels(page)).toEqual(hand3)
+  await expect(undo).toBeDisabled()
+})
