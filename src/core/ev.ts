@@ -17,7 +17,8 @@ import {
   type HandShape,
   type ThreatCost,
 } from './evModel'
-import { expectedResult, ranks, roundIndex } from './placement'
+import { settleRound } from './match'
+import { expectedResult, ranks, resultPoints, roundIndex } from './placement'
 import { availableCalls, kuikaeDiscards, shantenAfterCall, yakuRoute, type Call } from './policy'
 import { discardOutlooks, handOutlook, type Outlook, type ScoringContext } from './probability'
 import type { ScoringRules } from './score'
@@ -562,7 +563,9 @@ export function kitaWorthIt(view: SeatView, opts: EvOptions = {}): boolean {
  * The take side is the one exact figure in the whole model — the hand is complete and
  * `tryWin` has already scored it, so `payments.total` is what it really pays, honba folded in by
  * `score.ts#computePayments`. The riichi sticks on the table are added here because nothing in
- * `score.ts` knows about them.
+ * `score.ts` knows about them. For Houou placement, settle the offered win just as the match
+ * would: the same payment from the seat ahead can buy a place a payment from behind cannot. If
+ * the match ends, use the resulting scores and ranks, not projected swings over unplayed hands.
  *
  * The decline side is `keepEv`, and which shape it gets is decided by what is being declined:
  * `tryWin` takes the ron tile back out of the hand before it asks, so a ron is weighed from
@@ -580,9 +583,28 @@ export function kitaWorthIt(view: SeatView, opts: EvOptions = {}): boolean {
  */
 export function winWorthIt(view: SeatView, candidate: WinCandidate, opts: EvOptions = {}): boolean {
   const model = opts.model ?? STATISTICAL
-  const value = valuer(view, model, opts.objective ?? 'points')
-  // no `to`: a tsumo is paid by every other seat and `valuer`'s second argument names one, so both
-  // sides of this comparison stay seat-blind, exactly as `price`'s own win term does
+  const objective = opts.objective ?? 'points'
+  if (model.name === 'houou' && objective === 'placement') {
+    const outcome = settleRound(
+      view.match,
+      {
+        ended: 'win',
+        win: { seat: view.seat, from: candidate.from, payments: candidate.score.payments },
+      },
+      { sanma: view.sanma, format: view.format ?? 'hanchan' },
+    )
+    const scores = outcome.match.points
+    const project = placementProjector(view, model)
+    // For continuing matches both branches keep the same projection horizon; only a result
+    // that actually ends the match drops the swing model altogether.
+    const taken = outcome.over
+      ? resultPoints(scores[view.seat], ranks(scores)[view.seat], view.sanma)
+      : project(scores)
+    return taken - project(view.match.points) >= keepEv(view, opts)
+  }
+
+  // The statistical model's seat-blind take value and the points objective are unchanged.
+  const value = valuer(view, model, objective)
   const taken = value(candidate.score.payments.total + view.match.riichiSticks * RIICHI_STICK)
   return taken >= keepEv(view, opts)
 }
@@ -1190,20 +1212,25 @@ function valuer(view: SeatView, model: EvModel, objective: EvObjective): Value {
   if (objective === 'points') return (delta) => delta
 
   const scores = view.match.points
-  const round = roundIndex(view.match, view.sanma)
-  const rules = scoringRules(view)
-  const resultAt = (points: readonly number[]): number => {
-    const rank = ranks(points)
-    const swings = points.map((_, seat) => model.swing(rank[seat], round, rules))
-    return expectedResult(points, swings, view.seat, view.sanma)
-  }
-
+  const resultAt = placementProjector(view, model)
   const base = resultAt(scores)
   return (delta, to) => {
     const next = [...scores]
     next[view.seat] += delta
     if (to !== undefined && to !== view.seat && next[to] !== undefined) next[to] -= delta
     return resultAt(next) - base
+  }
+}
+
+/** Project scores at the decision's horizon. Both keepEv and the Houou take branch use the
+ *  same baseline; a settled match needs neither a projection nor data from the model. */
+function placementProjector(view: SeatView, model: EvModel): (points: readonly number[]) => number {
+  const round = roundIndex(view.match, view.sanma)
+  const rules = scoringRules(view)
+  return (points) => {
+    const rank = ranks(points)
+    const swings = points.map((_, seat) => model.swing(rank[seat], round, rules))
+    return expectedResult(points, swings, view.seat, view.sanma)
   }
 }
 

@@ -3,7 +3,7 @@ import { ALGORITHMS, type AIAlgorithm, type SeatView, type WinCandidate } from '
 import { DEFAULT_EV_SEAT, type EvSeat } from './ev'
 import type { ThreatView } from './danger'
 import { addTile, createHand, removeTile, type Hand } from './hand'
-import type { MatchState, RoundResult } from './match'
+import type { MatchFormat, MatchState, RoundResult } from './match'
 import {
   availableCalls,
   chooseDiscard,
@@ -58,6 +58,8 @@ export interface RoundOptions {
    *  `points`/`riichiSticks` on the copy `createRound` takes (T4) — the caller's own object is
    *  never written back to. */
   match: MatchState
+  /** Match length, if known, so Houou can recognize a match-ending win. */
+  format?: MatchFormat
   /** Let the AI call pon/chi. */
   calls: boolean
   /** Let the AI declare riichi. */
@@ -582,6 +584,7 @@ export function seatView(
     noKuikae: options.noKuikae,
     forbiddenDiscards: forbiddenDiscards(state, options, seat),
     match: state.match,
+    format: options.format,
     ev: player.ev,
     get seen() {
       if (!seenCache) {

@@ -176,7 +176,11 @@ the motivating case for letting table status into the decision layer at all — 
 and a desperate South 4 are not the same hand.
 
 **A win** is the one figure in the model that is exact, because by the time the question is asked the
-hand is real and the scorer has already priced it.
+hand is real and the scorer has already priced it. With Houou's placement objective, the offered
+win uses the actual ron payer or the tsumo split, including honba and any existing riichi sticks.
+When the settlement ends the match (including East 4 in an East-only match), the take branch uses the
+actual final rank and score instead of projecting future swings. Playing on is still the approximate
+EV comparison; it has not become an exact prediction or a different points model.
 
 ## The currency switch
 
