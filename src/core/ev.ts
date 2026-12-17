@@ -429,7 +429,11 @@ export function bestCall(
   fromKamicha: boolean,
   opts: EvOptions = {},
 ): Call | null {
-  const ranked = rankCalls(view, tile, fromKamicha, opts)
+  return choosePricedCall(rankCalls(view, tile, fromKamicha, opts))
+}
+
+/** The live seat and replay use the same strict comparison (ties prefer passing). */
+export function choosePricedCall(ranked: readonly CallEv[]): Call | null {
   const pass = ranked.find((row) => row.call === null)
   const best = ranked[0]
   if (!best || !pass || best.call === null || best.ev <= pass.ev) return null

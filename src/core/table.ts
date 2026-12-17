@@ -1,7 +1,12 @@
+import { evTurnDecision, type EvTurnDecision } from './algorithm'
+import { callShape, discardShape, type CallShape, type DiscardShape } from './reviewShape'
+import { inferHououThreats, type HououOpenContext } from './hououThreat'
 import type { Meld } from './agari'
 import { assessDiscards, type SafetyTier, type TileDanger } from './danger'
 import { evaluateDiscards, type DiscardOption } from './efficiency'
 import {
+  choosePricedCall,
+  DEFAULT_EV_SEAT,
   foldEv,
   foldRanking,
   rankCalls,
@@ -449,6 +454,9 @@ export interface StatsJob {
   round: RecordedRound
   rules: ReplayRules
   at: number
+  /** Captured from a live Houou seat. Imported games and other players have no Houou
+   * configuration; the policy is then a counterfactual under the explicitly labelled default. */
+  hououObjective?: EvObjective
 }
 
 /** One discard as a model priced it. `dealIn` is this turn's union across threats; `ev` is
@@ -488,16 +496,46 @@ export interface CallPrice extends ModelHead {
   best: { call: Call | null; ev: number }
 }
 
+export interface ReviewOpenRead {
+  seat: number
+  /** Position relative to this hand's dealer (0 = East), not the seat in East 1. */
+  wind: number
+  evidence: HououOpenContext
+  /** Point-priced immediate ron term, not placement EV. Zero where that seat has no share. */
+  recorded?: { tile: TileId; risk: number }
+  recommended?: { tile: TileId; risk: number }
+  lossIfRon?: number
+}
+
+interface PolicyHead {
+  openReads?: ReviewOpenRead[]
+  objective: EvObjective
+  source: 'live' | 'reference'
+}
+
+export type HououPolicy = PolicyHead &
+  (
+    | { kind: 'turn'; decision: EvTurnDecision }
+    | { kind: 'reaction'; call: Call | null; bestCallValue: number | null; passValue: number }
+  )
+
 /** What one discard or call row says under each model — plain data, structured-clone safe. */
 export type ActionStats =
   | {
       kind: 'discard'
+      efficiency?: DiscardShape
       models: (DiscardPrice | UnsupportedPrice)[]
+      policy?: HououPolicy
       /** The heuristic's tier for the tile thrown and the safest tier held (`core/danger.ts`).
-       *  Absent with nobody in riichi: with no threat there is nothing to be safe from. */
+       *  Absent with nobody in riichi: this generic tier does not rate inferred open threats. */
       danger?: { tier: SafetyTier; safest: SafetyTier }
     }
-  | { kind: 'call'; models: (CallPrice | UnsupportedPrice)[] }
+  | {
+      kind: 'call'
+      models: (CallPrice | UnsupportedPrice)[]
+      policy?: HououPolicy
+      efficiency?: CallShape
+    }
 
 const STATS_MODELS: readonly EvModelName[] = ['statistical', 'houou']
 
@@ -515,6 +553,33 @@ export function actionStats(job: StatsJob): ActionStats | null {
   const seat = entry.seat
   if (core.round.players[seat].riichiAt !== undefined) return null
 
+  const policyHead: PolicyHead = {
+    objective: job.hououObjective ?? DEFAULT_EV_SEAT.objective,
+    source: job.hououObjective === undefined ? 'reference' : 'live',
+  }
+  const hououOpts = { model: EV_MODELS.houou, objective: policyHead.objective }
+  const supported = EV_MODELS.houou.unsupported(job.rules.sanma) === null
+  const view = seatView(core.round, core.options, seat)
+  // replayTo intentionally creates manual seats. Supply the hypothetical policy's own
+  // configuration without spreading/eagerly evaluating the seat's lazy getters.
+  const policyView = Object.create(view, {
+    ev: {
+      value: {
+        model: 'houou',
+        objective: policyHead.objective,
+      },
+    },
+  }) as typeof view
+
+  if (supported) {
+    const reads = inferHououThreats(policyView).map(({ view: opponent, open }) => ({
+      seat: opponent.seat,
+      wind: (opponent.seat - view.match.dealer + 4) % 4,
+      evidence: open,
+    }))
+    if (reads.length) policyHead.openReads = reads
+  }
+
   const price = <T>(rank: (opts: EvOptions) => T) =>
     STATS_MODELS.map((model): (T & ModelHead & { unsupported: false }) | UnsupportedPrice => {
       const head = { model, objective: 'points' as const }
@@ -530,28 +595,54 @@ export function actionStats(job: StatsJob): ActionStats | null {
 
   if (entry.kind === 'discard') {
     // A historical house-rules/legacy kuikae is replayable, but has no legal price today.
-    if (forbiddenDiscards(core.round, core.options, seat)?.includes(entry.tile.id)) return null
+    const forbidden = forbiddenDiscards(core.round, core.options, seat)
+    if (forbidden?.includes(entry.tile.id)) return null
+    const policy: HououPolicy | undefined = supported
+      ? { ...policyHead, kind: 'turn', decision: evTurnDecision(policyView) }
+      : undefined
     const priced = ({ tile, ev, dealIn }: DiscardEv): PricedDiscard => ({ tile, ev, dealIn })
     const models = price((opts) => {
       // mid-turn by construction: `replayTo` hands a discarding seat its fourteen
       const ranked = pushRankingOf(core, seat, opts)!
+      const chosen = ranked.find((d) => d.tile === entry.tile.id)!
+      if (opts.model === EV_MODELS.houou && policy?.openReads) {
+        const action = policy.decision.action
+        const alternate =
+          action.kind === 'discard' && action.tile !== entry.tile.id
+            ? ranked.find((d) => d.tile === action.tile)
+            : undefined
+        for (const read of policy.openReads) {
+          const term = chosen.terms.find((t) => t.kind === 'dealIn' && t.seat === read.seat)
+          const alt = alternate?.terms.find((t) => t.kind === 'dealIn' && t.seat === read.seat)
+          read.recorded = { tile: chosen.tile, risk: term?.probability ?? 0 }
+          if (alternate) read.recommended = { tile: alternate.tile, risk: alt?.probability ?? 0 }
+          const impact = term ?? alt
+          if (impact) read.lossIfRon = -impact.value
+        }
+      }
       return {
-        chosen: priced(ranked.find((d) => d.tile === entry.tile.id)!),
+        chosen: priced(chosen),
         best: priced(ranked[0]),
       }
     })
-    if (threatViews(core.round).length === 0) return { kind: 'discard', models }
+    const efficiency = discardShape(view, entry.tile.id)
+    if (threatViews(core.round).length === 0) return { kind: 'discard', models, policy, efficiency }
     const danger = analysisOf(core, seat).danger
     const tier = danger.find((d) => d.tile === entry.tile.id)!.tier
-    return { kind: 'discard', models, danger: { tier, safest: danger[0].tier } }
+    const safest = danger.find((d) => !forbidden?.includes(d.tile))?.tier ?? tier
+    return { kind: 'discard', models, policy, efficiency, danger: { tier, safest } }
   }
 
   const { call, from } = entry
   // the claim is still open, so the discard it hangs on is the last one made
   const tile = core.round.discards.at(-1)!.tile.id
-  const view = seatView(core.round, core.options, seat)
   const chi = canChi(core.round, core.options, seat, from)
-  if (core.options.noKuikae && !availableCalls(view.hand, tile, chi, view.calledKan, true).length)
+  if (
+    core.options.noKuikae &&
+    !availableCalls(view.hand, tile, chi, view.calledKan, true).some(
+      (legal) => legal.kind === call.kind && legal.from.join() === call.from.join(),
+    )
+  )
     return null
   const models = price((opts) => {
     const ranked = rankCalls(view, tile, chi, opts)
@@ -565,5 +656,18 @@ export function actionStats(job: StatsJob): ActionStats | null {
       best: { call: ranked[0].call, ev: ranked[0].ev },
     }
   })
-  return { kind: 'call', models }
+  let policy: HououPolicy | undefined
+  if (supported) {
+    const ranked = rankCalls(policyView, tile, chi, hououOpts)
+    const pass = ranked.find((row) => row.call === null)
+    if (pass)
+      policy = {
+        ...policyHead,
+        kind: 'reaction',
+        call: choosePricedCall(ranked),
+        bestCallValue: ranked.find((row) => row.call !== null)?.ev ?? null,
+        passValue: pass.ev,
+      }
+  }
+  return { kind: 'call', models, policy, efficiency: callShape(view, tile, call) }
 }

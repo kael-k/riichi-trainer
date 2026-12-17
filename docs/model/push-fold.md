@@ -47,6 +47,24 @@ rather than trusted:
 Each line expands into its own terms, down to the individual wait hypotheses the deal-in figure was
 summed from, and that is why both layers underneath were built term-first rather than number-first.
 `/match`'s log shows the totals under each discard, once per model.
+These **points what-ifs** price every held discard as a push. They are not the playing bot's
+recommendation. A separate Houou policy line shows its actual shortlist-versus-fold decision
+under the live Houou seat's objective, or, on an imported game or another player's turn, a
+reference decision explicitly assuming placement. On a recorded meld it compares the best
+qualifying call with passing; a tie passes. A Tenhou log does not tell us which bot played
+or which unrecorded call offers it considered. No Houou recommendation is shown for sanma.
+Alongside these model choices, **raw tile efficiency** compares the logged discard to the
+best legal shape, or the best legal discard after a recorded chi/pon to passing. A daiminkan
+is shown before its unknown replacement draw. Shanten and unseen improving copies use the
+acting seat's public table and own tiles; “unseen” does not mean all copies are in the live
+wall or that an open hand has a yaku. Neither shape nor the statistical model infers hidden hands.
+
+For inferred open threats, the review names the opponent by wind, the observed meld count,
+any possible flush and estimated tenpai. For a discard, compare the estimated immediate ron
+risk on the tile played and on the Houou recommendation; under overlapping threats these are
+the shares attributed to each opponent, not independent probabilities. Loss if ron is a
+points estimate, even if the policy optimises placement. These are assumptions from public
+information, not knowledge of the opponent's tiles.
 
 ### A value is not an expectation
 

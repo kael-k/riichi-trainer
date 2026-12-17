@@ -272,6 +272,34 @@ function evOptions(view: SeatView): EvOptions {
   return { model: EV_MODELS[seat.model], objective: seat.objective }
 }
 
+export type EvTurnDecision = {
+  action: TurnAction
+  /** Present only when a free discard competed with folding. Both values are in the seat's objective. */
+  comparison?: { branch: 'push' | 'fold'; push: number | null; fold: number }
+}
+
+/** Shared by the playing seat and replay review: the policy, not an exhaustive push-only ranking. */
+export function evTurnDecision(view: SeatView, opts = evOptions(view)): EvTurnDecision {
+  if (view.riichi) {
+    if (view.sanma && view.drawn?.id === NORTH) return { action: { kind: 'kita' } }
+    const tile = view.drawn?.id ?? lowestHeld(view.hand)
+    return { action: { kind: 'discard', tile, fromDrawn: view.drawn !== undefined } }
+  }
+  const ranked = rankDiscards(view, opts)
+  const owesDiscard = Boolean(view.forbiddenDiscards?.length)
+  const kan = !owesDiscard && bestKan(view, ranked[0])
+  if (kan) return { action: kan }
+  if (!owesDiscard && kitaWorthIt(view, opts)) return { action: { kind: 'kita' } }
+  const push = ranked[0]
+  const fold = foldEv(view, opts)
+  const pushing = push !== undefined && push.ev >= fold.ev
+  const tile = pushing ? push.tile : fold.tile
+  return {
+    action: { kind: 'discard', tile, fromDrawn: tile === view.drawn?.id },
+    comparison: { branch: pushing ? 'push' : 'fold', push: push?.ev ?? null, fold: fold.ev },
+  }
+}
+
 /**
  * Push or fold by expected value, priced through `core/ev.ts`'s identity.
  *
@@ -296,38 +324,7 @@ function evOptions(view: SeatView): EvOptions {
  * `bestCall` and `abortWorthIt` before trusting either near its edges.
  */
 const ev: Algorithm = {
-  turn: (view) => {
-    // A declared hand has nothing left to rank: every later discard is the drawn tile, and the only
-    // choice still open is whether to pull a north. Short-circuited here rather than in `round.ts`
-    // because this is the one algorithm the DP would cost a whole ranking a turn to ask.
-    //
-    // And in riichi it pulls only a north it has just *drawn*. That is the pull nukidora is free
-    // on — the locked thirteen are untouched and the wait cannot move. Pulling one out of the
-    // thirteen would change the wait, which riichi forbids; `callKita` checks only that a north is
-    // held, so the restraint has to be here.
-    if (view.riichi) {
-      if (view.sanma && view.drawn?.id === NORTH) return { kind: 'kita' }
-      return view.drawn
-        ? { kind: 'discard', tile: view.drawn.id, fromDrawn: true }
-        : { kind: 'discard', tile: lowestHeld(view.hand), fromDrawn: false }
-    }
-    const opts = evOptions(view)
-    // one ranking for the whole turn: the kan rule reads the same best push the discard does, so
-    // asking twice would double this seat's own most expensive call (~35ms a turn, and a whole
-    // ranking of it at 2-shanten)
-    const ranked = rankDiscards(view, opts)
-    const owesDiscard = Boolean(view.forbiddenDiscards?.length)
-    const kan = !owesDiscard && bestKan(view, ranked[0])
-    if (kan) return kan
-    if (!owesDiscard && kitaWorthIt(view, opts)) return { kind: 'kita' }
-    const push = ranked[0]
-    const fold = foldEv(view, opts)
-    // a fold is a real branch, not the tail of the ranking: it gives up the win term entirely
-    // and spends the hand's safe tiles in order, so it can beat every push without any single
-    // discard looking wrong
-    const tile = push !== undefined && push.ev >= fold.ev ? push.tile : fold.tile
-    return { kind: 'discard', tile, fromDrawn: tile === view.drawn?.id }
-  },
+  turn: (view) => evTurnDecision(view).action,
   call: (view, tile, fromKamicha) => bestCall(view, tile, fromKamicha, evOptions(view)),
   riichi: (view) => riichiWorthIt(view, evOptions(view)),
   win: (view, candidate) => winWorthIt(view, candidate, evOptions(view)),

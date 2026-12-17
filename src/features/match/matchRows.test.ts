@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createMatch } from '../../core/match'
-import { createRound, stepRound, type RoundOptions } from '../../core/round'
+import { beginTurn, createRound, finishTurn, stepRound, type RoundOptions } from '../../core/round'
 import { importTenhou } from '../../core/tenhouImport'
 import convlog from '../../core/testdata/convlog.json'
 import { tileCode } from '../../core/tiles'
@@ -53,6 +53,21 @@ describe('actionRow', () => {
 })
 
 describe('actionRow stats jobs', () => {
+  it('captures a live Houou objective at decision time, but not for imported or other seats', () => {
+    const options: RoundOptions = {
+      ...OPTIONS,
+      algorithms: ['ev'],
+      ev: [{ model: 'houou', objective: 'points' }],
+    }
+    const round = createRound([], 4, options, 'houou-audit-h1-27-1-0')
+    beginTurn(round, options)
+    const event = finishTurn(round, options).find((e) => e.kind === 'discard')
+    if (!event) throw new Error('expected a discard')
+    expect(actionRow(event, { round, options })?.stats?.hououObjective).toBe('points')
+    round.players[event.seat].algorithm = 'manual'
+    expect(actionRow(event, { round, options })?.stats?.hououObjective).toBeUndefined()
+  })
+
   it("point at the row's own entry: a discard's tile, a call's caller, nothing past it", () => {
     const rows = Array.from({ length: 10 }, (_, i) => rowsOf(`jobs-${i}`)).flat()
     const calls = rows.filter((r) => r.key === 'log.match.call')
@@ -94,7 +109,9 @@ describe('replayRows', () => {
     }
     const free = actions.filter((r) => r.key === 'log.match.discard')
     expect(free.length).toBeGreaterThan(0)
-    expect(free.every((r) => r.stats !== undefined)).toBe(true)
+    expect(free.every((r) => r.stats !== undefined && r.stats.hououObjective === undefined)).toBe(
+      true,
+    )
     expect(rows.some((r) => r.key === 'log.match.call' && r.params?.kind === 'minkan')).toBe(true)
     expect(rows.some((r) => r.key === 'log.match.riichi')).toBe(true)
     // ids are stable and unique: the log keys its rows on them
