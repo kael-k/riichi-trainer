@@ -232,6 +232,7 @@
     "tilesSuffix_other": "・{{count}}種",
     "verdictOk": "最善の打牌",
     "verdictWarning": "最善ではない",
+    "verdictShape": "今の受け入れは同じ。{{alternate}}切りの方が手変わりが多い",
     "verdictError": "シャンテン後退"
   },
   "shanten": {
@@ -576,6 +577,9 @@
       "kanBest": "{{turn}}巡目: {{tile}}をカンした — 無料 (受け入れ{{ukeire}}){{shantenSuffix}}",
       "kanMistake": "{{turn}}巡目: {{tile}}をカンした (受け入れ{{yours}}); 最善は{{best}} (受け入れ{{bestUkeire}}){{shantenSuffix}}",
       "missedKita": "{{turn}}巡目: {{tile}}の無料の北抜きを見送った",
+      "discardShape": "{{turn}}巡目: {{tile}}を切った — 受け入れは同じ（{{ukeire}}枚）だが、{{alternate}}切りの方が手変わりが多い。",
+      "shapeUkeire": "例えば次に{{draw}}を引くと、{{alternate}}切りの方は次の打牌後の受け入れが{{yoursUkeire}}枚ではなく{{betterUkeire}}枚になる。",
+      "shapeShanten": "例えば次に{{draw}}を引くと、別の打牌なら次の打牌後は{{yoursShanten}}向聴ではなく{{betterShanten}}向聴になる。",
       "missedKan": "{{turn}}巡目: {{tile}}の無料のカンを見送った",
       "yourDiscardTotal_other": "あなたの打牌——有効牌{{count}}枚",
       "bestDiscardTotal_other": "最善の打牌——有効牌{{count}}枚"

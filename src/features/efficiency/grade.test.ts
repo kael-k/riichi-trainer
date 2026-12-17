@@ -3,7 +3,7 @@ import { evaluateDiscards, type DiscardOption } from '../../core/efficiency'
 import type { DiscardEv } from '../../core/ev'
 import { addTile, createHand, type Hand } from '../../core/hand'
 import { NORTH } from '../../core/round'
-import { HONOR, parseTenhou } from '../../core/tiles'
+import { HONOR, parseTenhou, PIN, SOU } from '../../core/tiles'
 import { PUSH_EV_BANDS } from '../table/evGrade'
 import {
   actionStats,
@@ -30,8 +30,8 @@ function statsFor(
   kind: ActionStats['kind'],
   discardId: number,
   sanma = false,
+  seen = hand.counts.slice(),
 ): ActionStats {
-  const seen = hand.counts.slice()
   return actionStats(
     { hand, seen, ranked: evaluateDiscards(hand, seen, sanma), danger: [] },
     kind,
@@ -64,6 +64,90 @@ describe('grade', () => {
       const result = gradeAction(stats, 3, false)
       expect(result.grade).toBe('ok')
       expect(result.missed).toBeUndefined()
+    })
+
+    it('warns only for the dominated 1-shanten discard and gives a real draw as evidence', () => {
+      const hand = handFrom('12378m1269p234s55z')
+      const weak = statsFor(hand, 'discard', PIN + 5) // discard 6p, keeping 9p
+      const counts = hand.counts.slice()
+      const seen = weak.analysis.seen.slice()
+      const result = gradeAction(weak, 1, false)
+      expect(result.yours).toMatchObject({ shanten: 1, ukeireCount: 12 })
+      expect(result.grade).toBe('warning')
+      expect(result.missed).toBeUndefined()
+      expect(result.shape).toEqual({
+        discard: PIN + 8,
+        draw: PIN + 3,
+        yours: { shanten: 1, ukeireCount: 12 },
+        better: { shanten: 1, ukeireCount: 16 },
+      })
+      expect(lostVs(result.yours, result.best)).toBe(0)
+      const [row] = efficiencyLogRows(result, undefined, { id: PIN + 5, red: false })
+      expect(row).toMatchObject({
+        key: 'log.efficiency.discardShape',
+        severity: 'warning',
+        params: { tile: '6p', alternate: '9p', ukeire: 12 },
+      })
+      expect(row.detail).toContainEqual(
+        expect.objectContaining({
+          key: 'log.efficiency.shapeUkeire',
+          params: expect.objectContaining({ draw: '4p', yoursUkeire: 12, betterUkeire: 16 }),
+        }),
+      )
+      const good = gradeAction(statsFor(hand, 'discard', PIN + 8), 1, false)
+      expect(good.grade).toBe('ok')
+      expect(good.shape).toBeUndefined()
+      expect(hand.counts).toEqual(counts)
+      expect(weak.analysis.seen).toEqual(seen)
+    })
+
+    it('does not warn when the draws that distinguish two lines are exhausted', () => {
+      const hand = handFrom('12378m1269p234s55z')
+      const seen = hand.counts.slice()
+      for (const tile of parseTenhou('4444p')) seen[tile.id]++
+      const partial = gradeAction(statsFor(hand, 'discard', PIN + 5, false, seen), 1, false)
+      expect(partial.shape?.draw).toBe(PIN + 6) // 4p is dead, so 56p does not gain; 67p still does
+      for (const tile of parseTenhou('55557777p')) seen[tile.id]++
+      const a = gradeAction(statsFor(hand, 'discard', PIN + 5, false, seen), 1, false)
+      const b = gradeAction(statsFor(hand, 'discard', PIN + 8, false, seen), 1, false)
+      expect(a.yours.ukeireCount).toBe(12)
+      expect(b.yours.ukeireTiles).toEqual(a.yours.ukeireTiles)
+      expect([a.grade, b.grade]).toEqual(['ok', 'ok'])
+    })
+
+    it('does not warn when each tied shape is better on a different neutral draw', () => {
+      const hand = handFrom('12378m126p2346s55z')
+      // 5p favors keeping 6p (56p), while 7s favors keeping 6s (67s).
+      const a = gradeAction(statsFor(hand, 'discard', PIN + 5), 1, false)
+      const b = gradeAction(statsFor(hand, 'discard', SOU + 5), 1, false)
+      expect(a.yours).toMatchObject({ shanten: 1, ukeireCount: 12 })
+      expect(b.yours.ukeireTiles).toEqual(a.yours.ukeireTiles)
+      expect([a.grade, b.grade]).toEqual(['ok', 'ok'])
+    })
+
+    it('does not compare equal ukeire counts from different immediate draws', () => {
+      const hand = handFrom('99m358899p799s116z')
+      const stats = statsFor(hand, 'discard', PIN + 4) // 5p instead of 3p
+      expect(stats.yours.shanten).toBe(1)
+      expect(stats.yours.ukeireCount).toBe(stats.best.ukeireCount)
+      expect(stats.yours.ukeireTiles).not.toEqual(stats.best.ukeireTiles)
+      expect(gradeAction(stats, 1, false).grade).toBe('ok')
+    })
+
+    it('keeps the missed-kita warning ahead of a shape warning at 1-shanten', () => {
+      const hand = handFrom('126p23478s111455z')
+      const result = gradeAction(statsFor(hand, 'discard', PIN + 5, true), 1, true)
+      expect(result.yours.shanten).toBe(1)
+      expect(result.grade).toBe('warning')
+      expect(result.missed).toEqual({ kind: 'kita', tile: NORTH })
+      expect(result.shape).toBeUndefined()
+    })
+
+    it('skips the shape grading in EV mode', () => {
+      const hand = handFrom('12378m1269p234s55z')
+      const result = gradeAction(statsFor(hand, 'discard', PIN + 5), 1, false, 'ev')
+      expect(result.grade).toBe('ok')
+      expect(result.shape).toBeUndefined()
     })
 
     it('grades a discard that loses shanten/ukeire as error', () => {

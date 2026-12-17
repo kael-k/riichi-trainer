@@ -286,6 +286,7 @@
     "tilesSuffix_other": "· {{count}} tessere",
     "verdictOk": "Scarto migliore",
     "verdictWarning": "Non lo scarto migliore",
+    "verdictShape": "Stesso ukeire ora; scartando {{alternate}} hai più modi per migliorare",
     "verdictError": "Shanten peggiorato"
   },
   "shanten": {
@@ -681,6 +682,9 @@
       "kanBest": "Turno {{turn}}: kan su {{tile}} — gratuito (ukeire {{ukeire}}){{shantenSuffix}}",
       "kanMistake": "Turno {{turn}}: kan su {{tile}} (ukeire {{yours}}); il migliore era {{best}} (ukeire {{bestUkeire}}){{shantenSuffix}}",
       "missedKita": "Turno {{turn}}: un kita gratuito su {{tile}} non è stato colto",
+      "discardShape": "Turno {{turn}}: scartato {{tile}} — stesso ukeire ({{ukeire}}), ma scartando {{alternate}} hai più modi per migliorare.",
+      "shapeUkeire": "Per esempio, pescando {{draw}}, dopo il prossimo scarto l’alternativa dà {{betterUkeire}} di ukeire invece di {{yoursUkeire}}.",
+      "shapeShanten": "Per esempio, pescando {{draw}}, dopo il prossimo scarto l’alternativa arriva a {{betterShanten}} shanten invece di {{yoursShanten}}.",
       "missedKan": "Turno {{turn}}: un kan gratuito su {{tile}} non è stato colto",
       "yourDiscardTotal_one": "Il tuo scarto — {{count}} tessera migliora la mano",
       "yourDiscardTotal_other": "Il tuo scarto — {{count}} tessere migliorano la mano",

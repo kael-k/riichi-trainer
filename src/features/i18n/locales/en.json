@@ -286,6 +286,7 @@
     "tilesSuffix_other": "· {{count}} tiles",
     "verdictOk": "Best discard",
     "verdictWarning": "Not best discard",
+    "verdictShape": "Same ukeire now; discarding {{alternate}} leaves more ways to improve",
     "verdictError": "Back in shanten"
   },
   "shanten": {
@@ -681,6 +682,9 @@
       "kanBest": "Turn {{turn}}: kanned {{tile}} — free (ukeire {{ukeire}}){{shantenSuffix}}",
       "kanMistake": "Turn {{turn}}: kanned {{tile}} (ukeire {{yours}}); best was {{best}} (ukeire {{bestUkeire}}){{shantenSuffix}}",
       "missedKita": "Turn {{turn}}: a free kita on {{tile}} was passed up",
+      "discardShape": "Turn {{turn}}: discarded {{tile}} — same ukeire ({{ukeire}}), but discarding {{alternate}} leaves more ways to improve.",
+      "shapeUkeire": "For example, on a {{draw}} draw, the alternative gives {{betterUkeire}} ukeire after the next discard instead of {{yoursUkeire}}.",
+      "shapeShanten": "For example, on a {{draw}} draw, the alternative reaches {{betterShanten}} shanten after the next discard instead of {{yoursShanten}}.",
       "missedKan": "Turn {{turn}}: a free kan on {{tile}} was passed up",
       "yourDiscardTotal_one": "Your discard — {{count}} tile improves the hand",
       "yourDiscardTotal_other": "Your discard — {{count}} tiles improve the hand",
