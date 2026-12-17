@@ -55,9 +55,8 @@ interface State {
   round: RoundState | null
   /** Seat that won; the table seats the player there. */
   seat: number
-  /** Wall that reproduces this exact round, for the share link — replaces the old
-   *  seed-based record, which searched seed suffixes rather than random walls. */
-  roundWall: ParsedTile[] | null
+  /** Snapshot the hand or wall and the rules it was scored under once, for both log rows. */
+  query: string
   actual: ScoreResult
   checked: boolean
   lastResult: RoundResult | null
@@ -89,6 +88,7 @@ function roundOptions(wall: ParsedTile[], options: ScoringOptions): RoundOptions
   return {
     sanma: options.sanma,
     aka: options.aka,
+    kiriageMangan: options.kiriageMangan,
     // the round wind is part of the drill (it decides which wind pairs are yakuhai), so it
     // varies per hand — derived from the wall itself, like everything else about the round
     match: createMatch(options.sanma, { prevalentWind: HONOR + Math.floor(rng() * 4) }),
@@ -303,7 +303,7 @@ export function useScoringRound(urlData: ScoringUrl, options: ScoringOptions) {
       situation,
       round: null,
       seat: situation.ctx.seat - HONOR,
-      roundWall: null,
+      query: encodeScoringUrl(situation, options),
       // generateHand only ever returns a scoreable situation, so this is non-null
       actual: scoreSituation(situation, options)!,
       checked: false,
@@ -317,21 +317,22 @@ export function useScoringRound(urlData: ScoringUrl, options: ScoringOptions) {
   // `playWall`, keeps the win, and never steps that round again — so it is the one board-rendering
   // trainer that does not drive `useRound` at all, and `<Table>` here is purely presentational.
   // This is its single entry point; nothing else in this hook reads `outcome.state.win` directly.
-  const onAgariCall = (win: WinRecord) => {
+  const onAgariCall = (win: WinRecord, rules: ScoringOptions) => {
     const { wall, round, invalidLink } = pending.current
     const situation = situationFromWin(win, wall)
+    const query = encodeScoringWallUrl(wall, rules)
     setState((prev) => ({
       situation,
       round,
       seat: win.seat,
-      roundWall: wall,
-      actual: scoreSituation(situation, options)!,
+      query,
+      actual: scoreSituation(situation, rules)!,
       checked: false,
       lastResult: prev?.lastResult ?? null,
       loading: false,
       invalidLink,
     }))
-    logDealt(encodeScoringWallUrl(wall, options))
+    logDealt(query)
   }
 
   useEffect(() => {
@@ -339,21 +340,25 @@ export function useScoringRound(urlData: ScoringUrl, options: ScoringOptions) {
     // a link (or a rewind) names one exact hand, not every hand from here on — honoured only while
     // `fromLink` (`useLinkedHand`), or `next()` would re-deal the same pinned hand forever
     const pinned = fromLink ? urlData.situation : null
-    const pinnedScore = pinned ? scoreSituation(pinned, options) : null
+    // A linked question keeps its own price, but a fresh deal (including a failed link's
+    // fallback) uses the local rule. Do not copy the override into the settings store.
+    const linked = { ...options, kiriageMangan: urlData.kiriageMangan ?? options.kiriageMangan }
+    const pinnedScore = pinned ? scoreSituation(pinned, linked) : null
     if (pinned && pinnedScore) {
+      const query = encodeScoringUrl(pinned, linked)
       stats.startClock()
       setState((prev) => ({
         situation: pinned,
         round: null,
         seat: pinned.ctx.seat - HONOR,
-        roundWall: null,
+        query,
         actual: pinnedScore,
         checked: false,
         lastResult: prev?.lastResult ?? null,
         loading: false,
         invalidLink: false,
       }))
-      logDealt(encodeScoringUrl(pinned, options.sanma))
+      logDealt(query)
       return
     }
 
@@ -361,11 +366,11 @@ export function useScoringRound(urlData: ScoringUrl, options: ScoringOptions) {
     const fallbackSeed = `${stats.randomSeed}:${handIndex}`
 
     if (fromLink && urlData.wall.length > 0) {
-      const outcome = playWall(urlData.wall, players, roundOptions(urlData.wall, options))
+      const outcome = playWall(urlData.wall, players, roundOptions(urlData.wall, linked))
       if (outcome.state.win) {
         stats.startClock()
         pending.current = { wall: urlData.wall, round: outcome.state, invalidLink: pinned !== null }
-        onAgariCall(outcome.state.win)
+        onAgariCall(outcome.state.win, linked)
         return
       }
       // this specific wall has no legal win: fall through to the random search below, exactly as
@@ -381,7 +386,7 @@ export function useScoringRound(urlData: ScoringUrl, options: ScoringOptions) {
         // is also the only way rare shapes (kokushi, yakuman) ever come up
         const fallback = fallbackHand(fallbackSeed, false)
         setState((prev) => ({ ...fallback, lastResult: prev?.lastResult ?? null }))
-        logDealt(encodeScoringUrl(fallback.situation, options.sanma))
+        logDealt(fallback.query)
         return
       }
       pending.current = {
@@ -389,20 +394,13 @@ export function useScoringRound(urlData: ScoringUrl, options: ScoringOptions) {
         round: found.round,
         invalidLink: fromLink && (urlData.wall.length > 0 || pinned !== null),
       }
-      onAgariCall(found.win)
+      onAgariCall(found.win, options)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlData, handIndex, options.sanma, options.aka, options.kiriageMangan])
 
-  /** Current hand as a shareable query string. A round reproduces from its wall, rivers and all,
-   *  so that is the better link; a pinned or constructed hand has no round behind it and ships
-   *  its tiles instead. */
   function situationQuery(): string {
-    return state?.roundWall
-      ? encodeScoringWallUrl(state.roundWall, options)
-      : state
-        ? encodeScoringUrl(state.situation, options.sanma)
-        : ''
+    return state?.query ?? ''
   }
 
   function check(answer: Answer) {

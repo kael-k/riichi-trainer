@@ -54,17 +54,29 @@ export interface ScoringUrl {
    *  match was simulated under come with it, so these travel alongside it. */
   sanma?: boolean
   aka?: boolean
+  /** Missing on legacy links, which continue to use the reader's preference. */
+  kiriageMangan?: boolean
+}
+
+interface ScoringLinkRules {
+  sanma: boolean
+  kiriageMangan: boolean
+}
+
+function encodeRules(params: URLSearchParams, rules: ScoringLinkRules) {
+  params.set('sanma', rules.sanma ? '1' : '0')
+  params.set('kiriage', rules.kiriageMangan ? '1' : '0')
 }
 
 /** A match reproduces from its wall, so a link to one needs the wall plus the rules it was
  *  played under — the receiver replays the whole hand, rivers included, from `playWall`. */
 export function encodeScoringWallUrl(
   wall: ParsedTile[],
-  options: { sanma: boolean; aka: boolean },
+  options: ScoringLinkRules & { aka: boolean },
 ): string {
   const params = new URLSearchParams()
   params.set('wall', serializeTenhouOrdered(wall))
-  params.set('sanma', options.sanma ? '1' : '0')
+  encodeRules(params, options)
   params.set('aka', options.aka ? '1' : '0')
   return params.toString()
 }
@@ -79,6 +91,7 @@ export function decodeScoringUrl(params: URLSearchParams): ScoringUrl {
     return value === null ? undefined : value !== '0'
   }
   const sanma = flag('sanma')
+  const kiriageMangan = flag('kiriage')
 
   let wall = parseTenhou(params.get('wall') ?? '')
   let wallError: WallError | undefined
@@ -100,6 +113,7 @@ export function decodeScoringUrl(params: URLSearchParams): ScoringUrl {
       situation: null,
       sanma,
       aka: flag('aka'),
+      kiriageMangan,
     }
   }
 
@@ -138,12 +152,13 @@ export function decodeScoringUrl(params: URLSearchParams): ScoringUrl {
     wallError,
     situation: { concealed, melds, ctx, doraIndicators, uraIndicators, kita, honba },
     sanma,
+    kiriageMangan,
   }
 }
 
 /** Query string for the current hand — self-describing (no seed dependency), so it keeps
  *  reproducing the same round even if the generator's algorithm changes later. */
-export function encodeScoringUrl(situation: ScoringSituation, sanma?: boolean): string {
+export function encodeScoringUrl(situation: ScoringSituation, rules?: ScoringLinkRules): string {
   const params = new URLSearchParams()
   if (situation.concealed.length > 0) {
     params.set('hand', serializeTenhouOrdered(situation.concealed))
@@ -164,6 +179,6 @@ export function encodeScoringUrl(situation: ScoringSituation, sanma?: boolean): 
     const flags = FLAG_KEYS.filter((f) => situation.ctx[f])
     if (flags.length > 0) params.set('flags', flags.join('-'))
   }
-  if (sanma !== undefined) params.set('sanma', sanma ? '1' : '0')
+  if (rules) encodeRules(params, rules)
   return params.toString()
 }

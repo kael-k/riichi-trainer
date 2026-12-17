@@ -170,6 +170,37 @@ describe('useScoringRound', () => {
     expect(b.current.actual!.fu).toBe(a.current.actual!.fu)
   })
 
+  // Both fixtures are 4 han / 30 fu ron: a dealer hand named by its tiles and a non-dealer
+  // win played out from a wall. Legacy links pick up the sender's rule; re-sharing freezes it.
+  it.each([
+    { kind: 'hand', kiriageMangan: true, payment: 12000 },
+    { kind: 'hand', kiriageMangan: false, payment: 11600 },
+    { kind: 'wall', kiriageMangan: true, payment: 8000 },
+    { kind: 'wall', kiriageMangan: false, payment: 7700 },
+  ])(
+    'pins kiriage=$kiriageMangan for a shared or rewound $kind',
+    async ({ kind, kiriageMangan, payment }) => {
+      const link =
+        kind === 'hand'
+          ? decodeScoringUrl(
+              new URLSearchParams('hand=234567m456678p33s&win=8p&flags=riichi&dora=3m'),
+            )
+          : fixtureWall('kiriage-21')
+      const sender = await deal(link, { ...FULL, kiriageMangan })
+      const query = sender.current.situationQuery()
+      expect(sender.current.actual).toMatchObject({ han: 4, fu: 30, payments: { main: payment } })
+      expect(useLog.getState().entries.at(-1)?.situation).toBe(query)
+      act(() => sender.current.check({ han: 4, fu: 30, points: payment }))
+      expect(useLog.getState().entries.at(-1)?.situation).toBe(query)
+      const decoded = decodeScoringUrl(new URLSearchParams(query))
+      const recipient = await deal(decoded, { ...FULL, kiriageMangan: !kiriageMangan })
+      expect(recipient.current.actual).toEqual(sender.current.actual)
+      expect(recipient.current.situationQuery()).toBe(query)
+      act(() => recipient.current.check({ han: 4, fu: 30, points: payment }))
+      expect(recipient.current.lastResult?.correct).toBe(true)
+    },
+  )
+
   it('is reproducible from the same wall', async () => {
     // a wall that itself contains a legal win, so both hooks resolve it directly rather than
     // falling through to two independently-random searches
@@ -339,12 +370,14 @@ describe('useScoringRound', () => {
   // used to have no handIndex guard
   it('next() moves off a pinned wall onto a freshly generated hand', async () => {
     const wall = winningWall('pinned-wall-next-seed')
-    const result = await deal({ wall, situation: null })
+    const result = await deal({ wall, situation: null, kiriageMangan: true })
     const first = result.current.situation
+    expect(new URLSearchParams(result.current.situationQuery()).get('kiriage')).toBe('1')
 
     act(() => result.current.next())
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(result.current.situation).not.toEqual(first)
+    expect(new URLSearchParams(result.current.situationQuery()).get('kiriage')).toBe('0')
     expect(result.current.invalidLink).toBe(false)
   })
 

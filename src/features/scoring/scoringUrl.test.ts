@@ -26,13 +26,14 @@ const SITUATION: ScoringSituation = {
   honba: 1,
 }
 
-const WALL_OPTIONS = { sanma: false, aka: true }
+const WALL_OPTIONS = { sanma: false, aka: true, kiriageMangan: false }
 
 describe('scoringUrl', () => {
   it('round-trips a full situation through the query string', () => {
-    const query = encodeScoringUrl(SITUATION, true)
+    const query = encodeScoringUrl(SITUATION, { sanma: true, kiriageMangan: true })
     const decoded = decodeScoringUrl(new URLSearchParams(query))
     expect(decoded.sanma).toBe(true)
+    expect(decoded.kiriageMangan).toBe(true)
     expect(decoded.situation).toEqual(SITUATION)
   })
 
@@ -46,6 +47,7 @@ describe('scoringUrl', () => {
     const query = encodeScoringUrl(SITUATION)
     const decoded = decodeScoringUrl(new URLSearchParams(query))
     expect(decoded.sanma).toBeUndefined()
+    expect(decoded.kiriageMangan).toBeUndefined()
   })
 
   it('round-trips a wall exactly through encodeScoringWallUrl/decodeScoringUrl', () => {
@@ -56,6 +58,7 @@ describe('scoringUrl', () => {
     expect(decoded.wallError).toBeUndefined()
     expect(decoded.sanma).toBe(false)
     expect(decoded.aka).toBe(true)
+    expect(decoded.kiriageMangan).toBe(false)
   })
 
   it('surfaces a wallError and empties wall on an invalid wall= (five copies of a kind)', () => {
