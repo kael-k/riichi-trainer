@@ -95,6 +95,7 @@ export function ShantenPage() {
   return (
     <BoardStage
       title={t('trainer.shanten.title')}
+      onLogOpen={round.setLogPaused}
       intro={{ text: t('trainer.shanten.intro'), wikiUrl: TRAINER_WIKI.shanten }}
       status={
         <>

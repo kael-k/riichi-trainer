@@ -134,6 +134,7 @@ export function useShantenRound(situation: Situation, sanma: boolean) {
     /** Pauses/resumes the clock without re-conceal — the hand stays exactly as shown, since it
      *  was already peeked at either way; only the clock freezes. */
     togglePause: stats.togglePause,
+    setLogPaused: stats.setLogPaused,
     /** Abandons the current hand: re-conceals, drops the timer, deals a fresh one — distinct from
      *  a pause, which keeps the same hand and clock and can resume. */
     stop: () => {
