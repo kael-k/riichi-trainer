@@ -596,8 +596,9 @@ perspective, not "the user's seat".
 
 - **The log overrides `--tile-w-base`, not `--tile-w` alone.**
 - **`UkeireTiles` wraps per suit, never inside one**, grouped in the component.
-- **`onLogOpen` (the clock pause) is derived from _drawer_ open, not panel open**, reported from an
-  effect on that one derived flag.
+- **`onLogOpen` follows the drawer, not the docked panel.** `useSessionStats` stops the clock
+  while either the drawer or a manual pause is active. Re-dealing clears the manual pause, not
+  the drawer pause: rewinding from the log must not start a clock the drawer still covers.
 - The drawer is the **stage's** child, not the board area's, so it covers the hand strip too.
 
 **`LogList` is the feedback surface**, not a transcript beside one.

@@ -925,7 +925,8 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
     armRiichi: table.armRiichi,
     next,
     paused: stats.paused,
-    togglePause: () => (stats.paused ? stats.resume() : stats.pause()),
+    togglePause: stats.togglePause,
+    setLogPaused: stats.setLogPaused,
     situationQuery,
   }
 

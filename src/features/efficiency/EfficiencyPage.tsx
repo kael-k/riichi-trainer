@@ -294,7 +294,7 @@ export function EfficiencyPage() {
       app="efficiency"
       intro={{ text: t('trainer.efficiency.intro'), wikiUrl: TRAINER_WIKI.efficiency }}
       settings={settingsRows}
-      onLogOpen={(open) => open !== round.paused && round.togglePause()}
+      onLogOpen={round.setLogPaused}
       status={
         <>
           <Timer elapsedNow={round.elapsedNow} running={round.running} />

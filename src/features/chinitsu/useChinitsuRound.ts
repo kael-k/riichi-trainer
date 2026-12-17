@@ -204,7 +204,8 @@ export function useChinitsuRound(link: ChinitsuLink, options: ChinitsuOptions) {
         stats.startClock()
         return { ...s, revealed: true }
       }),
-    togglePause: () => (stats.paused ? stats.resume() : stats.pause()),
+    togglePause: stats.togglePause,
+    setLogPaused: stats.setLogPaused,
     /** Abandons the current hand: re-conceals, drops the timer, deals a fresh one. */
     stop: () => {
       stats.startClock()

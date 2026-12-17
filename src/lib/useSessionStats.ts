@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLog } from '../store/log'
+
+type PauseReason = 'manual' | 'logDrawer'
 
 /** Session score and clock shared by the graded trainers (shanten, scoring, folding): how many
  *  answers were given, how many right, mean time. The unit is whatever the trainer grades — a hand
@@ -13,6 +15,7 @@ export function useSessionStats() {
   const [totalTime, setTotalTime] = useState(0)
   const [totalQuality, setTotalQuality] = useState(0)
   const [paused, setPaused] = useState(false)
+  const pauseReasons = useRef(new Set<PauseReason>())
   const startedAt = useRef(0)
   // total time spent paused so far on the current clock, plus (while currently paused) when the
   // current pause began — both subtracted out of `elapsedNow`, which is what makes a paused stretch
@@ -30,10 +33,33 @@ export function useSessionStats() {
   }, [entryCount])
 
   function elapsedNow(): number {
-    const pausedNow =
-      pauseStartedAt.current === undefined ? 0 : performance.now() - pauseStartedAt.current
-    return performance.now() - startedAt.current - pausedMs.current - pausedNow
+    return (pauseStartedAt.current ?? performance.now()) - startedAt.current - pausedMs.current
   }
+
+  // Only the first reason freezes the clock, and only removing the last resumes it. Overlapping
+  // pauses are one interval: opening the drawer must not move a manual pause's start time.
+  const setPauseReason = useCallback((reason: PauseReason, active: boolean) => {
+    const reasons = pauseReasons.current
+    const wasPaused = reasons.size > 0
+    if (active) reasons.add(reason)
+    else reasons.delete(reason)
+    const isPaused = reasons.size > 0
+    if (wasPaused === isPaused) return
+
+    const now = performance.now()
+    if (isPaused) {
+      pauseStartedAt.current = now
+    } else if (pauseStartedAt.current !== undefined) {
+      pausedMs.current += now - pauseStartedAt.current
+      pauseStartedAt.current = undefined
+    }
+    setPaused(isPaused)
+  }, [])
+
+  const setLogPaused = useCallback(
+    (open: boolean) => setPauseReason('logDrawer', open),
+    [setPauseReason],
+  )
 
   return {
     randomSeed,
@@ -46,28 +72,21 @@ export function useSessionStats() {
      *  same mistake as throwing the most dangerous tile in hand); trainers that can say how close
      *  a choice was pass it, the rest leave it at right = 1, wrong = 0. */
     averageQuality: totalCount > 0 ? totalQuality / totalCount : 0,
-    /** (Re)starts the clock for the hand now on screen, unpaused. */
+    /** Restarts the hand clock. A new hand clears a manual pause, but the drawer may still be
+     *  covering it (for example, after rewinding from a log row). */
     startClock: () => {
-      startedAt.current = performance.now()
+      const now = performance.now()
+      pauseReasons.current.delete('manual')
+      const drawerOpen = pauseReasons.current.has('logDrawer')
+      startedAt.current = now
       pausedMs.current = 0
-      pauseStartedAt.current = undefined
-      setPaused(false)
+      pauseStartedAt.current = drawerOpen ? now : undefined
+      setPaused(drawerOpen)
     },
     elapsedNow,
     paused,
-    /** Freezes `elapsedNow` (and whatever a caller times against it) without losing the clock's
-     *  start — resuming picks the same clock back up rather than restarting it. */
-    pause: () => {
-      if (pauseStartedAt.current !== undefined) return
-      pauseStartedAt.current = performance.now()
-      setPaused(true)
-    },
-    resume: () => {
-      if (pauseStartedAt.current === undefined) return
-      pausedMs.current += performance.now() - pauseStartedAt.current
-      pauseStartedAt.current = undefined
-      setPaused(false)
-    },
+    togglePause: () => setPauseReason('manual', !pauseReasons.current.has('manual')),
+    setLogPaused,
     record: (correct: boolean, elapsed: number, quality = correct ? 1 : 0) => {
       setTotalCount((n) => n + 1)
       setTotalTime((t) => t + elapsed)

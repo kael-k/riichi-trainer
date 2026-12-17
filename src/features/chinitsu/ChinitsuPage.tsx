@@ -220,7 +220,7 @@ export function ChinitsuPage() {
       title={t('trainer.chinitsu.title')}
       intro={{ text: t('trainer.chinitsu.intro'), wikiUrl: TRAINER_WIKI.chinitsu }}
       settings={settingsRows}
-      onLogOpen={(open) => open !== round.paused && round.togglePause()}
+      onLogOpen={round.setLogPaused}
       status={
         <>
           <Timer elapsedNow={round.elapsedNow} running={round.running} />

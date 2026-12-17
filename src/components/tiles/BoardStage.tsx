@@ -252,14 +252,11 @@ export function BoardStage({
     setLogOpen(wide)
   }, [wide])
 
-  // the pause is owed to the *drawer* alone, since only that shape hides the board — reported from
-  // an effect on that one derived fact rather than from the click handler, so every way it can
-  // change (a resize, Escape, the scrim) resumes the clock exactly once, and a pause the reader
-  // pressed themselves is never lifted by a panel that was already shut
+  // Report the drawer itself rather than the opening gesture, so Escape, the scrim and resize
+  // all release its pause. The caller tracks a manual pause independently.
   useEffect(() => {
     onLogOpen?.(drawerOpen)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drawerOpen])
+  }, [drawerOpen, onLogOpen])
 
   // the drawer covers the chrome row, so it dismisses the way every other overlay in the app
   // does (`SeatPanel`, `InfoPopover`): Escape, or a press on the scrim outside it

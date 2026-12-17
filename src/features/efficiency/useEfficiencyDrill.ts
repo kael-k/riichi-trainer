@@ -363,7 +363,8 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
       table.discard(tile, fromDrawn, declareRiichi)
     },
     situationQuery: () => encodeSituation(table.situation(seatIndex)),
-    togglePause: () => (stats.paused ? stats.resume() : stats.pause()),
+    togglePause: stats.togglePause,
+    setLogPaused: stats.setLogPaused,
     restart: table.restart,
   }
 }

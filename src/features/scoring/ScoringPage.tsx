@@ -148,7 +148,7 @@ export function ScoringPage() {
 
   if (round.loading || !round.situation || !round.actual) {
     return (
-      <BoardStage title={t('trainer.scoring.title')} app="scoring">
+      <BoardStage title={t('trainer.scoring.title')} app="scoring" onLogOpen={round.setLogPaused}>
         <p className="p-8 text-center text-neutral-500">{t('scoring.dealing')}</p>
       </BoardStage>
     )
@@ -441,7 +441,7 @@ export function ScoringPage() {
       app="scoring"
       intro={{ text: t('trainer.scoring.intro'), wikiUrl: TRAINER_WIKI.scoring }}
       settings={settingsRows}
-      onLogOpen={(open) => open !== round.paused && round.togglePause()}
+      onLogOpen={round.setLogPaused}
       status={
         <>
           <Timer elapsedNow={round.elapsedNow} running={round.running} />
