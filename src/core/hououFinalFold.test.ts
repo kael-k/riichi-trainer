@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { decodeLog } from './actionLog'
 import { evTurnDecision, type SeatView } from './algorithm'
-import { foldEv, foldRanking } from './ev'
+import { foldEv, foldRanking, heuristicDiscardRisks, rankDiscards } from './ev'
 import { HOUOU, STATISTICAL } from './evModel'
 import { heuristicShadowOf, shadowFinalOrbit } from './heuristicShadow'
 import { createMatch } from './match'
 import { createRound, finishTurn, seatView } from './round'
 import { actionStats, replayTo } from './table'
 import { HONOR, PIN } from './tiles'
+import { exchangeableBonus, riichiBonusPayoutFactor, unseenBonusInventory } from './unseenBonus'
 
 const fixture =
   'D22zD32zD01pD14zD23zD31mD09sD18mD26zD36zD03zTD11mD27zD33mD01zD13pD29mD31zD01mTD14mD22pD39mD02pD18pTD25mTD36zTD05sD17mTD23mD31sD08pRD11zTD29pTD31pD05pTD13pTD23zTD35sD04sTC10P4s4sD12mD28mTC32H6m7mD31pD05zTC10P5z5zD14mD26mTD33pD05mTD19sTD22pD34mTD05zTD14zTD23mTD38pD05pTD12mTD22sTD32mTD04zTD12mTD26zTD32pD04pTC10H5p6pD18mD29pD31mTD07zTD17mD24pTD37zD06sTD19mTD23zTD34p'
@@ -62,6 +63,34 @@ describe('Houou folding a discard that is already owed', () => {
     })
     finishTurn(core.round, core.options)
     expect(core.round.log[at]).toMatchObject({ kind: 'discard', seat, tile: { id: SOUTH } })
+  })
+
+  it('redistributes immediate riichi payouts only, leaving wait likelihoods and other prices alone', () => {
+    const { view } = lastDiscard()
+    const unadjusted = Object.create(view, { aka: { value: false } }) as SeatView
+    const protectedRules = Object.create(view, { kiriageMangan: { value: true } }) as SeatView
+    const mixedThreats = heuristicDiscardRisks(view, SOUTH)
+    const before = heuristicDiscardRisks(unadjusted, SOUTH)
+    expect(before.map((r) => r.seat)).toEqual([0, 1])
+    expect(mixedThreats.map(({ seat, probability }) => ({ seat, probability }))).toEqual(
+      before.map(({ seat, probability }) => ({ seat, probability })),
+    )
+    const hiddenHan = exchangeableBonus(
+      unseenBonusInventory(view, true),
+      13 - 3 * view.players[0].melds.length,
+    ).han
+    const honba = view.match.honba * 300
+    expect(mixedThreats[0].points).toBeCloseTo(
+      (before[0].points - honba) * riichiBonusPayoutFactor(hiddenHan) + honba,
+      10,
+    )
+    expect(mixedThreats[0].points).not.toBe(before[0].points)
+    expect(mixedThreats[1].points).toBe(before[1].points)
+    expect(heuristicDiscardRisks(protectedRules, SOUTH)).toEqual(
+      heuristicDiscardRisks(Object.create(protectedRules, { aka: { value: false } }), SOUTH),
+    )
+    const statistical = { model: STATISTICAL, objective: 'placement' } as const
+    expect(rankDiscards(view, statistical)).toEqual(rankDiscards(unadjusted, statistical))
   })
 
   it('keeps actual payee risk at step zero even with no live draw left', () => {

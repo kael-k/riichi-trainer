@@ -35,10 +35,15 @@ describe('replay-only yakuless chi/pon diagnostics', () => {
       { step: 0, seat: 2, phase: 'owed-discard' },
       { step: 1, seat: 3, phase: 'draw' },
     ])
-    expect(cut.outcomes[0].bounds['no-release'].low).toBeCloseTo(-0.8248754, 5)
-    expect(result.pass.outcomes[0].bounds['no-release'].high).toBeCloseTo(-4.2161333, 5)
-    expect(cut.outcomes[0].pointBounds['no-release'].low).toBeCloseTo(-445.50431, 4)
-    expect(result.pass.outcomes[0].pointBounds['no-release'].high).toBeCloseTo(-2225.57587, 4)
+    // The archived contrast is a well-separated conditional result, not a frozen cash
+    // table. It stays separated when the immediate riichi payout is redistributed.
+    expect(
+      cut.outcomes[0].bounds['no-release'].low - result.pass.outcomes[0].bounds['no-release'].high,
+    ).toBeGreaterThan(3)
+    expect(
+      cut.outcomes[0].pointBounds['no-release'].low -
+        result.pass.outcomes[0].pointBounds['no-release'].high,
+    ).toBeGreaterThan(1750)
     expect(cut.outcomes[0].shadow.scenarios['no-release'].some((e) => e.kind === 'own-ron')).toBe(
       false,
     )

@@ -2,60 +2,13 @@
 /// <reference types="node" />
 import { readFileSync, writeFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { akaBit } from './aka'
-import type { SeatView } from './algorithm'
 import { inferHououThreats } from './hououThreat'
 import { seatView } from './round'
 import { replayTo, type RecordedRound } from './table'
-import { doraFromIndicator, NUM_TILE_TYPES, type ParsedTile } from './tiles'
-import { TILES_PER_KIND } from './wall'
+import { NUM_TILE_TYPES, type ParsedTile } from './tiles'
+import { exchangeableBonus as exchangeable, unseenBonusInventory as inventory } from './unseenBonus'
 
 const RULES = { aka: true, sanma: false, kiriageMangan: false }
-type PublicTiles = Pick<SeatView, 'seen' | 'concealed' | 'doraIndicators' | 'players'>
-
-function inventory(view: PublicTiles, aka: boolean) {
-  const shownRed = new Set(
-    [
-      ...view.concealed,
-      ...view.doraIndicators,
-      ...view.players.flatMap(({ river, melds }) => [...river, ...melds.flatMap((m) => m.tiles)]),
-    ]
-      .filter((tile) => tile.red)
-      .map((tile) => tile.id),
-  )
-  const weights = Array<number>(NUM_TILE_TYPES).fill(0)
-  for (const indicator of view.doraIndicators) weights[doraFromIndicator(indicator.id)]++
-  let pool = 0
-  let markedCopies = 0
-  let redCopies = 0
-  let doraHan = 0
-  for (let id = 0; id < NUM_TILE_TYPES; id++) {
-    const copies = TILES_PER_KIND - view.seen[id]
-    const red = Number(aka && akaBit(id) !== 0 && !shownRed.has(id))
-    if (copies < red) throw new Error('public tile counts contradict the aka setup')
-    pool += copies
-    markedCopies += weights[id] ? copies : red
-    redCopies += red
-    doraHan += copies * weights[id]
-  }
-  return { pool, markedCopies, redCopies, doraHan, weights, shownRed: shownRed.size }
-}
-
-function exchangeable(pool: ReturnType<typeof inventory>, slots: number) {
-  if (slots < 0 || slots > pool.pool) throw new Error('invalid concealed slot count')
-  let noBonus = 1
-  for (let i = 0; i < slots; i++) {
-    noBonus *= Math.max(0, pool.pool - pool.markedCopies - i) / (pool.pool - i)
-  }
-  const fraction = slots === 0 ? 0 : slots / pool.pool
-  return {
-    any: 1 - noBonus,
-    red: fraction * pool.redCopies,
-    dora: fraction * pool.doraHan,
-    han: fraction * (pool.doraHan + pool.redCopies),
-  }
-}
-
 it('counts a red dora once for occupancy and twice for bonus han, without peeking at locations', () => {
   const seen = new Uint8Array(NUM_TILE_TYPES).fill(4)
   seen[4] = 3 // the missing physical 5m is red
