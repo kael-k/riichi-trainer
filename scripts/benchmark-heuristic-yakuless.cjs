@@ -6,13 +6,24 @@ const { basename } = require('node:path')
 const jiti = require('jiti').createJiti(__filename)
 const { availableCalls } = jiti('../src/core/policy.ts')
 const { replayTo } = jiti('../src/core/table.ts')
+const { auditYakulessCallRobustness } = jiti('../src/core/heuristicCallRobustness.ts')
 const { heuristicYakulessCallOf } = jiti('../src/core/heuristicYakulessCall.ts')
 const { tileCode } = jiti('../src/core/tiles.ts')
 const inputFiles = process.argv.slice(2)
 if (!inputFiles.length)
   throw new Error('Usage: node scripts/benchmark-heuristic-yakuless.cjs corpus.json [...]')
 const rules = { aka: true, sanma: false, kiriageMangan: false }
+// Displayed stress scales only: not fitted probability ranges or global score bounds.
+const stresses = ['opponent-tsumo', 'either'].flatMap((cause) =>
+  [0.05, 0.1, 0.25].map((fraction) => ({ cause, fraction, payoff: { low: -20, high: 20 } })),
+)
 const summary = {
+  stress: stresses.map((assumptions) => ({
+    assumptions,
+    'call-over-pass': 0,
+    'pass-over-call': 0,
+    abstain: 0,
+  })),
   rounds: 0,
   inspectedDiscards: 0,
   lateSources: 0,
@@ -62,7 +73,12 @@ for (const file of inputFiles) {
         summary.passGetsFinalDraw += Number(
           report.pass.clock.some((step) => step.seat === seat && step.phase === 'draw'),
         )
-        for (const cut of report.cuts) {
+        const audits = stresses.map((assumptions, i) => {
+          const audit = auditYakulessCallRobustness(report, assumptions)
+          for (const cut of audit.cuts) summary.stress[i][cut.comparison]++
+          return audit
+        })
+        for (const [index, cut] of report.cuts.entries()) {
           summary.cases[cut.comparison]++
           summary.cuts[cut.call.kind]++
           summary.callsFiltered += Number(!cut.currentPolicyAllowsMeld)
@@ -80,6 +96,8 @@ for (const file of inputFiles) {
             meld: cut.meld.map(code),
             discard: code(cut.discard),
             comparison: cut.comparison,
+            baselineAdverseError: audits[0].cuts[index].baselineAdverseError,
+            stressComparisons: audits.map((audit) => audit.cuts[index].comparison),
             currentOffensiveGate: cut.currentPolicyAllowsMeld,
             pass: report.pass.outcomes.map(({ bounds }) => bounds),
             callBounds: cut.outcomes.map(({ bounds }) => bounds),
