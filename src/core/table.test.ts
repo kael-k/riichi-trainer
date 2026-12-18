@@ -691,6 +691,36 @@ describe('actionStats', () => {
     })
   })
 
+  it('shows a late one-open opponent as an unpriced watch on discards and calls', () => {
+    const imported = importTenhou(openRead)
+    if ('error' in imported) throw new Error(imported.error)
+    const {
+      rules,
+      rounds: [round],
+    } = imported.game
+    const discard = actionStats({ round, rules, at: 53 })
+    expect(discard?.kind).toBe('discard')
+    expect(discard?.policy?.openReads?.map(({ seat, rowWatch }) => ({ seat, rowWatch }))).toEqual([
+      { seat: 2, rowWatch: 3 }, // The dealer's 13th discard includes one called away.
+    ])
+    expect(discard?.policy?.openWatches).toEqual([{ seat: 3, wind: 1, row: 3, melds: 1 }])
+    const call = actionStats({ round, rules, at: 58 })
+    expect(call?.kind).toBe('call')
+    expect(call?.policy?.openReads).toBeUndefined()
+    expect(call?.policy?.openWatches).toEqual([{ seat: 3, wind: 1, row: 3, melds: 1 }])
+  })
+
+  it('keeps earlier priced reads below the row threshold and counts called-away discards', () => {
+    const { rounds, rules } = fixture
+    const stats = actionStats({ round: rounds[1], rules, at: 30 })
+    expect(stats?.kind).toBe('call')
+    expect(stats?.policy?.openReads?.map(({ seat, rowWatch }) => ({ seat, rowWatch }))).toEqual([
+      { seat: 0, rowWatch: 2 }, // Seven historical discards but six tiles in the river.
+      { seat: 3, rowWatch: undefined }, // Two melds in row one; existing read stays priced.
+    ])
+    expect(stats?.policy?.openWatches).toBeUndefined()
+  })
+
   it('prices a discard under both models, with no deal-in and no tier on a quiet board', () => {
     const thrown = rounds[0].log[0]
     const stats = actionStats(job(0, 0))

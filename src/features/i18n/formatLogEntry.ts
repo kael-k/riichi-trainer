@@ -435,6 +435,8 @@ export function formatStatsLines(
       const facts = [
         t('log.stats.openEvidence', { melds: ctx.openMelds, tenpai: Math.round(ctx.tenpai * 100) }),
       ]
+      if (read.rowWatch !== undefined)
+        facts.push(t('log.stats.openDiscardRow', { row: read.rowWatch }))
       if (ctx.flush)
         facts.push(t('log.stats.openFlush', { suit: t(`chinitsu.suit.${ctx.flush.suit}`) }))
       if (read.recorded)
@@ -461,7 +463,14 @@ export function formatStatsLines(
         )
       return line(t('log.stats.openRead', { wind: t(`windFull.${WINDS[read.wind]}`) }), facts)
     })
-    lines.unshift(line(label, facts), ...evidence)
+    const watches = (policy.openWatches ?? []).map(({ wind, row, melds }) =>
+      line(t('log.stats.openWatch', { wind: t(`windFull.${WINDS[wind]}`) }), [
+        t('log.stats.openWatchMelds', { count: melds }),
+        t('log.stats.openDiscardRow', { row }),
+        t('log.stats.openWatchUnpriced'),
+      ]),
+    )
+    lines.unshift(line(label, facts), ...evidence, ...watches)
   }
   if (stats.kind === 'discard') {
     for (const feed of stats.daisangenFeeds ?? []) {

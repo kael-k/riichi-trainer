@@ -34,7 +34,9 @@ Cells are **structurally ready / observations**. Added means the row rule alone 
 
 All first-row removals and second-row additions had two open sets. Each third-row addition had one. The latter came from 361 stress hands and 69 earlier hands: 81.0% and 39.1% of observations were tenpai, respectively. Even within the earlier cohort, self-play (141/465, 30.3%) differed from the mixed lineup (153/286, 53.5%). Every eligible open hand qualifies late, so 100% third-row recall there is by construction.
 
-**Recommendation:** retain the current early read and treat the threshold as a separate watch signal. Before using it to price pushing or folding, validate on held-out human four-player games, distinguishing structural tenpai, legal ron on each candidate discard and potential loss. No live play, replay recommendations, UI, Statistical model or weights change here.
+**Recommendation:** retain the current early read and treat the threshold as a separate watch signal. Before using it to price pushing or folding, validate on held-out human four-player games, distinguishing structural tenpai, legal ron on each candidate discard and potential loss. Replay review now shows this watch for opponents the current gate does not price, and annotates
+the row on already-priced opponents. A watch does not change live play, replay recommendations,
+the Statistical model or the weights.
 
 ## Reproduce
 
