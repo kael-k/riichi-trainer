@@ -91,6 +91,16 @@ both exactly confirmed passing was better. If the pass or all post-call cuts are
 search limit, the fallback choices remain available. This does not restrict folding, exhaustive
 review, or ordinary draw turns.
 
+On a quiet four-player board, Houou also counts who gets the last partial turn around the table.
+With five live tiles and a discard from your left, passing gives you draws 1 and 5; chi or pon
+makes you discard without drawing and leaves only draw 4. Against the player to your right,
+passing gives you draw 3, so there is no lost draw in that example. This assumes no further
+calls or early end. If any declared or inferred open threat is priced, Houou keeps the old
+horizon on **both** branches: one more draw also means different exposure to the opponents.
+An available daiminkan also leaves the entire comparison unchanged: the replacement draw,
+dead-wall replenishment and exposure from opening the hand need separate treatment. The
+statistical model is unchanged.
+
 When a public discard is a red five, Houou includes that known dora in the hypothetical meld, just
 as in the real call. This can change the exact scored outcomes for the call, not the pass. Statistical
 call prices still use only the tile kind for the offer.

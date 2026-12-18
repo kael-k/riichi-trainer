@@ -21,7 +21,7 @@ import { createMatch } from './match'
 import { dealInRisk } from './dealIn'
 import { HONOR, MAN, NUM_TILE_TYPES, PIN, parseTenhou, SOU, type TileId } from './tiles'
 import { scoreHand } from './score'
-import { hououCallCuts } from './hououCall'
+import { hououCallCuts, scheduledPassDraws } from './hououCall'
 import { kuikaeDiscards } from './policy'
 import { TILES_PER_KIND } from './wall'
 import { seatView } from './round'
@@ -567,6 +567,53 @@ describe('rankCalls', () => {
   function callView(overrides: Partial<SeatView> = {}): SeatView {
     return viewOf(THREE_WAY, [], { calledKan: true, ...overrides })
   }
+
+  it('counts the draws scheduled to this seat if the remaining wall plays out', () => {
+    // An independent seat-by-seat deal, including wraparound and the incomplete final orbit.
+    for (let seat = 0; seat < 4; seat++) {
+      for (let from = 0; from < 4; from++) {
+        if (from === seat) continue
+        for (let wallLeft = 0; wallLeft <= 12; wallLeft++) {
+          const view = callView({
+            seat,
+            wallLeft,
+            discardHistory: [{ seat: from, tile: { id: MAN, red: false } }],
+          })
+          const natural = (first: number, count: number) =>
+            Array.from({ length: count }, (_, i) => (first + i) % 4).filter((s) => s === seat)
+              .length
+          expect(scheduledPassDraws(view, (from + 1) % 4 === seat)).toBe(
+            natural(from + 1, wallLeft),
+          )
+        }
+      }
+    }
+  })
+
+  it('prices the last draw only for a quiet Houou pass in a chi/pon-only window', () => {
+    const view = viewOf('23444m234456p66s', [], { calledKan: false, wallLeft: 1, drawn: undefined })
+    const offered = MAN + 3
+    const forModel = (model: typeof houou, from: number, extras: Partial<SeatView> = {}) =>
+      rankCalls(
+        { ...view, ...extras, discardHistory: [{ seat: from, tile: { id: offered, red: false } }] },
+        offered,
+        from === 3,
+        { model },
+      )
+    const win = (rows: ReturnType<typeof rankCalls>, kind: string) =>
+      rows.find((row) => (row.call?.kind ?? 'pass') === kind)?.outlook?.soloWin
+    const left = forModel(houou, 3)
+    expect(win(left, 'pass')).toBeGreaterThan(0)
+    expect(win(left, 'pon')).toBe(0)
+    expect(win(left, 'chi')).toBe(0)
+    const across = forModel(houou, 2)
+    expect(win(across, 'pass')).toBe(0)
+    expect(win(forModel(houou, 3, { calledKan: true }), 'pass')).toBe(0)
+    expect(win(forModel(houou, 3, { calledKan: true }), 'minkan')).toBe(0)
+    const threatened = forModel(houou, 3, { threats: [threatOf('1s')] })
+    expect(win(threatened, 'pass') ?? 0).toBe(0)
+    for (const kind of ['pass', 'pon', 'chi']) expect(win(forModel(statistical, 3), kind)).toBe(0)
+  })
 
   it('prices chi, pon and kan against the pass, all in one ranking', () => {
     const ranked = rankCalls(callView(), MAN + 8, true)

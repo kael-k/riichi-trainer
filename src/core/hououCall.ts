@@ -63,3 +63,16 @@ export function hououCallCuts(view: SeatView, legal: readonly TileId[]) {
   }
   return cuts
 }
+
+/** Passing on a 4p discard: count our natural draws if no one changes the rotation.
+ * A chi/pon instead owes a discard now, so its existing horizon starts a full orbit away. */
+export function scheduledPassDraws(
+  view: Pick<SeatView, 'seat' | 'wallLeft' | 'discardHistory'>,
+  fromKamicha: boolean,
+): number {
+  const from = view.discardHistory?.at(-1)?.seat
+  // Some constructed views lack the public history. A legal chi proves the source is
+  // our left; otherwise do not guess which seat supplied the tile.
+  const distance = from !== undefined ? (view.seat - from + 4) % 4 : fromKamicha ? 1 : 0
+  return Math.floor(view.wallLeft / 4) + Number(distance > 0 && view.wallLeft % 4 >= distance)
+}
