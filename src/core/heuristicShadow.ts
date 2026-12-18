@@ -1,6 +1,6 @@
 import { akaBit } from './aka'
 import type { SeatView } from './algorithm'
-import { heuristicDiscardRisks, placementProjector } from './ev'
+import { heuristicDiscardRisks, heuristicDiscardRisksByTile, placementProjector } from './ev'
 import { HOUOU } from './evModel'
 import { tileCount } from './hand'
 import { settleRound, type MatchFormat } from './match'
@@ -8,8 +8,9 @@ import { ranks, resultPoints } from './placement'
 import { isFuriten, waits } from './policy'
 import { seatView } from './round'
 import { scoreHand, type Payments } from './score'
+import { shanten } from './shanten'
 import { replayTo, type StatsJob } from './table'
-import type { ParsedTile } from './tiles'
+import { NUM_TILE_TYPES, type ParsedTile } from './tiles'
 import { TILES_PER_KIND } from './wall'
 
 /** Conditional on drawing a tile on which we can ron, how often does an opponent throw it?
@@ -20,6 +21,12 @@ export const SHADOW_RELEASE = {
   'full-tsumogiri': 1,
 } as const
 type ReleaseScenario = keyof typeof SHADOW_RELEASE
+export type ShadowFinalDiscardPolicy = 'tsumogiri' | 'safest'
+
+interface ShadowOptions {
+  format?: MatchFormat
+  finalDiscardPolicy?: ShadowFinalDiscardPolicy
+}
 
 type Unsupported =
   | 'not-a-recorded-discard'
@@ -30,8 +37,7 @@ type Unsupported =
   | 'inconsistent-public-tiles'
   | 'discard-history-unavailable'
 
-type WinKind = 'immediate-deal-in' | 'own-ron' | 'own-tsumo'
-type UnresolvedKind = 'exhaustive-tenpai-unknown' | 'next-discard-not-evaluated'
+type WinKind = 'immediate-deal-in' | 'final-discard-deal-in' | 'own-ron' | 'own-tsumo'
 
 interface WinEvent {
   kind: WinKind
@@ -42,6 +48,8 @@ interface WinEvent {
   /** Seat whose discard was won on. Absent for tsumo. */
   from?: number
   tile: ParsedTile
+  /** Final draw can be a different physical copy than the tile we throw under safest. */
+  drawnTile?: ParsedTile
   /** Seat order. Includes honba and the table's already-deposited sticks. */
   deltas: number[]
   /** Sticks leave the table; together with deltas this conserves points. */
@@ -51,9 +59,11 @@ interface WinEvent {
 }
 
 interface UnresolvedEvent {
-  kind: UnresolvedKind
+  kind: 'exhaustive-tenpai-unknown'
   step: number
   probability: number
+  /** Structural tenpai for the actor; nothing is assumed about other players' tenpai. */
+  ownTenpai: boolean
 }
 
 type ShadowEvent = WinEvent | UnresolvedEvent
@@ -63,6 +73,7 @@ export type HeuristicShadow =
       supported: true
       scenarioAssumptions: typeof SHADOW_RELEASE
       format: MatchFormat
+      finalDiscardPolicy?: ShadowFinalDiscardPolicy
       clock: { step: number; seat: number; phase: 'owed-discard' | 'draw' }[]
       scenarios: Record<ReleaseScenario, ShadowEvent[]>
     }
@@ -73,7 +84,7 @@ const unsupported = (reason: Unsupported): HeuristicShadow => ({ supported: fals
  * and select the actual throw. An alternate must be a legal copy in that same snapshot. */
 export function heuristicShadowOf(
   job: StatsJob,
-  options: { alternative?: ParsedTile; format?: MatchFormat } = {},
+  options: ShadowOptions & { alternative?: ParsedTile } = {},
 ): HeuristicShadow {
   const entry = job.round.log[job.at]
   if (entry?.kind !== 'discard') return unsupported('not-a-recorded-discard')
@@ -87,17 +98,18 @@ export function heuristicShadowOf(
   return shadowFinalOrbit(
     seatView(round, core.options, entry.seat),
     options.alternative ?? entry.tile,
-    { aka: job.rules.aka, format: options.format },
+    { aka: job.rules.aka, format: options.format, finalDiscardPolicy: options.finalDiscardPolicy },
   )
 }
 
 /** No-further-calls, no-new-declarations sensitivity for a non-riichi seat's ordinary
  * compulsory discard. Other seats' tsumo, ron against each other, and competing claims on
- * future offers are outside this model. Unresolved mass is not a predicted draw rate. */
+ * future offers are outside this model. If the actor draws again we take a legal tsumo;
+ * on a miss, apply the named last-discard policy. Unresolved mass is not a draw forecast. */
 export function shadowFinalOrbit(
   view: SeatView,
   discard: ParsedTile,
-  opts: { aka: boolean; format?: MatchFormat },
+  opts: ShadowOptions & { aka: boolean },
 ): HeuristicShadow {
   const players = 4
   if (
@@ -133,6 +145,10 @@ export function shadowFinalOrbit(
     })),
   ]
 
+  const ownTenpai = shanten({ ...view.hand, counts }) === 0
+  const policy = opts.finalDiscardPolicy ?? 'tsumogiri'
+  const ownLastDraw = view.wallLeft === players
+  if (ownLastDraw) clock.push({ step: players, seat: view.seat, phase: 'owed-discard' })
   const format = opts.format ?? view.format ?? 'hanchan'
   const project = placementProjector(view, HOUOU)
   const baseline = project(view.match.points)
@@ -188,7 +204,7 @@ export function shadowFinalOrbit(
   if (pool < view.wallLeft) return unsupported('inconsistent-public-tiles')
   const doraIndicators = view.doraIndicators.map((tile) => tile.id)
   const melds = [...view.melds]
-  const waitsInBag = waitTiles.flatMap((id) => {
+  const drawsInBag = Array.from({ length: NUM_TILE_TYPES }, (_, id) => id).flatMap((id) => {
     const copies = TILES_PER_KIND - view.seen[id]
     if (copies <= 0) return []
     const red = opts.aka && akaBit(id) !== 0 && !visibleRed.has(id) ? 1 : 0
@@ -198,54 +214,146 @@ export function shadowFinalOrbit(
     ]
   })
 
-  // Every non-wait draw shares one bucket, since the held hand cannot change until our
-  // own draw. Consuming bucket counts keeps one unseen winning tile from drawing twice.
+  const waitSet = new Set(waitTiles)
+  const waitsInBag = drawsInBag.filter(({ tile }) => waitSet.has(tile.id))
+  const othersInBag = drawsInBag.filter(({ tile }) => !waitSet.has(tile.id))
+  const otherCount = othersInBag.reduce((sum, { copies }) => sum + copies, 0)
+  // Non-waits are indistinguishable for the first three opponent draws: they cannot
+  // end a path with our ron. On our draw their physical identity matters for final
+  // discard risk, so re-expand that bucket in its original copy proportions.
+  const lastDrawKinds = [...waitsInBag, ...othersInBag]
   const bucketCount = waitsInBag.length
-  const bag = [
-    ...waitsInBag.map(({ copies }) => copies),
-    pool - waitsInBag.reduce((sum, { copies }) => sum + copies, 0),
-  ]
-  const opportunities = clock.slice(1).map(({ seat, step }) => {
-    const tsumo = seat === view.seat
-    const last = step === view.wallLeft
-    return waitsInBag.map(({ tile }): WinEvent | null => {
-      if (!tsumo && furiten) return null
-      const score = scoreHand({
-        concealed: [...concealed, tile],
-        melds,
-        doraIndicators,
-        uraIndicators: [],
-        kita: 0,
-        rules: { sanma: false, honba: view.match.honba, kiriageMangan: view.kiriageMangan },
-        ctx: {
-          round: view.prevalentWind,
-          seat: view.seatWind,
-          winTile: tile.id,
-          tsumo,
-          riichi: false,
-          doubleRiichi: false,
-          ippatsu: false,
-          rinshan: false,
-          chankan: false,
-          haitei: tsumo && last,
-          houtei: !tsumo && last,
-        },
+  const bag = [...waitsInBag.map(({ copies }) => copies), otherCount]
+  const opportunities = clock
+    .filter(({ phase }) => phase === 'draw')
+    .map(({ seat, step }) => {
+      const tsumo = seat === view.seat
+      const last = step === view.wallLeft
+      return waitsInBag.map(({ tile }): WinEvent | null => {
+        if (!tsumo && furiten) return null
+        const score = scoreHand({
+          concealed: [...concealed, tile],
+          melds,
+          doraIndicators,
+          uraIndicators: [],
+          kita: 0,
+          rules: { sanma: false, honba: view.match.honba, kiriageMangan: view.kiriageMangan },
+          ctx: {
+            round: view.prevalentWind,
+            seat: view.seatWind,
+            winTile: tile.id,
+            tsumo,
+            riichi: false,
+            doubleRiichi: false,
+            ippatsu: false,
+            rinshan: false,
+            chankan: false,
+            haitei: tsumo && last,
+            houtei: !tsumo && last,
+          },
+        })
+        return score
+          ? settle(
+              tsumo ? 'own-tsumo' : 'own-ron',
+              step,
+              view.seat,
+              tsumo ? undefined : seat,
+              tile,
+              score.payments,
+            )
+          : null
       })
-      return score
-        ? settle(
-            tsumo ? 'own-tsumo' : 'own-ron',
-            step,
-            view.seat,
-            tsumo ? undefined : seat,
-            tile,
-            score.payments,
-          )
-        : null
     })
-  })
+
+  interface FinalCut {
+    ownTenpai: boolean
+    events: WinEvent[]
+  }
+  const finalExposure = new Map<number, FinalCut>()
+  const byPayment = new Map<string, WinEvent>()
+  const exposure = (index: number): FinalCut => {
+    const cached = finalExposure.get(index)
+    if (cached) return cached
+    const { tile } = lastDrawKinds[index]
+    const seen = view.seen.slice()
+    seen[tile.id]++
+    const river = [...view.river, discard]
+    const hand = { ...view.hand, counts: counts.slice() }
+    hand.counts[tile.id]++
+    // No intervening opponent discard identity is observed in this shadow. Keep their
+    // public suits/melds/readiness snapshot fixed. Our first cut has passed every
+    // existing declared hand (but is not genbutsu against a changing open wait).
+    const after: SeatView = {
+      ...view,
+      hand,
+      concealed: [...concealed, tile],
+      drawn: tile,
+      seen,
+      river,
+      discardHistory: [...view.discardHistory!, { seat: view.seat, tile: discard }],
+      players: view.players.map((player, seat) =>
+        seat === view.seat ? { ...player, river } : player,
+      ),
+      threats: view.threats.map((threat) => ({
+        ...threat,
+        passed: [...threat.passed, discard.id],
+      })),
+      // The original post-call mask (if there was one) expired on the first throw.
+      forbiddenDiscards: undefined,
+      preCallShanten: undefined,
+      wallLeft: 0,
+      furiten, // Not used to price this actor's discard against other seats.
+    }
+    // As in the engine's kind-level choice, keep a held red if there is a plain copy.
+    const kinds = new Map<number, ParsedTile>()
+    for (const candidate of after.concealed) {
+      if (!kinds.has(candidate.id) || !candidate.red) kinds.set(candidate.id, candidate)
+    }
+    const candidates = policy === 'tsumogiri' ? [tile] : [...kinds.values()]
+    const risks = heuristicDiscardRisksByTile(
+      after,
+      candidates.map(({ id }) => id),
+    )
+    // Once a payer and amount are known, placement does not depend on the draw or cut.
+    // Share that settlement across candidates and draws to keep a full orbit bounded.
+    const priced = candidates.map((candidate) => {
+      const remaining = hand.counts.slice()
+      remaining[candidate.id]--
+      const tenpai =
+        policy === 'tsumogiri' ? ownTenpai : shanten({ ...hand, counts: remaining }) === 0
+      const events = risks.get(candidate.id)!.map(({ seat, probability, points }) => {
+        const paymentKey = `${seat}:${points}`
+        let paid = byPayment.get(paymentKey)
+        if (!paid) {
+          paid = settle('final-discard-deal-in', players, seat, view.seat, candidate, {
+            main: points,
+            total: points,
+          })
+          byPayment.set(paymentKey, paid)
+        }
+        return { ...paid, tile: candidate, drawnTile: tile, probability }
+      })
+      const value = events.reduce((sum, event) => sum + event.probability * event.placementDelta, 0)
+      return { candidate, ownTenpai: tenpai, events, value }
+    })
+    // This is a named safety-first continuation, not baseline EV: tenpai only breaks
+    // a tie in immediate payer-specific danger. The remainder is priced by the caller.
+    priced.sort(
+      (a, b) =>
+        b.value - a.value ||
+        Number(b.ownTenpai) - Number(a.ownTenpai) ||
+        Number(a.candidate.red) - Number(b.candidate.red) ||
+        a.candidate.id - b.candidate.id,
+    )
+    const { ownTenpai: reachedTenpai, events } = priced[0]
+    const result = { ownTenpai: reachedTenpai, events }
+    finalExposure.set(index, result)
+    return result
+  }
 
   const scenario = (release: number): ShadowEvent[] => {
     const winMass = opportunities.map(() => new Array<number>(bucketCount).fill(0))
+    const finalMissMass = new Array<number>(bag.length).fill(0)
     let residual = 0
     const visit = (step: number, left: number, probability: number): void => {
       if (probability === 0) return
@@ -259,17 +367,36 @@ export function shadowFinalOrbit(
         const event = opportunities[step][i]
         const won = event?.kind === 'own-tsumo' ? taken : event ? taken * release : 0
         if (won > 0) winMass[step][i] += won
+        if (ownLastDraw && step === opportunities.length - 1) {
+          finalMissMass[i] += taken - won
+          continue
+        }
         bag[i]--
         visit(step + 1, left - 1, taken - won)
         bag[i]++
       }
     }
     visit(0, pool, alive)
-    const unresolved: UnresolvedEvent = {
-      kind: view.wallLeft === players ? 'next-discard-not-evaluated' : 'exhaustive-tenpai-unknown',
+    const byTenpai = new Map<boolean, number>()
+    if (!ownLastDraw) byTenpai.set(ownTenpai, residual)
+    const later = ownLastDraw
+      ? lastDrawKinds.flatMap(({ copies }, i) => {
+          const mass =
+            i < bucketCount ? finalMissMass[i] : (finalMissMass[bucketCount] * copies) / otherCount
+          if (mass === 0) return []
+          const { ownTenpai: tenpai, events } = exposure(i)
+          const dealIn = events.reduce((sum, event) => sum + event.probability, 0)
+          const survives = mass * Math.max(0, 1 - dealIn)
+          byTenpai.set(tenpai, (byTenpai.get(tenpai) ?? 0) + survives)
+          return events.map((event) => ({ ...event, probability: mass * event.probability }))
+        })
+      : []
+    const unresolved: UnresolvedEvent[] = [...byTenpai].map(([tenpai, probability]) => ({
+      kind: 'exhaustive-tenpai-unknown',
       step: view.wallLeft,
-      probability: residual,
-    }
+      probability,
+      ownTenpai: tenpai,
+    }))
     return [
       ...immediate,
       ...opportunities.flatMap((events, step) =>
@@ -277,13 +404,15 @@ export function shadowFinalOrbit(
           event && winMass[step][i] > 0 ? [{ ...event, probability: winMass[step][i] }] : [],
         ),
       ),
-      unresolved,
+      ...later,
+      ...unresolved,
     ]
   }
   return {
     supported: true,
     clock,
     scenarioAssumptions: SHADOW_RELEASE,
+    ...(ownLastDraw && { finalDiscardPolicy: policy }),
     format,
     scenarios: {
       'no-release': scenario(SHADOW_RELEASE['no-release']),
