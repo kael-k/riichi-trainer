@@ -1,3 +1,4 @@
+import { decompose } from './agari'
 import { akaBit } from './aka'
 import type { SeatView } from './algorithm'
 import { heuristicDiscardRisks, heuristicDiscardRisksByTile, placementProjector } from './ev'
@@ -31,6 +32,8 @@ interface ShadowOptions {
 type Unsupported =
   | 'not-a-recorded-discard'
   | 'not-an-owed-discard'
+  | 'not-a-held-hand'
+  | 'own-draw-before-last'
   | 'outside-four-player-final-orbit'
   | 'riichi-not-evaluated'
   | 'illegal-discard'
@@ -111,6 +114,26 @@ export function shadowFinalOrbit(
   discard: ParsedTile,
   opts: ShadowOptions & { aka: boolean },
 ): HeuristicShadow {
+  return shadowOrbit(view, { discard }, opts)
+}
+
+/** Hold the thirteen-equivalent hand after passing on a public discard. For this slice,
+ * an own draw is supported only if it is last: no re-evaluation of waits after that cut. */
+export function shadowFinalOrbitAfterPass(
+  view: SeatView,
+  from: number,
+  opts: ShadowOptions & { aka: boolean },
+): HeuristicShadow {
+  return shadowOrbit(view, { from }, opts)
+}
+
+type OrbitStart = { discard: ParsedTile } | { from: number }
+
+function shadowOrbit(
+  view: SeatView,
+  start: OrbitStart,
+  opts: ShadowOptions & { aka: boolean },
+): HeuristicShadow {
   const players = 4
   if (
     view.sanma ||
@@ -121,34 +144,56 @@ export function shadowFinalOrbit(
   ) {
     return unsupported('outside-four-player-final-orbit')
   }
-  if (tileCount(view.hand) % 3 !== 2) return unsupported('not-an-owed-discard')
   if (view.riichi) return unsupported('riichi-not-evaluated')
-  const spend = view.concealed.findIndex(({ id, red }) => discard.id === id && discard.red === red)
-  if (spend < 0 || view.forbiddenDiscards?.includes(discard.id)) {
-    return unsupported('illegal-discard')
-  }
   if (!view.discardHistory) return unsupported('discard-history-unavailable')
-  const concealed = view.concealed.filter((_, i) => i !== spend)
+  const history = view.discardHistory
+  const discard = 'discard' in start ? start.discard : undefined
+  const nextAfter = 'from' in start ? start.from : view.seat
+  if (tileCount(view.hand) % 3 !== (discard ? 2 : 1)) {
+    return unsupported(discard ? 'not-an-owed-discard' : 'not-a-held-hand')
+  }
+  const offer = history.at(-1)
+  if ('from' in start && offer?.seat !== nextAfter) {
+    return unsupported('not-a-held-hand')
+  }
   const counts = view.hand.counts.slice()
-  counts[discard.id]--
+  let concealed = [...view.concealed]
+  if (discard) {
+    const spend = concealed.findIndex(({ id, red }) => discard.id === id && discard.red === red)
+    if (spend < 0 || view.forbiddenDiscards?.includes(discard.id)) {
+      return unsupported('illegal-discard')
+    }
+    concealed = concealed.filter((_, i) => i !== spend)
+    counts[discard.id]--
+  }
   const waitTiles = waits({ ...view.hand, counts }, false)
-  // Non-riichi missed-ron furiten expires on the owed throw; discard furiten is recomputed
-  // from the candidate's wait and full history, including this proposed throw.
-  const furiten =
-    waitTiles.includes(discard.id) || isFuriten(waitTiles, view.seat, view.discardHistory)
+  // Matching the engine's couldHaveWon: even a yakuless completion on the passed
+  // tile enters temporary furiten. It suppresses only ron, not the last self-draw.
+  let passesCompletion = false
+  if (!discard && offer && waitTiles.includes(offer.tile.id)) {
+    const completion = counts.slice()
+    completion[offer.tile.id]++
+    passesCompletion = decompose(completion, [...view.melds]).length > 0
+  }
+  const furiten = discard
+    ? waitTiles.includes(discard.id) || isFuriten(waitTiles, view.seat, history)
+    : view.furiten || passesCompletion
+  const drawClock = Array.from({ length: view.wallLeft }, (_, i) => ({
+    step: i + 1,
+    seat: (nextAfter + i + 1) % players,
+    phase: 'draw' as const,
+  }))
+  if (drawClock.slice(0, -1).some(({ seat }) => seat === view.seat)) {
+    return unsupported('own-draw-before-last')
+  }
   const clock: Extract<HeuristicShadow, { supported: true }>['clock'] = [
-    { step: 0, seat: view.seat, phase: 'owed-discard' },
-    ...Array.from({ length: view.wallLeft }, (_, i) => ({
-      step: i + 1,
-      seat: (view.seat + i + 1) % players,
-      phase: 'draw' as const,
-    })),
+    ...(discard ? [{ step: 0, seat: view.seat, phase: 'owed-discard' as const }] : []),
+    ...drawClock,
   ]
-
   const ownTenpai = shanten({ ...view.hand, counts }) === 0
   const policy = opts.finalDiscardPolicy ?? 'tsumogiri'
-  const ownLastDraw = view.wallLeft === players
-  if (ownLastDraw) clock.push({ step: players, seat: view.seat, phase: 'owed-discard' })
+  const ownLastDraw = drawClock.at(-1)?.seat === view.seat
+  if (ownLastDraw) clock.push({ step: view.wallLeft, seat: view.seat, phase: 'owed-discard' })
   const format = opts.format ?? view.format ?? 'hanchan'
   const project = placementProjector(view, HOUOU)
   const baseline = project(view.match.points)
@@ -182,11 +227,15 @@ export function shadowFinalOrbit(
     }
   }
 
-  const current = heuristicDiscardRisks(view, discard.id)
-  const immediate = current.map(({ seat, probability, points }) => ({
-    ...settle('immediate-deal-in', 0, seat, view.seat, discard, { main: points, total: points }),
-    probability,
-  }))
+  const immediate = discard
+    ? heuristicDiscardRisks(view, discard.id).map(({ seat, probability, points }) => ({
+        ...settle('immediate-deal-in', 0, seat, view.seat, discard, {
+          main: points,
+          total: points,
+        }),
+        probability,
+      }))
+    : []
   const alive = Math.max(0, 1 - immediate.reduce((sum, event) => sum + event.probability, 0))
 
   // Public-information bag, not the actual wall. A called-away tile is in the meld, not
@@ -277,7 +326,7 @@ export function shadowFinalOrbit(
     const { tile } = lastDrawKinds[index]
     const seen = view.seen.slice()
     seen[tile.id]++
-    const river = [...view.river, discard]
+    const river = discard ? [...view.river, discard] : view.river
     const hand = { ...view.hand, counts: counts.slice() }
     hand.counts[tile.id]++
     // No intervening opponent discard identity is observed in this shadow. Keep their
@@ -290,14 +339,13 @@ export function shadowFinalOrbit(
       drawn: tile,
       seen,
       river,
-      discardHistory: [...view.discardHistory!, { seat: view.seat, tile: discard }],
+      discardHistory: discard ? [...history, { seat: view.seat, tile: discard }] : history,
       players: view.players.map((player, seat) =>
         seat === view.seat ? { ...player, river } : player,
       ),
-      threats: view.threats.map((threat) => ({
-        ...threat,
-        passed: [...threat.passed, discard.id],
-      })),
+      threats: discard
+        ? view.threats.map((threat) => ({ ...threat, passed: [...threat.passed, discard.id] }))
+        : view.threats,
       // The original post-call mask (if there was one) expired on the first throw.
       forbiddenDiscards: undefined,
       preCallShanten: undefined,
@@ -325,7 +373,7 @@ export function shadowFinalOrbit(
         const paymentKey = `${seat}:${points}`
         let paid = byPayment.get(paymentKey)
         if (!paid) {
-          paid = settle('final-discard-deal-in', players, seat, view.seat, candidate, {
+          paid = settle('final-discard-deal-in', view.wallLeft, seat, view.seat, candidate, {
             main: points,
             total: points,
           })

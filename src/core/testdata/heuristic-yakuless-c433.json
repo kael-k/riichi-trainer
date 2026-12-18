@@ -1,0 +1,20 @@
+{
+  "match": {
+    "prevalentWind": 27,
+    "round": 2,
+    "honba": 0,
+    "dealerRepeat": 0,
+    "dealer": 1,
+    "riichiSticks": 0,
+    "points": [
+      28500,
+      24000,
+      16300,
+      31200
+    ]
+  },
+  "wall": "6m3s069m3z1s5m1s4m1p4m6p761s01p718m3p9m7p0s6z1m6p3m7z7s46z6s5p179m1p8m7z6m2p1z9p1z8m62p7m1s5p2m3s1z9s654z3s19p4z2m4p895s73z9s3m47p7m3z8s8p4s9m6p45z37s5z8p28s3m4s2z5s7p9s2p2s1m4s29p2s5z3p7z632m8p2z4m7p6z44p25m6s3z5s33p4s5p8m7s8p4m1z268s2z9p2z5m",
+  "log": "D13zD21mD36sD09sTD16zTD26zD39pD06sD19mD29pTD34zTD06zD12mD21zD39sTD05sTD17zTD23zTD39sTD03sD11sD25zD31sD03zTD15mD27zD37zD01mD18sD24zTD35zTD03sTD17sTD25zTD33mD06mD18sTD26mD37mD09mD15sTD28sD39sTD02zD12sTD27pD34sTD01pRD19pTD20sD35zTD03pTD17zTD26mTD33mTD02mTD14pRD22zTD34mTD07pTD16zTD21pD34pTD02mTD15mTD26sTD33zTD05sTD13pTD21sW02",
+  "at": 68,
+  "seat": 2
+}
