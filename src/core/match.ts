@@ -51,6 +51,7 @@ export type MatchFormat = 'tonpuu' | 'hanchan'
  *  `core/round.ts#roundResult` reads it straight off a just-ended `RoundState`. */
 export interface RoundResult {
   ended: 'win' | 'exhaustive' | 'abort'
+  abortReason?: 'four-winds'
   /** Set only for `'win'`. `payments` is `WinRecord.score.payments` — honba is already folded
    *  into it (`tryWin` prices the win against `state.match.honba`), so `settleRound` never adds
    *  it a second time. */

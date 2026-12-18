@@ -243,7 +243,7 @@ function buildResult(state: RoundState, deltas: number[]): unknown[] {
     ]
   }
   if (state.ended === 'exhaustive') return ['流局', pad4(deltas, 0)]
-  if (state.ended === 'abort') return ['九種九牌'] // the only abort this engine models
+  if (state.ended === 'abort') return [state.abortReason === 'four-winds' ? '四風連打' : '九種九牌']
   // `buildKyoku` already asserts the replay consumed the whole log before calling this — reaching
   // here regardless would silently mislabel an unfinished round as a payment-free abort, which is
   // exactly the shape that got a real export rejected by a downstream tool (see `tenhouLog.test.ts`)

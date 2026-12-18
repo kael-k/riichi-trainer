@@ -74,6 +74,17 @@ describe('splitTileCodes', () => {
   })
 })
 
+describe('abortive match result labels', () => {
+  it('names a four-winds draw without relabeling a legacy kyuushu abort', () => {
+    const t = i18n.getFixedT('en')
+    const params = { roundWind: 'E', roundNumber: 2, honba: 0, kind: 'abort' }
+    expect(
+      formatLogEntry(entry('log.match.result', { ...params, abortReason: 'four-winds' }), t),
+    ).toBe('East 2: four-winds abortive draw')
+    expect(formatLogEntry(entry('log.match.result', params), t)).toBe('East 2: hand abandoned')
+  })
+})
+
 describe('the chinitsu result row', () => {
   const row = (correct: boolean, picked: string[]) =>
     entry('log.chinitsu.result', {

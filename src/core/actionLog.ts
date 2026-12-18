@@ -23,7 +23,7 @@ import { parseTenhou, tileCode, type TileId } from './tiles'
  * - `kakan`: `G` seat tileCode — an added kan on a pon already on the table, match-only
  *   (`RoundOptions.calledKan`).
  * - `win`: `W` seat (from | `T` for tsumo).
- * - `abort`: `Q` seat — kyuushu kyuuhai, the only abortive draw modelled.
+ * - `abort`: `Q` seat for kyuushu kyuuhai; `F` seat for a four-winds abort.
  * - `pass`: `P` seat — a manual seat's own declined ron/pon/chi/minkan (#2). Never a decline
  *   nobody was asked about; see `LogEntry`'s own doc comment in `round.ts`.
  */
@@ -52,7 +52,7 @@ function encodeEntry(entry: LogEntry): string {
     case 'win':
       return `W${entry.seat}${entry.from ?? 'T'}`
     case 'abort':
-      return `Q${entry.seat}`
+      return `${entry.reason === 'four-winds' ? 'F' : 'Q'}${entry.seat}`
     case 'pass':
       return `P${entry.seat}`
   }
@@ -147,10 +147,10 @@ export function decodeLog(s: string): LogEntry[] {
       if (fromChar !== 'T' && from === undefined) break
       log.push({ kind: 'win', seat, from })
       i += 3
-    } else if (kind === 'Q') {
+    } else if (kind === 'Q' || kind === 'F') {
       const seat = digitAt(s, i + 1)
       if (seat === undefined) break
-      log.push({ kind: 'abort', seat })
+      log.push({ kind: 'abort', seat, ...(kind === 'F' && { reason: 'four-winds' }) })
       i += 2
     } else if (kind === 'P') {
       const seat = digitAt(s, i + 1)

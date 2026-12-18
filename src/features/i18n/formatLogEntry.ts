@@ -49,6 +49,7 @@ export interface MatchResultParams {
   roundNumber: number
   honba: number
   kind: 'win' | 'exhaustive' | 'abort'
+  abortReason?: 'four-winds'
   /** The winner and (on a ron) the discarder, named by the wind they were **sitting that round**
    *  rather than by a seat index. A match rotates its dealer, so a seat index is not a wind —
    *  `useMatchRound` resolves both through `urlCodec.ts#seatWind` at write time, which is also
@@ -75,6 +76,7 @@ export function formatMatchResult(t: TFunction, p: MatchResultParams): string {
           loser: t(`wind.${p.loser}`),
         })
   }
+  if (p.abortReason === 'four-winds') return t('log.match.fourWinds', { round })
   return t(p.kind === 'exhaustive' ? 'log.match.exhaustive' : 'log.match.abort', { round })
 }
 
