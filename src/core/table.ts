@@ -444,7 +444,10 @@ export function replayTo(round: RecordedRound, rules: ReplayRules, at: number): 
   const state = createRound(round.wall, players, options)
   replayLog(state, options, round.log.slice(0, at))
   // a no-op on an ended round or an open claim — `beginTurn` guards both itself
-  if (!end && state.players[state.seat].drawn === undefined) beginTurn(state, options, true)
+  const beforeFourWinds = next?.kind === 'abort' && next.reason === 'four-winds'
+  if (!end && !beforeFourWinds && state.players[state.seat].drawn === undefined) {
+    beginTurn(state, options, true)
+  }
   return { round: state, options }
 }
 

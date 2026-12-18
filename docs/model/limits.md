@@ -94,10 +94,22 @@ model, an imported round cannot show. Nothing is repaired to make a record fit: 
 where the engine stops agreeing with it, and the replay says why.
 
 **Endings the engine does not model stop just before the ending.** Double (and triple) ron,
-chankan, nagashi mangan, and the four abortive draws other than kyuushu kyuuhai — four winds, four
-riichi, four kans, three ron. The actions up to that point replay exactly; the ending itself has no
+chankan, nagashi mangan, and the remaining abortive draws: four riichi, four kans, and three ron. The actions up to that point replay exactly; the ending itself has no
 engine move to replay into. A chankan also loses the kan it interrupted, since the engine would
 complete it.
+
+**Four winds is a supported four-player draw.** After normal ron and call handling, an
+uninterrupted first discard of the identical wind by all four seats ends the hand without a
+tenpai transfer. A surviving riichi declaration still deposits its stick; the same dealer
+repeats with one more honba and receives no immediate payout. The
+[Tenhou manual](https://tenhou.net/man/index.html) confirms dealer retention, and its
+[replay sample list](https://tenhou.net/mjlog.html) shows the exact Tenhou6 result name
+(四風連打); the [Mahjong Soul FAQ](https://mahjongsoul.com/faq) spells out the same-wind
+and uninterrupted-opening conditions. An explicit native replay marker preserves the old
+behavior of markerless recordings (for example a ruleset that plays through these discards).
+The shared engine now settles the rule. Neither model ranks a candidate based on this
+special future outcome: zero immediate transfer does not make the redeal equivalent to
+playing on, especially under placement.
 
 **A modelled ending can still pay differently**, and then the round is kept whole and flagged.
 These are the rules the engine plays its own way:

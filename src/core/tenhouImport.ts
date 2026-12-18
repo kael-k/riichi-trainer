@@ -34,20 +34,14 @@ import {
  *
  * Every round is then replayed through the real engine, and **what the engine refuses is cut, not
  * repaired**: the log is truncated to what `replayLog` consumed and a notice says why. Endings the
- * engine does not model (double ron, chankan, nagashi mangan, the four abortive draws past
- * kyuushu) stop before the ending; a modelled ending whose settlement disagrees with the record's
+ * engine does not model (double ron, chankan, nagashi mangan, the remaining abortive draws beyond
+ * kyuushu and four winds) stop before the ending; a modelled ending whose settlement disagrees with the record's
  * is kept, with a notice.
  */
 
 /** Endings the engine does not model — the round stops just before one. */
 type Unmodelled =
-  | 'doubleRon'
-  | 'chankan'
-  | 'nagashiMangan'
-  | 'suufonRenda'
-  | 'suuchaRiichi'
-  | 'suukaikan'
-  | 'sanchahou'
+  'doubleRon' | 'chankan' | 'nagashiMangan' | 'suuchaRiichi' | 'suukaikan' | 'sanchahou'
 
 /** Why a round is not the record verbatim — a code (later an i18n key), never text. */
 export type ImportNotice =
@@ -102,7 +96,6 @@ const TSUMOGIRI = 60
 const EXHAUSTIVE = new Set(['流局', '全員聴牌', '全員不聴'])
 const UNMODELLED: Record<string, Unmodelled> = {
   流し満貫: 'nagashiMangan',
-  四風連打: 'suufonRenda',
   四家立直: 'suuchaRiichi',
   四槓散了: 'suukaikan',
   三家和了: 'sanchahou',
@@ -323,6 +316,10 @@ function importRound(
       }
     } else if (name === '九種九牌') {
       log.push({ kind: 'abort', seat })
+      modelled = true
+    } else if (name === '四風連打') {
+      if (last?.kind !== 'discard') fail('notTenhou')
+      log.push({ kind: 'abort', seat: last.seat, reason: 'four-winds' })
       modelled = true
     } else if (EXHAUSTIVE.has(name)) {
       modelled = true

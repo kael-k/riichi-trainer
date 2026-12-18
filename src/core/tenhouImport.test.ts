@@ -528,7 +528,7 @@ const fourWinds = (result: unknown[]) =>
     result,
   )
 
-describe('importTenhou — endings the engine does not model', () => {
+describe('importTenhou — abortive and unsupported endings', () => {
   const only = (json: unknown) => imported(json).rounds[0]
   const east = (seat: number): LogEntry => ({
     kind: 'discard',
@@ -538,11 +538,19 @@ describe('importTenhou — endings the engine does not model', () => {
     riichi: false,
   })
 
-  it('suufon renda: the four discards, then nothing', () => {
+  it('suufon renda: appends the validated abort after the four opening discards', () => {
     const round = only(file(fourWinds(['四風連打'])))
-    expect(round.notice).toEqual({ code: 'suufonRenda' })
-    expect(round.log).toEqual([east(0), east(1), east(2), east(3)])
-    expect(replayed(round, YONMA).consumed).toBe(4)
+    expect(round.notice).toBeUndefined()
+    expect(round.log).toEqual([
+      east(0),
+      east(1),
+      east(2),
+      east(3),
+      { kind: 'abort', seat: 3, reason: 'four-winds' },
+    ])
+    const { consumed, state } = replayed(round, YONMA)
+    expect(consumed).toBe(5)
+    expect(roundResult(state)).toEqual({ ended: 'abort', abortReason: 'four-winds' })
   })
 
   it('double ron: stops at the discard both seats won on', () => {

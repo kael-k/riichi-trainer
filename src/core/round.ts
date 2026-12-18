@@ -19,7 +19,14 @@ import {
 } from './policy'
 import { scoreHand, type ScoreResult } from './score'
 import { shanten } from './shanten'
-import { HONOR, NUM_TILE_TYPES, type ParsedTile, type RiverTile, type TileId } from './tiles'
+import {
+  HONOR,
+  isWind,
+  NUM_TILE_TYPES,
+  type ParsedTile,
+  type RiverTile,
+  type TileId,
+} from './tiles'
 import {
   completeWall,
   DEAD_WALL_SIZE,
@@ -90,6 +97,9 @@ export interface RoundOptions {
    *  way — `efficiency`, `defense` and `tsumogiri` all decline, so only an `'ev-*'` seat (or a
    *  manual one, which is *asked*) ever aborts a hand. */
   abortiveDraws?: boolean
+  /** Four-player first-wind abort, on by default alongside abortiveDraws. Replay uses
+   * the explicit recorded marker to preserve legacy links which play through it. */
+  fourWindsDraw?: boolean
   /** Ask manual seats what to do with *other* seats' discards — ron, pon, chi. Off by default,
    *  and deliberately: the graded drills ask one question per turn ("what do you discard"), and a
    *  trainer that interrupted every ponnable tile with a prompt would be grading a different
@@ -247,10 +257,9 @@ export type RoundEvent =
   | { kind: 'call'; seat: number; from: number; meld: Meld }
   | { kind: 'win'; win: WinRecord }
   | { kind: 'exhaustive' }
-  /** An abortive draw: the hand is over with nobody winning and nobody noten. `reason` is the
-   *  only one modelled, and it is named rather than implied so a second one can be added without
-   *  every reader having to guess which. */
-  | { kind: 'abort'; seat: number; reason: 'kyuushu' }
+  /** An abortive draw: the hand is over with nobody winning and no tenpai transfer.
+   *  The reason distinguishes a kyuushu decision from the automatic four-winds draw. */
+  | { kind: 'abort'; seat: number; reason: 'kyuushu' | 'four-winds' }
   | { kind: 'kita'; seat: number; tile: ParsedTile | undefined }
   | { kind: 'ankan'; seat: number; tile: TileId; replacement: ParsedTile | undefined }
   /** A kakan — `seat`'s own added kan on a pon it already holds (`callKakan`), match-only
@@ -282,7 +291,7 @@ export type LogEntry =
   | { kind: 'ankan'; seat: number; tile: TileId }
   | { kind: 'kakan'; seat: number; tile: TileId }
   | { kind: 'win'; seat: number; from?: number }
-  | { kind: 'abort'; seat: number }
+  | { kind: 'abort'; seat: number; reason?: 'four-winds' }
   | { kind: 'pass'; seat: number }
 
 export interface RoundState {
@@ -338,6 +347,8 @@ export interface RoundState {
    *  pays, so it stays a value of its own rather than borrowing `'exhaustive'`, which a future
    *  settlement would price wrongly. */
   ended?: 'win' | 'exhaustive' | 'abort'
+  /** Absent for the original kyuushu abort; distinguishes four winds in replay/export. */
+  abortReason?: 'four-winds'
   win?: WinRecord
 }
 
@@ -870,10 +881,30 @@ export function canDeclareKyuushu(state: RoundState, options: RoundOptions, seat
 }
 
 /** Ends the hand with nobody winning and nobody noten. */
-function abortRound(state: RoundState, seat: number): RoundEvent[] {
+function abortRound(
+  state: RoundState,
+  seat: number,
+  reason: 'kyuushu' | 'four-winds' = 'kyuushu',
+): RoundEvent[] {
   state.ended = 'abort'
-  state.log.push({ kind: 'abort', seat })
-  return [{ kind: 'abort', seat, reason: 'kyuushu' }]
+  if (reason === 'four-winds') state.abortReason = reason
+  state.log.push({ kind: 'abort', seat, ...(reason === 'four-winds' && { reason }) })
+  return [{ kind: 'abort', seat, reason }]
+}
+
+/** Suufon renda: four identical first WIND discards, no intervening pon/chi/kan. */
+function isFourWindsDraw(state: RoundState, options: RoundOptions): boolean {
+  if (options.sanma || state.players.length !== 4 || state.discards.length !== 4) return false
+  const wind = state.discards[0].tile.id
+  return (
+    isWind(wind) &&
+    state.players.every(
+      (p) => p.melds.length === 0 && p.nuki.length === 0 && p.river.length === 1,
+    ) &&
+    state.discards.every(
+      ({ seat, tile }, i) => seat === (state.match.dealer + i) % 4 && tile.id === wind,
+    )
+  )
 }
 
 /** Replacement draw off the dead wall's far end, backfilled from the live wall tail so the dead
@@ -1096,7 +1127,9 @@ export function roundResult(state: RoundState): RoundResult | undefined {
       .filter((seat) => seat >= 0)
     return { ended: 'exhaustive', tenpai }
   }
-  if (state.ended === 'abort') return { ended: 'abort' }
+  if (state.ended === 'abort') {
+    return { ended: 'abort', ...(state.abortReason && { abortReason: state.abortReason }) }
+  }
   return undefined
 }
 
@@ -1496,6 +1529,15 @@ function resolveReactions(
 
   state.seat = (discarder + 1) % state.players.length
   if (state.seat === state.match.dealer) state.turn++
+  // Reactions had their normal priority. A surviving declaration is paid before the
+  // draw and its stick carries; the draw does not add noten payments or move the dealer.
+  if (
+    (options.abortiveDraws ?? true) &&
+    (options.fourWindsDraw ?? true) &&
+    isFourWindsDraw(state, options)
+  ) {
+    return [...events, ...abortRound(state, discarder, 'four-winds')]
+  }
   return events
 }
 
@@ -1694,6 +1736,7 @@ export function replayLog(
     claims: true,
     noKuikae: false,
     allowUnfundedRiichi: true,
+    fourWindsDraw: false,
   }
   let i = state.log.length
 
@@ -1835,6 +1878,19 @@ export function replayLog(
   while (!state.ended && (i < log.length || state.liveWall.length === 0)) {
     const seat = state.seat
     const next: LogEntry | undefined = log[i]
+    if (next?.kind === 'abort' && next.reason === 'four-winds') {
+      // Old native links and imported rulesets may play through these same discards.
+      // Only a valid terminal marker requests the automatic abort during replay.
+      if (
+        state.claim ||
+        state.discards.at(-1)?.seat !== next.seat ||
+        !isFourWindsDraw(state, options)
+      )
+        break
+      emit(abortRound(state, next.seat, 'four-winds'))
+      i++
+      break
+    }
     const acceptsTsumo = next?.kind === 'win' && next.seat === seat && next.from === undefined
     // the same `drawn` guard `stepRound` has: a minkan caller already holds its replacement
     if (state.players[seat].drawn === undefined) {
@@ -1861,7 +1917,7 @@ export function replayLog(
     // it would land past the decision the link was shared at.
     if (state.claim?.kind === 'abort') {
       const offered = log[i]
-      const taken = offered?.kind === 'abort' && offered.seat === seat
+      const taken = offered?.kind === 'abort' && !offered.reason && offered.seat === seat
       if (!taken && i >= log.length && originalAlgorithms[seat] === 'manual') break
       emit(answerClaim(state, replayOptions, { kind: taken ? 'abort' : 'pass' }))
       if (taken) i++
