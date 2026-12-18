@@ -63,7 +63,9 @@ describe('actionRow stats jobs', () => {
     beginTurn(round, options)
     const event = finishTurn(round, options).find((e) => e.kind === 'discard')
     if (!event) throw new Error('expected a discard')
-    expect(actionRow(event, { round, options })?.stats?.hououObjective).toBe('points')
+    const live = actionRow(event, { round, options })?.stats
+    expect(live?.hououObjective).toBe('points')
+    expect(live?.importedReplay).toBeUndefined()
     round.players[event.seat].algorithm = 'manual'
     expect(actionRow(event, { round, options })?.stats?.hououObjective).toBeUndefined()
   })
@@ -105,7 +107,7 @@ describe('replayRows', () => {
     for (const row of actions) {
       const log = game.rounds[row.round].log
       expect(log[row.at].seat).toBe(row.seat)
-      if (row.stats) expect(row.stats.at).toBe(row.at)
+      if (row.stats) expect(row.stats).toMatchObject({ at: row.at, importedReplay: true })
     }
     const free = actions.filter((r) => r.key === 'log.match.discard')
     expect(free.length).toBeGreaterThan(0)
