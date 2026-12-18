@@ -580,6 +580,10 @@ export function seatView(
     river: player.river,
     riichi: player.riichiAt !== undefined,
     riichiEnabled: Boolean(options.riichi),
+    declarationDiscard,
+    get fourWindsDiscard() {
+      return fourWindsDiscard(state, options, seat)
+    },
     nuki: player.nuki.length,
     players: state.players.map((p) => ({
       river: p.river,
@@ -892,19 +896,60 @@ function abortRound(
   return [{ kind: 'abort', seat, reason }]
 }
 
-/** Suufon renda: four identical first WIND discards, no intervening pon/chi/kan. */
-function isFourWindsDraw(state: RoundState, options: RoundOptions): boolean {
-  if (options.sanma || state.players.length !== 4 || state.discards.length !== 4) return false
-  const wind = state.discards[0].tile.id
-  return (
-    isWind(wind) &&
-    state.players.every(
-      (p) => p.melds.length === 0 && p.nuki.length === 0 && p.river.length === 1,
-    ) &&
-    state.discards.every(
-      ({ seat, tile }, i) => seat === (state.match.dealer + i) % 4 && tile.id === wind,
-    )
+/**
+ * Suufon renda recognises the same uncalled four first WIND discards at the live
+ * settlement seam and when looking one discard ahead. The preview adds one public
+ * discard to the exact check; it does not predict whether it will survive ron.
+ */
+function openingFourWinds(
+  state: RoundState,
+  options: RoundOptions,
+  next?: Readonly<{ seat: number; tile: TileId }>,
+): TileId | undefined {
+  if (
+    options.sanma ||
+    state.players.length !== 4 ||
+    state.discards.length + Number(next !== undefined) !== 4
   )
+    return undefined
+
+  const wind = state.discards[0].tile.id
+  const dealer = state.match.dealer
+  if (
+    !isWind(wind) ||
+    !state.players.every(
+      (p, seat) =>
+        p.melds.length === 0 &&
+        p.nuki.length === 0 &&
+        p.river.length + Number(next?.seat === seat) === 1,
+    ) ||
+    !state.discards.every(({ seat, tile }, i) => seat === (dealer + i) % 4 && tile.id === wind) ||
+    (next !== undefined && (next.seat !== (dealer + 3) % 4 || next.tile !== wind))
+  )
+    return undefined
+  return wind
+}
+
+function fourWindsEnabled(options: RoundOptions): boolean {
+  return (options.abortiveDraws ?? true) && (options.fourWindsDraw ?? true)
+}
+
+/** Exact public candidate; the caller decides whether its own hand holds the tile.
+ *  Keep the check valid at the post-cut/pre-river declaration seam too. */
+function fourWindsDiscard(
+  state: RoundState,
+  options: RoundOptions,
+  seat: number,
+): TileId | undefined {
+  if (
+    state.ended ||
+    state.claim ||
+    state.seat !== seat ||
+    state.discards.length !== 3 ||
+    !fourWindsEnabled(options)
+  )
+    return undefined
+  return openingFourWinds(state, options, { seat, tile: state.discards[0].tile.id })
 }
 
 /** Replacement draw off the dead wall's far end, backfilled from the live wall tail so the dead
@@ -1531,11 +1576,7 @@ function resolveReactions(
   if (state.seat === state.match.dealer) state.turn++
   // Reactions had their normal priority. A surviving declaration is paid before the
   // draw and its stick carries; the draw does not add noten payments or move the dealer.
-  if (
-    (options.abortiveDraws ?? true) &&
-    (options.fourWindsDraw ?? true) &&
-    isFourWindsDraw(state, options)
-  ) {
+  if (fourWindsEnabled(options) && openingFourWinds(state, options) !== undefined) {
     return [...events, ...abortRound(state, discarder, 'four-winds')]
   }
   return events
@@ -1884,7 +1925,7 @@ export function replayLog(
       if (
         state.claim ||
         state.discards.at(-1)?.seat !== next.seat ||
-        !isFourWindsDraw(state, options)
+        openingFourWinds(state, options) === undefined
       )
         break
       emit(abortRound(state, next.seat, 'four-winds'))

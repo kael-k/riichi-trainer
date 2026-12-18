@@ -213,3 +213,26 @@ Other yakuman are intentionally out of this diagnostic. Three visible wind sets 
 daisuushii case; open honours, terminals or green tiles do not prove the rest of a matching
 yakuman. Early discards cannot reveal a concealed kokushi or a closed damaten hand. Live bot
 choices, both models' estimates, and scoring remain unchanged.
+
+## Four matching opening winds
+
+When the four-winds rule is on, discarding the matching fourth wind still leaves
+ron its normal priority. If nobody wins, the hand is redealt with the same
+dealer, one more honba and any existing riichi sticks carried forward. There
+is no tenpai transfer. There is no advantage in paying to declare riichi on
+this specific discard, so the Heuristic neither adds a declaration premium to
+the tile nor pays the stick. Manual and Statistical declarations are unchanged.
+
+The opt-in replay diagnostic `heuristicFourWindsOf` compares ordinary
+non-triggering discards under Heuristic points and placement with the exact
+score movement on a successful abort. In each currency, it reports the extra
+redeal value needed to tie the play-on estimate **if nobody rons the wind**.
+It does not project the redeal from unchanged points, equate the absence of a
+threat read with zero deal-in risk, or conclude that the fourth wind is best.
+Until those continuation values are calibrated there is no live trigger preference.
+
+For example, the frozen East 1 fixture in `heuristicFourWinds.test.ts`
+reports no score change on the fourth South and retains the existing stick.
+On the same board, the alternative play-on estimate is about +1,997 points
+or +3.17 placement-result points. These are two separate thresholds, not
+an expected value for the fresh deal.

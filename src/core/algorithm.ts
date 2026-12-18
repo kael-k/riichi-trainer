@@ -63,6 +63,10 @@ export interface SeatView {
   readonly riichi: boolean
   /** Whether this game enables declarations at all. */
   readonly riichiEnabled?: boolean
+  /** Tile just removed, before the discarded tile can appear in the river. */
+  readonly declarationDiscard?: TileId
+  /** If this kind is the next discard, a four-winds abort follows only if no ron is taken. */
+  readonly fourWindsDiscard?: TileId
   readonly nuki: number
 
   /** Everyone, in seat order, public information only. */
