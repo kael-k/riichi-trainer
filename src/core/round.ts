@@ -6,6 +6,7 @@ import { addTile, createHand, removeTile, type Hand } from './hand'
 import type { MatchFormat, MatchState, RoundResult } from './match'
 import {
   availableCalls,
+  canAnkan,
   chooseDiscard,
   hasLiveTileForMeld,
   isFuriten,
@@ -42,6 +43,7 @@ import { isMenzen, type WinContext } from './yaku'
 
 /** Kan-dora indicators a real dead wall holds, each sitting on top of its ura counterpart. */
 const MAX_DORA_INDICATORS = 5
+const RIICHI_DEPOSIT = 1000
 
 /** North — the nukidora (kita) tile in sanma. */
 export const NORTH: TileId = HONOR + 3
@@ -64,6 +66,8 @@ export interface RoundOptions {
   calls: boolean
   /** Let the AI declare riichi. */
   riichi: boolean
+  /** Honor declarations already present in a recording, even under different deposit rules. */
+  allowUnfundedRiichi?: boolean
   /** Let players win. The efficiency trainer turns this off: ending the hand on someone else's
    *  tsumo would cut its per-turn drill short on a result the player did not cause. */
   wins: boolean
@@ -630,7 +634,7 @@ export function seatView(
   }
 }
 
-/** A completed meld call, including a closed or added kan, interrupts every seat's ippatsu. */
+/** A completed call, including a closed/added kan or Kita, interrupts every seat's ippatsu. */
 function cancelIppatsu(state: RoundState): void {
   for (const player of state.players) player.ippatsu = false
 }
@@ -851,8 +855,8 @@ export function beginTurn(
  *
  * "First draw, uninterrupted" is `river.length === 0` on this seat plus no melds anywhere, not
  * `state.turn === 1`: the counter names the go-around, so it reads `1` for every seat's opening
- * turn and says nothing about whether anybody has acted since. Nukidora is deliberately not
- * disqualifying — a kita is not a call, and it leaves no meld behind.
+ * turn and says nothing about whether anybody has acted since. A Kita interrupts the opening
+ * just like a meld, even though it leaves no meld behind.
  */
 export function canDeclareKyuushu(state: RoundState, options: RoundOptions, seat: number): boolean {
   const player = state.players[seat]
@@ -860,7 +864,7 @@ export function canDeclareKyuushu(state: RoundState, options: RoundOptions, seat
     (options.abortiveDraws ?? true) &&
     player.drawn !== undefined &&
     player.river.length === 0 &&
-    state.players.every((p) => p.melds.length === 0) &&
+    state.players.every((p) => p.melds.length === 0 && p.nuki.length === 0) &&
     kyuushuKinds(player.hand) >= KYUUSHU_KINDS
   )
 }
@@ -921,6 +925,7 @@ export function callKita(state: RoundState, options: RoundOptions, seat: number)
     state.claim ||
     seat !== state.seat ||
     !options.sanma ||
+    !hasLiveTileForMeld(state.liveWall.length) ||
     forbiddenDiscards(state, options, seat)
   )
     return []
@@ -931,6 +936,9 @@ export function callKita(state: RoundState, options: RoundOptions, seat: number)
   player.nuki.push({ id: NORTH, red: false })
   state.visible[NORTH]++
   state.log.push({ kind: 'kita', seat })
+  // After the extraction is established, and before pricing the replacement. This engine
+  // does not yet offer ron on the exposed North; such a ron would precede this interruption.
+  cancelIppatsu(state)
   const tile = drawReplacement(state, player)
   const events: RoundEvent[] = [
     { kind: 'kita', seat, tile },
@@ -949,6 +957,16 @@ export function callAnkan(
   seat: number,
   id: TileId,
 ): RoundEvent[] {
+  return applyAnkan(state, options, seat, id, false)
+}
+
+function applyAnkan(
+  state: RoundState,
+  options: RoundOptions,
+  seat: number,
+  id: TileId,
+  recorded: boolean,
+): RoundEvent[] {
   if (
     state.ended ||
     state.claim ||
@@ -959,7 +977,11 @@ export function callAnkan(
     return []
   }
   const player = state.players[seat]
-  if (player.hand.counts[id] !== 4) return []
+  const locked =
+    !recorded && player.riichiAt !== undefined
+      ? { drawn: player.drawn?.id, sanma: options.sanma }
+      : undefined
+  if (!canAnkan(player.hand, id, locked)) return []
   const red = player.concealed.some((t) => t.id === id && t.red)
   for (let k = 0; k < 4; k++) {
     removeTile(player.hand, id)
@@ -1093,12 +1115,9 @@ const MAX_TURN_ACTIONS = 8
  * - **A manual seat never reaches it.** A manual seat is drawn for but never decided for
  *: its kita and kans come in through `callKita`/`callAnkan`/`callKakan`
  *   from the UI, and `finishTurn` calls this only for a seat an algorithm really owns.
- * - **A seat in riichi may pull a north and nothing else.** Nukidora is legal under a declared
- *   hand and the engine has always allowed it — the pull replaces the tile the seat is locked to
- *   and leaves the wait exactly where it was. A *kan* is refused: no wait-preserving-kan rule is
- *   modelled here, so a declared seat declares none. This is why the loop runs before
- *   `finishTurn` reads `forcedTsumogiri` rather than after — the locked tile is whatever the last
- *   replacement turned out to be.
+ * - **Riichi locks the discard, not the whole turn.** A north extraction or a legal, wait-preserving
+ *   ankan can replace the tile this seat is locked to. This loop runs before `finishTurn` reads
+ *   `forcedTsumogiri` so it locks to the last replacement instead of the original draw.
  * - **An illegal action is a no-op, not a throw.** `callKita`/`callAnkan`/`callKakan` each check
  *   their own legality and return no events, which is this loop's signal to stop asking and fall
  *   through to a discard — the same untrusted-caller posture `finishTurn` and `answerClaim` hold.
@@ -1123,7 +1142,7 @@ function takeTurn(
       if (view.forbiddenDiscards?.includes(action.tile)) break
       return action.tile
     }
-    if (player.riichiAt !== undefined && action.kind !== 'kita') break
+    if (player.riichiAt !== undefined && action.kind === 'kakan') break
     const applied =
       action.kind === 'kita'
         ? callKita(state, options, seat)
@@ -1254,7 +1273,8 @@ export function finishTurn(
     // A called-away discard cannot make this look like a first discard: its caller
     // still has the meld. Closed kans count here too, without breaking menzen.
     player.doubleRiichi =
-      player.river.length === 0 && state.players.every((p) => p.melds.length === 0)
+      player.river.length === 0 &&
+      state.players.every((p) => p.melds.length === 0 && p.nuki.length === 0)
     player.ippatsu = true
   } else if (player.riichiAt !== undefined) {
     // ippatsu survives only until this player's own next discard
@@ -1313,6 +1333,7 @@ export function canDeclareRiichi(state: RoundState, options: RoundOptions, seat:
   const player = state.players[seat]
   return (
     options.riichi &&
+    (options.allowUnfundedRiichi || state.match.points[seat] >= RIICHI_DEPOSIT) &&
     player.riichiAt === undefined &&
     isMenzen(player.melds) &&
     shanten(player.hand) === 0 &&
@@ -1389,7 +1410,7 @@ function resolveReactions(
   // nothing past the ron phase restarts; the declaration is the seat's first marked discard, the
   // same read `threatViews` makes, so the mark a call moves onto a later discard never pays twice
   if (state.discards.find((d) => d.seat === discarder && d.tile.riichi)?.tile === entry) {
-    state.match.points[discarder] -= 1000
+    state.match.points[discarder] -= RIICHI_DEPOSIT
     state.match.riichiSticks += 1
   }
 
@@ -1665,9 +1686,15 @@ export function replayLog(
   }
   const originalAlgorithms = state.players.map((p) => p.algorithm)
   for (const player of state.players) player.algorithm = 'manual'
-  // Read the actual recorded moves, including old local logs made before kuikae enforcement.
-  // Live play/resumed decisions use options.noKuikae again as soon as replay ends.
-  const replayOptions: RoundOptions = { ...options, claims: true, noKuikae: false }
+  // Honor recorded moves, including old local logs before kuikae enforcement and logs from
+  // rulesets that allow a riichi deposit to take a seat below zero. These aren't live permissions:
+  // resumed decisions use the caller's options as soon as replay ends.
+  const replayOptions: RoundOptions = {
+    ...options,
+    claims: true,
+    noKuikae: false,
+    allowUnfundedRiichi: true,
+  }
   let i = state.log.length
 
   // drains every claim `state` is currently suspended on, feeding each seat's answer from the log
@@ -1847,9 +1874,14 @@ export function replayLog(
     // offer above and a claim nobody answered — nothing at all is a decline.
     while (i < log.length) {
       const entry = log[i]
-      if (entry.kind === 'kita' && entry.seat === seat) emit(callKita(state, replayOptions, seat))
-      else if (entry.kind === 'ankan' && entry.seat === seat)
-        emit(callAnkan(state, replayOptions, seat, entry.tile))
+      if (entry.kind === 'kita' && entry.seat === seat) {
+        const events = callKita(state, replayOptions, seat)
+        // A legacy final-wall pull was never a legal action. Stop at the last valid frame.
+        if (events.length === 0) break
+        emit(events)
+      } else if (entry.kind === 'ankan' && entry.seat === seat)
+        // Preserve recorded kans, including old local links made before the riichi lock.
+        emit(applyAnkan(state, replayOptions, seat, entry.tile, true))
       else if (entry.kind === 'kakan' && entry.seat === seat)
         emit(callKakan(state, replayOptions, seat, entry.tile))
       else break

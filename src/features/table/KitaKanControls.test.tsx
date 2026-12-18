@@ -56,11 +56,14 @@ describe('KitaKanControls', () => {
     expect(screen.getByRole('button', { name: 'Kita' })).toBeVisible()
   })
 
-  it('does not apply the kan cutoff to an otherwise available sanma kita', () => {
-    const sanma = { ...props, sanma: true, hand: parseTenhou('111m9s4z'), wallLeft: 0 }
-    render(<KitaKanControls {...sanma} />)
-    expect(kitaKanVisible(sanma)).toBe(true)
-    expect(screen.queryAllByRole('button', { name: /Kan/ })).toHaveLength(0)
-    expect(screen.getAllByRole('button')).toHaveLength(1)
+  it('offers Kita with one live tile but not after the last live draw', () => {
+    const sanma = { ...props, sanma: true, hand: parseTenhou('19m'), drawn: parseTenhou('4z')[0] }
+    const { rerender } = render(<KitaKanControls {...sanma} wallLeft={1} />)
+    expect(kitaKanVisible({ ...sanma, wallLeft: 1 })).toBe(true)
+    expect(screen.getByRole('button', { name: 'Kita' })).toBeVisible()
+
+    rerender(<KitaKanControls {...sanma} wallLeft={0} />)
+    expect(kitaKanVisible({ ...sanma, wallLeft: 0 })).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Kita' })).not.toBeInTheDocument()
   })
 })

@@ -25,9 +25,9 @@ interface KitaKanControlsProps {
   /** Whether this seat's turn is actually live right now — the same guard each page already
    *  computes for its discard handler; this component makes no turn-order decision of its own. */
   canAct: boolean
-  /** A declared hand cannot extract a North from its locked shape. */
+  /** Riichi restricts both North extraction and the ankan candidates. */
   riichiLocked?: boolean
-  /** Use the same live-wall limit as the engine. Kita does not use this kan limit. */
+  /** Once the live wall is empty, neither kans nor Kita is available. */
   wallLeft: number
   onKita: () => void
   onKan: (id: TileId) => void
@@ -44,22 +44,38 @@ function kansOf({
   hand,
   drawn,
   melds,
+  riichiLocked,
+  sanma,
   wallLeft,
-}: Pick<KitaKanControlsProps, 'hand' | 'drawn' | 'melds' | 'wallLeft'>) {
+}: Pick<KitaKanControlsProps, 'hand' | 'drawn' | 'melds' | 'riichiLocked' | 'sanma' | 'wallLeft'>) {
   if (!hasLiveTileForMeld(wallLeft)) return []
   const counts = createHand()
   for (const t of hand) counts.counts[t.id]++
   if (drawn) counts.counts[drawn.id]++
-  return kanOptions(counts, melds ?? [], melds !== undefined)
+  counts.melds = melds?.length ?? 0
+  return kanOptions(
+    counts,
+    melds ?? [],
+    melds !== undefined,
+    riichiLocked ? { drawn: drawn?.id, sanma } : undefined,
+  )
 }
 
 /** A manual turn must include a real draw, not the mandatory discard after pon. */
 type ControlState = Omit<KitaKanControlsProps, 'onKita' | 'onKan' | 'onKakan'>
 
-function kitaVisible({ sanma, canAct, hand, drawn, riichiLocked }: ControlState): boolean {
+function kitaVisible({
+  sanma,
+  canAct,
+  hand,
+  drawn,
+  riichiLocked,
+  wallLeft,
+}: ControlState): boolean {
   return (
     sanma &&
     canAct &&
+    hasLiveTileForMeld(wallLeft) &&
     drawn !== undefined &&
     (drawn.id === NORTH || (!riichiLocked && hand.some((t) => t.id === NORTH)))
   )

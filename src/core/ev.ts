@@ -21,6 +21,7 @@ import { settleRound } from './match'
 import { expectedResult, ranks, resultPoints, roundIndex } from './placement'
 import {
   availableCalls,
+  hasLiveTileForMeld,
   isFuriten,
   kuikaeDiscards,
   shantenAfterCall,
@@ -651,7 +652,8 @@ function afterCall(
  * "the dora against the tempo" is priced at zero. Understates the pull, in a known direction.
  */
 export function kitaWorthIt(view: SeatView, opts: EvOptions = {}): boolean {
-  if (!view.sanma || view.hand.counts[NORTH] === 0) return false
+  if (!view.sanma || !hasLiveTileForMeld(view.wallLeft) || view.hand.counts[NORTH] === 0)
+    return false
   const counts = Uint8Array.from(view.hand.counts)
   counts[NORTH]--
   const pulled = Object.create(view, {

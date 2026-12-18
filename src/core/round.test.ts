@@ -2039,7 +2039,7 @@ describe('the turn seam', () => {
     expect(state.log.some((e) => e.kind === 'ankan')).toBe(false)
   })
 
-  it('declares no kan in riichi, where no wait-preserving rule is modelled', () => {
+  it('the EV policy does not choose a kan after riichi', () => {
     const state = createRound(quadWall('turn-seam-riichi'), 4, EV)
     beginTurn(state, EV)
     state.players[0].riichiAt = 0 // declared on a previous turn; the hand is locked

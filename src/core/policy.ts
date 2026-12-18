@@ -253,8 +253,8 @@ export function availableCalls(
   return noKuikae ? calls.filter((c) => leavesLegalDiscard(hand, c, tile)) : calls
 }
 
-/** Chi, pon and all kans need a live tile left. A kan moves that tile into the dead wall
- *  when the replacement is drawn; ron and sanma's kita are separate decisions. */
+/** Chi, pon, kan and Kita need a live tile left. Kan and Kita move that tile into the
+ *  dead wall when the replacement is drawn; winning on the final tile remains legal. */
 export function hasLiveTileForMeld(wallLeft: number): boolean {
   return wallLeft > 0
 }
@@ -262,6 +262,27 @@ export function hasLiveTileForMeld(wallLeft: number): boolean {
 /** One own-turn kan this seat could declare. A discriminated pair rather than one object with a
  *  union discriminant, so it drops straight into `TurnAction` (`core/algorithm.ts`) unchanged. */
 export type KanOption = { kind: 'ankan'; tile: TileId } | { kind: 'kakan'; tile: TileId }
+
+type RiichiKanLock = { drawn?: TileId; sanma: boolean }
+
+/** While in riichi, only the drawn fourth copy can form an ankan, and the locked hand
+ *  must still wait on the same tile kinds afterward. Compare structural waits, not live
+ *  copies, decomposition, or yaku: those last two are allowed to change in Tenhou. */
+export function canAnkan(hand: Hand, tile: TileId, riichi?: RiichiKanLock): boolean {
+  if (hand.counts[tile] !== 4) return false
+  if (!riichi) return true
+  if (riichi.drawn !== tile) return false
+
+  const held: Hand = { counts: hand.counts.slice(), melds: hand.melds }
+  held.counts[tile]--
+  const before = waits(held, riichi.sanma)
+  if (before.length === 0) return false
+
+  held.counts[tile] = 0
+  held.melds++
+  const after = waits(held, riichi.sanma)
+  return before.length === after.length && before.every((id, i) => id === after[i])
+}
 
 /**
  * Kans this seat could declare on its own turn, in tile order: a closed kan on any held quad,
@@ -276,12 +297,17 @@ export type KanOption = { kind: 'ankan'; tile: TileId } | { kind: 'kakan'; tile:
  * Daiminkan is deliberately absent — it is a claim on somebody else's discard (`availableCalls`
  * above), not an own-turn action.
  */
-export function kanOptions(hand: Hand, melds: readonly Meld[], calledKan: boolean): KanOption[] {
+export function kanOptions(
+  hand: Hand,
+  melds: readonly Meld[],
+  calledKan: boolean,
+  riichi?: RiichiKanLock,
+): KanOption[] {
   const options: KanOption[] = []
   const ponned = new Set(melds.filter((m) => m.kind === 'pon').map((m) => m.tiles[0].id))
   for (let id = 0; id < hand.counts.length; id++) {
-    if (hand.counts[id] === 4) options.push({ kind: 'ankan', tile: id })
-    else if (calledKan && hand.counts[id] >= 1 && ponned.has(id)) {
+    if (canAnkan(hand, id, riichi)) options.push({ kind: 'ankan', tile: id })
+    else if (!riichi && calledKan && hand.counts[id] >= 1 && ponned.has(id)) {
       options.push({ kind: 'kakan', tile: id })
     }
   }
