@@ -49,6 +49,7 @@ import {
   type TileId,
 } from './tiles'
 import { TILES_PER_KIND } from './wall'
+import { possibleUnseenBonusInventory, riichiBonusPayoutFactor } from './unseenBonus'
 
 /**
  * The decision layer: the push/fold identity (`docs/model/push-fold.md`), evaluated over the two
@@ -1374,6 +1375,12 @@ export function placementProjector(
 
 interface EvThreat extends ThreatCost {
   seat: number
+  /** Only the immediate yonma riichi ron payout uses this centered factor. */
+  immediateRonFactor?: number
+}
+
+function immediateRonPoints(model: EvModel, threat: EvThreat, board: BoardCost, honba: number) {
+  return model.dealInCost(threat, board) * (threat.immediateRonFactor ?? 1) + honba
 }
 
 function dealInTerm(
@@ -1384,7 +1391,7 @@ function dealInTerm(
   honba: number,
   probability: number,
 ): EvTerm {
-  const cost = value(-(model.dealInCost(threat, board) + honba), threat.seat)
+  const cost = value(-immediateRonPoints(model, threat, board, honba), threat.seat)
   return {
     kind: 'dealIn',
     probability,
@@ -1395,8 +1402,7 @@ function dealInTerm(
   }
 }
 
-/** The shadow diagnostic uses the original heuristic likelihood and mean payout, not
- * the fold proxy's averaged payee. No new weight or policy is applied here. */
+/** Payer-specific immediate risk and payout, shared with the shadow diagnostic. */
 export function heuristicDiscardRisks(view: SeatView, tile: TileId) {
   return heuristicDiscardRisksByTile(view, [tile]).get(tile)!
 }
@@ -1404,7 +1410,9 @@ export function heuristicDiscardRisks(view: SeatView, tile: TileId) {
 /** Same diagnostic, sharing one public-threat read across legal final throws. */
 export function heuristicDiscardRisksByTile(view: SeatView, tiles: readonly TileId[]) {
   const { board, threats, risks, combined } = context(view, HOUOU)
-  const points = threats.map((threat) => HOUOU.dealInCost(threat, board) + view.match.honba * 300)
+  const points = threats.map((threat) =>
+    immediateRonPoints(HOUOU, threat, board, view.match.honba * 300),
+  )
   return new Map(
     tiles.map((tile) => {
       const shares = dealInShares(tile, threats, risks, combined)
@@ -1434,6 +1442,21 @@ function context(
   const threats = threatCosts(view)
   const risks = view.threats.map((threat) => dealInRisk(threat, view.seen, view.sanma, model.prior))
   if (model.name === 'houou') {
+    // The overlay was validated on aka yonma without kiriage, only for declared
+    // riichi ron. Leave likelihoods, inferred-open payouts and future hazards alone.
+    if (threats.length > 0 && view.aka === true && !view.sanma && !view.kiriageMangan) {
+      const bonus = possibleUnseenBonusInventory(view, true)
+      if (bonus && bonus.pool > 0) {
+        for (const threat of threats) {
+          const slots = 13 - 3 * view.players[threat.seat].melds.length
+          if (slots >= 0 && slots <= bonus.pool) {
+            threat.immediateRonFactor = riichiBonusPayoutFactor(
+              ((bonus.redCopies + bonus.doraHan) * slots) / bonus.pool,
+            )
+          }
+        }
+      }
+    }
     for (const inferred of inferHououThreats(view)) {
       const seat = inferred.view.seat
       if (threats.some((threat) => threat.seat === seat)) continue

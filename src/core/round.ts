@@ -612,6 +612,7 @@ export function seatView(
     doraIndicators: state.doraIndicators,
     sanma: options.sanma,
     kiriageMangan: options.kiriageMangan ?? false,
+    aka: options.aka,
     calledKan: options.calledKan ?? false,
     noKuikae: options.noKuikae,
     forbiddenDiscards: forbiddenDiscards(state, options, seat),

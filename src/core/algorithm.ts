@@ -94,6 +94,8 @@ export interface SeatView {
    *  `'ev'` seat prices its own wins with the real scorer at the DP's leaf, so it has to price
    *  them under the ruleset the table is actually playing. */
   readonly kiriageMangan: boolean
+  /** Red fives are enabled. Omitted on legacy/synthetic views. */
+  readonly aka?: boolean
   /** Whether this table allows a called kan — daiminkan and kakan (`RoundOptions.calledKan`).
    *  A rule of the match, on the same shelf as `sanma` and `kiriageMangan`, so an algorithm can
    *  never propose a kakan the engine would then refuse. Ankan needs no flag: it is legal under

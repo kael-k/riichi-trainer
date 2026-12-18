@@ -70,3 +70,5 @@ Vite transitive TypeScript loader (`jiti`); no new dependency is needed.
 ```sh
 node scripts/benchmark-heuristic-yakuless.cjs corpus.json [more-corpora.json ...]
 ```
+
+The historical audit was run before the [immediate riichi payout adjustment](./heuristic-riichi-payout.md). New runs can report different monetary bounds for the same public replay.
