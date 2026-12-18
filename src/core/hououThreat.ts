@@ -29,7 +29,7 @@ interface InferredThreat {
 
 // Uncalibrated starting assumptions, deliberately limited to multi-open hands. Turn increases
 // readiness; two calls on a quiet early table are not treated like a declaration. Dama with no
-// melds remains outside this inference. See docs/model/houou.md before tuning these.
+// melds remains outside this inference. See docs/model/heuristic.md before tuning these.
 const OPEN_READINESS = [
   { early: 0, late: 0 },
   { early: 0, late: 0 },

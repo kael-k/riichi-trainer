@@ -174,8 +174,8 @@ describe('formatStatsLines', () => {
       'en',
     )
     expect(lines).toEqual([
-      'Statistic (Points, what-if): EV -120 · best push 6p +180 · deal-in 5.4%',
-      'Houou (Points, what-if): EV +90 · deal-in 7.1%',
+      'Statistical (Points, what-if): EV -120 · best push 6p +180 · deal-in 5.4%',
+      'Heuristic (Points, what-if): EV +90 · deal-in 7.1%',
       'Riichi safety: Suji · safest Genbutsu',
     ])
   })
@@ -250,10 +250,10 @@ describe('formatStatsLines', () => {
       'en',
     )
     expect(lines).toEqual([
-      'Houou reference (assuming Placement): fold: discard 6s · best shortlisted push -0.11 vs fold -0.02',
-      'Houou read: East: 2 open melds; estimated tenpai 52% · possible Pinzu flush · 9p ron risk 3.7% · 6s ron risk 0.0% · estimated loss if ron: 7,800 points',
+      'Heuristic reference (assuming Placement): fold: discard 6s · best shortlisted push -0.11 vs fold -0.02',
+      'Heuristic read: East: 2 open melds; estimated tenpai 52% · possible Pinzu flush · 9p ron risk 3.7% · 6s ron risk 0.0% · estimated loss if ron: 7,800 points',
       'Raw tile efficiency: 9p: 1 shanten, 19 unseen improving copies',
-      'Statistic (Points, what-if): EV +500 · deal-in 0.0% · open threats not modeled',
+      'Statistical (Points, what-if): EV +500 · deal-in 0.0% · open threats not modeled',
     ])
   })
 
@@ -277,8 +277,8 @@ describe('formatStatsLines', () => {
       'en',
     )
     expect(lines).toEqual([
-      'Statistic (Points, what-if): EV +40',
-      'Houou (Points, what-if): no three-player data',
+      'Statistical (Points, what-if): EV +40',
+      'Heuristic (Points, what-if): no three-player data',
     ])
   })
 
@@ -316,8 +316,8 @@ describe('formatStatsLines', () => {
       'en',
     )
     expect(lines).toEqual([
-      'Statistic (Points, what-if): call +350 · pass +120',
-      'Houou (Points, what-if): call not priced · pass +120 · best Chi 6s 7s',
+      'Statistical (Points, what-if): call +350 · pass +120',
+      'Heuristic (Points, what-if): call not priced · pass +120 · best Chi 6s 7s',
     ])
   })
 })

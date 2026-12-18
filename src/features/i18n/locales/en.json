@@ -100,20 +100,21 @@
     },
     "evModelLabel": "EV model",
     "evModel": {
-      "statistical": "Statistic",
-      "houou": "Houou"
+      "statistical": "Statistical",
+      "houou": "Heuristic"
     },
     "modeBadge": {
       "ev": "EV — {{model}}"
     },
     "evChoice": {
       "statistical": "EV — statistical model",
-      "houou": "EV — Tenhou houou model"
+      "houou": "EV — heuristic model"
     },
     "evModelHint": {
-      "statistical": "Every price derived from the tiles nobody has seen. It prices opponents cheap, so it pushes where the measured model folds.",
-      "houou": "Every price measured over Tenhou houou games. Four-player only — there is no three-player data."
+      "statistical": "Derives its estimates from unseen tiles. It often pushes in spots where the heuristic model folds.",
+      "houou": "Uses visible clues and measurements from real games to assess threats and decide when to push or fold. Four-player games only."
     },
+    "evFourPlayerOnly": "The heuristic model is available for four-player games only.",
     "evObjectiveLabel": "Playing for",
     "evObjective": {
       "points": "Points",
@@ -671,13 +672,13 @@
       "shapeKan": "kan before replacement draw: {{count}}",
       "shapePass": "pass: {{count}}",
       "noOpenRisk": "open threats not modeled",
-      "openRead": "Houou read: {{wind}}",
+      "openRead": "Heuristic read: {{wind}}",
       "openEvidence": "{{melds}} open melds; estimated tenpai {{tenpai}}%",
       "openFlush": "possible {{suit}} flush",
       "openRisk": "{{tile}} ron risk {{risk}}%",
       "openLoss": "estimated loss if ron: {{points}} points",
-      "policyLive": "Houou bot ({{objective}})",
-      "policyReference": "Houou reference (assuming {{objective}})",
+      "policyLive": "Heuristic bot ({{objective}})",
+      "policyReference": "Heuristic reference (assuming {{objective}})",
       "policyPush": "push: discard {{tile}}",
       "policyFold": "fold: discard {{tile}}",
       "riichiOpportunity": "declaring riichi now adds {{value}} versus waiting",

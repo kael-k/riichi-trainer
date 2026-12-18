@@ -120,7 +120,7 @@ function MatchSetup({
   const [chooseSeats, setChooseSeats] = useState(false)
   const configured = resolveSeatConfig(seatConfig, players, 0, matchDefaultModes(players), false)
   // Use the same supported assignment in the picker and at Start, even when shuffling.
-  // Leave the stored selection alone so switching back to four players restores Houou.
+  // Leave the stored selection alone so switching back to four players restores the heuristic selection.
   const resolved = {
     ...configured,
     ev: configured.ev.map((ev) =>

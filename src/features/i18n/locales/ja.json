@@ -100,19 +100,20 @@
     "evModelLabel": "EVモデル",
     "evModel": {
       "statistical": "統計",
-      "houou": "鳳凰"
+      "houou": "ヒューリスティック"
     },
     "modeBadge": {
       "ev": "EV — {{model}}"
     },
     "evChoice": {
       "statistical": "EV — 統計モデル",
-      "houou": "EV — 天鳳鳳凰モデル"
+      "houou": "EV — ヒューリスティックモデル"
     },
     "evModelHint": {
-      "statistical": "すべての価格を見えていない牌から導きます。相手の手を安く見積もるため、統計モデルが引くところで押します。",
-      "houou": "すべての価格を天鳳鳳凰卓の統計から取ります。四人打ち専用——三人打ちのデータはありません。"
+      "statistical": "見えていない牌から見積もります。ヒューリスティックモデルが降りる場面でも、押すことがあります。",
+      "houou": "卓上で見える手がかりと実戦データを使って、相手の脅威を見積もり、押し引きを判断します。四人打ち専用です。"
     },
+    "evFourPlayerOnly": "ヒューリスティックモデルは四人打ち専用です。",
     "evObjectiveLabel": "目的",
     "evObjective": {
       "points": "点数",
@@ -566,13 +567,13 @@
       "shapeKan": "嶺上牌を引く前のカン：{{count}}",
       "shapePass": "スルー：{{count}}",
       "noOpenRisk": "鳴き手の危険度は評価対象外",
-      "openRead": "鳳凰の読み：{{wind}}",
+      "openRead": "ヒューリスティックの読み：{{wind}}",
       "openEvidence": "副露 {{melds}} 組・推定聴牌率 {{tenpai}}%",
       "openFlush": "{{suit}}の染め手の可能性",
       "openRisk": "{{tile}} 放銃リスク {{risk}}%",
       "openLoss": "放銃時の推定失点 {{points}} 点",
-      "policyLive": "鳳凰ボット（{{objective}}）",
-      "policyReference": "鳳凰の参考判断（{{objective}}を仮定）",
+      "policyLive": "ヒューリスティックAI（{{objective}}）",
+      "policyReference": "ヒューリスティックの参考判断（{{objective}}を仮定）",
       "policyPush": "押し：打 {{tile}}",
       "policyFold": "オリ：打 {{tile}}",
       "riichiOpportunity": "今すぐリーチする利点（見送りとの比較）：{{value}}",

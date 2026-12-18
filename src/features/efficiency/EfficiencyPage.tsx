@@ -118,7 +118,7 @@ export function EfficiencyPage() {
           </SettingRow>
           {EV_MODELS[efficiencySettings.evModel].unsupported(players === 3) && (
             <p className="text-sm text-amber-700 dark:text-amber-400">
-              {EV_MODELS[efficiencySettings.evModel].unsupported(players === 3)}
+              {t('seats.evFourPlayerOnly')}
             </p>
           )}
           <SettingRow label={t('evGrading.near')}>

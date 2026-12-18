@@ -224,7 +224,7 @@ export function SeatButton({
                     ev.model === 'houou' &&
                     EV_MODELS.houou.unsupported(players === 3) && (
                       <p className="text-sm text-amber-700 dark:text-amber-400">
-                        {EV_MODELS.houou.unsupported(players === 3)}
+                        {t('seats.evFourPlayerOnly')}
                       </p>
                     )}
                 </div>

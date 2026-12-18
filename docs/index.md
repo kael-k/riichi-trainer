@@ -18,8 +18,8 @@ where the app's own glossary links too.
   and expected score.
 - **[Push, fold, and everything in between](./model/push-fold.md)** — the identity both branches
   share, and every decision priced through it.
-- **[Where the measured numbers come from](./model/houou.md)** — the houou logs, the sample, and what
-  is missing from it.
+- **[The heuristic model](./model/heuristic.md)** — how it reads a table, where its numbers come from,
+  and what the sample is missing.
 - **[What the models get wrong](./model/limits.md)** — the stated boundaries of all of it.
 
 ## Every number is measured, derived, or stated
@@ -31,9 +31,9 @@ somebody chose.
 **Derived** means combinatorics over the tiles nobody has seen. It can be rebuilt from first
 principles by a reader with a pencil, and it depends on nothing but the board.
 
-**Measured** means extracted from real games — Tenhou houou logs, at a pinned commit, with the sample
-size shipped alongside the number so a thin cell can be recognised as thin.
-[How that extraction works](./model/houou.md).
+**Measured** means extracted from real games. The sample size ships alongside each estimate so
+readers can tell when it rests on very few examples.
+[Where the heuristic model gets its data](./model/heuristic.md).
 
 **Stated** means somebody chose it. There are very few, each is labelled as chosen in the code that
 holds it, and each says what argument it rests on. A stated constant is not a failure — some
@@ -48,9 +48,9 @@ is worth.
 
 ## The models may not borrow from each other
 
-There are two EV models. One derives every price from combinatorics; the other measures every price
-over houou logs. Each supplies the complete set — a wait prior, a deal-in cost, a give-up cost, a
-riichi uplift, a win value, and a declaration of which rulesets it may speak about.
+The statistical model derives its prices from combinatorics. The heuristic model combines measured
+data with rules of thumb for reading the table. Each supplies a wait prior, deal-in and fold costs,
+a riichi uplift, a win value, and a declaration of which rulesets it supports.
 
 **Neither may take a number from the other.** A measured fold price against a derived deal-in cost
 would be a third model that nobody chose, whose terms no longer decompose and whose disagreements
