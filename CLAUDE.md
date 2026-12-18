@@ -215,8 +215,8 @@ ruleset is being played, like `sanma`, so it defaults **on**.
 **Kyuushu kyuuhai.** Nine or more distinct terminals and honours on a seat's own first draw with
 nobody having melded.
 
-- **"First draw, uninterrupted" is `river.length === 0` plus no melds anywhere, never `turn ===
-1`.** A kita is not a call and does not disqualify.
+- **"First draw, uninterrupted" is `river.length === 0` plus no melds or Kita anywhere, never
+`turn === 1`.** Kita interrupts the opening even though it does not leave a meld.
 - **`beginTurn` asks after the tsumo check**: a dealt thirteen-orphan kokushi is nine distinct
   terminals and a completed hand at once, and the win outranks the abort.
 - `RoundState.ended` gains **`'abort'`**, not `'exhaustive'`: nobody is noten and nobody pays.

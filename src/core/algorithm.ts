@@ -188,7 +188,8 @@ export interface Algorithm {
  *  against. Shared by `efficiency` and `ev` — the EV version prices the dora against the tempo,
  *  and that is the EV seat's job, not this one's. */
 function pullsNorth(view: SeatView): boolean {
-  if (!view.sanma || view.hand.counts[NORTH] === 0) return false
+  if (!view.sanma || !hasLiveTileForMeld(view.wallLeft) || view.hand.counts[NORTH] === 0)
+    return false
   const ranked = evaluateDiscards(view.hand, view.seen, view.sanma)
   const north = ranked.find((o) => o.discard === NORTH)
   return north !== undefined && isBestDiscard(north, ranked[0])
@@ -293,7 +294,8 @@ export type EvTurnDecision = {
 /** Shared by the playing seat and replay review: the policy, not an exhaustive push-only ranking. */
 export function evTurnDecision(view: SeatView, opts = evOptions(view)): EvTurnDecision {
   if (view.riichi) {
-    if (view.sanma && view.drawn?.id === NORTH) return { action: { kind: 'kita' } }
+    if (view.sanma && hasLiveTileForMeld(view.wallLeft) && view.drawn?.id === NORTH)
+      return { action: { kind: 'kita' } }
     const tile = view.drawn?.id ?? lowestHeld(view.hand)
     return { action: { kind: 'discard', tile, fromDrawn: view.drawn !== undefined } }
   }

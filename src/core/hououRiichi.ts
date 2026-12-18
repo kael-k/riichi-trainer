@@ -35,7 +35,8 @@ export function hououDeclarationEdge(
   const share = ronPerOpponent(view.dealer)
   const pot = STICK * view.match.riichiSticks
   const furiten = view.furiten
-  const first = view.turn === 1 && !view.river.length && view.players.every((p) => !p.melds.length)
+  const first =
+    view.turn === 1 && !view.river.length && view.players.every((p) => !p.melds.length && !p.nuki)
   const melds = [...view.melds]
   const indicators = view.doraIndicators.map((t) => t.id)
   const outcomes = (declare: boolean, double: boolean) => {
