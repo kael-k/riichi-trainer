@@ -1285,6 +1285,18 @@ export function foldEv(view: SeatView, opts: EvOptions = {}): DiscardEv {
   const model = opts.model ?? STATISTICAL
   const value = valuer(view, model, opts.objective ?? 'points')
   const { board, threats, combined } = context(view, model)
+  // No future self-draw does not erase the discard we already owe. The last partial
+  // orbit has no later own throw to approximate, so use the same actual per-seat loss
+  // as reviewed fold candidates. A 13-tile pass or declaration owes no discard now.
+  if (
+    model.name === 'houou' &&
+    !view.sanma &&
+    board.drawsLeft === 0 &&
+    threats.length > 0 &&
+    tileCount(view.hand) % 3 === 2
+  ) {
+    return foldRanking(view, opts)[0]
+  }
   // the tile it throws *now* is still the safest one in hand: the sequence above says what the
   // rest of the fold costs, not which tile leads it
   const safest = heldTiles(view).sort(
