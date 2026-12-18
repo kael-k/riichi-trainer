@@ -48,6 +48,7 @@ export type YakulessClaimReport =
       seat: number
       offered: ParsedTile
       wallLeft: number
+      exhaustivePlacement: { noten: Interval; tenpai: Interval }
       pass: Branch
       cuts: (Branch & {
         call: Call
@@ -197,7 +198,16 @@ export function heuristicYakulessCallOf(
     ]
   })
   return cuts.length > 0
-    ? { supported: true, from, seat, offered: source.tile, wallLeft, pass, cuts }
+    ? {
+        supported: true,
+        from,
+        seat,
+        offered: source.tile,
+        wallLeft,
+        exhaustivePlacement: { noten: bounds[0].placement, tenpai: bounds[1].placement },
+        pass,
+        cuts,
+      }
     : reject('unreplayable-offer')
 }
 
