@@ -3,6 +3,7 @@ import { decodeLog } from './actionLog'
 import { evTurnDecision, type SeatView } from './algorithm'
 import { foldEv, foldRanking } from './ev'
 import { HOUOU, STATISTICAL } from './evModel'
+import { heuristicShadowOf } from './heuristicShadow'
 import { createMatch } from './match'
 import { createRound, finishTurn, seatView } from './round'
 import { actionStats, replayTo } from './table'
@@ -61,6 +62,36 @@ describe('Houou folding a discard that is already owed', () => {
     })
     finishTurn(core.round, core.options)
     expect(core.round.log[at]).toMatchObject({ kind: 'discard', seat, tile: { id: SOUTH } })
+  })
+
+  it('keeps actual payee risk at step zero even with no live draw left', () => {
+    const { hand, view } = lastDiscard()
+    const job = { round: hand, rules, at }
+    const shadow = heuristicShadowOf(job)
+    if (!shadow.supported) throw new Error(shadow.reason)
+    expect(shadow.clock).toEqual([{ step: 0, seat, phase: 'owed-discard' }])
+    const events = shadow.scenarios['no-release']
+    const danger = foldRanking(view, opts).find((row) => row.tile === FOUR_PIN)!.dealIn
+    expect(events).toEqual([
+      expect.objectContaining({
+        kind: 'immediate-deal-in',
+        winner: 1,
+        from: seat,
+        probability: danger,
+      }),
+      { kind: 'exhaustive-tenpai-unknown', step: 0, probability: 1 - danger },
+    ])
+    expect(shadow.scenarios['full-tsumogiri']).toEqual(events)
+    const earlier = heuristicShadowOf({ ...job, at: 73 })
+    if (!earlier.supported) throw new Error(earlier.reason)
+    expect(earlier.clock).toHaveLength(5)
+    expect(earlier.scenarios['no-release'][0]).toMatchObject({
+      kind: 'immediate-deal-in',
+      step: 0,
+      from: seat,
+    })
+    const paid = earlier.scenarios['no-release'].filter((e) => e.kind === 'immediate-deal-in')
+    expect(paid.reduce((sum, e) => sum + e.probability, 0)).toBeCloseTo(0.0045975, 7)
   })
 
   it('keeps all legal after-call cuts in scope even when no new physical tile was drawn', () => {
