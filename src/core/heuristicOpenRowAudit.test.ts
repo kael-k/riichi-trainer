@@ -12,20 +12,9 @@ import { replayTo, type RecordedRound } from './table'
 import { importTenhou } from './tenhouImport'
 import example from './testdata/houou-open-read.json'
 
-type Public = Pick<SeatView, 'seat' | 'players' | 'discardHistory' | 'sanma'>
+import { openRowEvidence } from './reviewOpenRow'
 
-function openRead(view: Public, seat: number) {
-  if (view.sanma || seat === view.seat || !view.discardHistory) return null
-  const player = view.players[seat]
-  // Include daiminkan/added kan (both represented by one minkan), not concealed kan.
-  const melds = player.melds.filter((m) => m.kind !== 'ankan').length
-  if (player.riichi || !melds) return null
-  // The current, not upcoming, row of the opponent's own completed discards. Called-away
-  // discards can cross a boundary; never guess from the remaining tiles in their river.
-  const discards = view.discardHistory.filter((d) => d.seat === seat).length
-  const row = discards <= 6 ? 1 : discards <= 12 ? 2 : 3
-  return { row, discards, melds, flagged: melds >= 4 - row }
-}
+type Public = Pick<SeatView, 'seat' | 'players' | 'discardHistory' | 'sanma'>
 
 it('uses opponent discard history, counts open sets once, and abstains outside yonma open hands', () => {
   const tile = { id: 0, red: false }
@@ -44,22 +33,25 @@ it('uses opponent discard history, counts open sets once, and abstains outside y
     sanma: false,
     discardHistory: Array.from({ length: n + 15 }, (_, i) => ({ seat: i < n ? 1 : 0, tile })),
   })
-  expect(openRead(view(['pon', 'minkan'], 6), 1)).toMatchObject({ row: 1, flagged: false })
-  expect(openRead(view(['chi', 'pon', 'minkan'], 6), 1)).toMatchObject({ row: 1, flagged: true })
-  expect(openRead(view(['minkan', 'chi'], 7), 1)).toMatchObject({ row: 2, flagged: true })
-  expect(openRead(view(['ankan', 'minkan'], 12), 1)).toMatchObject({
+  expect(openRowEvidence(view(['pon', 'minkan'], 6), 1)).toMatchObject({ row: 1, flagged: false })
+  expect(openRowEvidence(view(['chi', 'pon', 'minkan'], 6), 1)).toMatchObject({
+    row: 1,
+    flagged: true,
+  })
+  expect(openRowEvidence(view(['minkan', 'chi'], 7), 1)).toMatchObject({ row: 2, flagged: true })
+  expect(openRowEvidence(view(['ankan', 'minkan'], 12), 1)).toMatchObject({
     row: 2,
     melds: 1,
     flagged: false,
   })
   const one = view(['minkan'], 13)
-  expect(openRead(one, 1)).toMatchObject({ row: 3, discards: 13, melds: 1, flagged: true })
-  expect(openRead({ ...one, discardHistory: undefined }, 1)).toBeNull()
-  expect(openRead({ ...one, sanma: true }, 1)).toBeNull()
-  expect(openRead({ ...one, seat: 1 }, 1)).toBeNull()
-  expect(openRead(view(['ankan'], 16), 1)).toBeNull()
+  expect(openRowEvidence(one, 1)).toMatchObject({ row: 3, discards: 13, melds: 1, flagged: true })
+  expect(openRowEvidence({ ...one, discardHistory: undefined }, 1)).toBeNull()
+  expect(openRowEvidence({ ...one, sanma: true }, 1)).toBeNull()
+  expect(openRowEvidence({ ...one, seat: 1 }, 1)).toBeNull()
+  expect(openRowEvidence(view(['ankan'], 16), 1)).toBeNull()
   expect(
-    openRead({ ...one, players: one.players.map((p) => ({ ...p, riichi: true })) }, 1),
+    openRowEvidence({ ...one, players: one.players.map((p) => ({ ...p, riichi: true })) }, 1),
   ).toBeNull()
 })
 
@@ -110,7 +102,7 @@ function sample(boards: Frozen[]) {
           riichi++
           continue
         }
-        const prediction = openRead(view, seat)
+        const prediction = openRowEvidence(view, seat)
         if (!prediction) {
           closed++
           continue

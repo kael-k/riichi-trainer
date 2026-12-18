@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { importTenhou } from '../core/tenhouImport'
 import convlog from '../core/testdata/convlog.json'
+import openReadFixture from '../core/testdata/houou-open-read.json'
 import '../features/i18n'
 import { useLog, type LogDetail, type LogEntry } from '../store/log'
 import { LogList } from './LogList'
@@ -214,6 +215,28 @@ describe('LogList seat filter', () => {
 
 describe('LogList stats lines', () => {
   beforeEach(() => useLog.setState({ entries: [] }))
+
+  it('shows the imported-replay open-hand watch without assigning it a ron risk', async () => {
+    const imported = importTenhou(openReadFixture)
+    if ('error' in imported) throw new Error(imported.error)
+    const {
+      rules,
+      rounds: [round],
+    } = imported.game
+    renderEntry({
+      key: 'log.match.discard',
+      params: { turn: 14, wind: 'N', tile: '3m' },
+      seat: 1,
+      stats: { round, rules, at: 53, importedReplay: true },
+    })
+
+    const watch = await screen.findByText(/^Open-hand watch: South:/)
+    expect(watch.textContent).toContain('1 open meld')
+    expect(watch.textContent).toContain('Discard row 3 threshold met')
+    expect(watch.textContent).toContain('Possible tenpai, not priced into EV')
+    expect(watch.textContent).not.toMatch(/%|ron risk/)
+    expect(screen.getByText(/Heuristic read: East:/)).toBeTruthy()
+  })
 
   it('prices a row with a job and draws a line per model, plus the heuristic into a riichi', async () => {
     const imported = importTenhou(convlog)

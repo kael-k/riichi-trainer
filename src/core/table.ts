@@ -1,5 +1,6 @@
 import { evTurnDecision, type EvTurnDecision } from './algorithm'
 import { daisangenFeeds, type DaisangenFeed } from './reviewDaisangen'
+import { openRowEvidence, type OpenRowEvidence } from './reviewOpenRow'
 import { callShape, discardShape, type CallShape, type DiscardShape } from './reviewShape'
 import { inferHououThreats, type HououOpenContext } from './hououThreat'
 import type { Meld } from './agari'
@@ -507,6 +508,8 @@ export interface ReviewOpenRead {
   /** Position relative to this hand's dealer (0 = East), not the seat in East 1. */
   wind: number
   evidence: HououOpenContext
+  /** Present only when the public discard-row threshold also flags. */
+  rowWatch?: OpenRowEvidence['row']
   /** Point-priced immediate ron term, not placement EV. Zero where that seat has no share. */
   recorded?: { tile: TileId; risk: number }
   recommended?: { tile: TileId; risk: number }
@@ -515,6 +518,8 @@ export interface ReviewOpenRead {
 
 interface PolicyHead {
   openReads?: ReviewOpenRead[]
+  /** Threshold matches for seats not already priced as inferred open threats. */
+  openWatches?: { seat: number; wind: number; row: OpenRowEvidence['row']; melds: number }[]
   objective: EvObjective
   source: 'live' | 'reference'
 }
@@ -579,12 +584,28 @@ export function actionStats(job: StatsJob): ActionStats | null {
   }) as typeof view
 
   if (supported) {
-    const reads = inferHououThreats(policyView).map(({ view: opponent, open }) => ({
-      seat: opponent.seat,
-      wind: (opponent.seat - view.match.dealer + 4) % 4,
-      evidence: open,
-    }))
+    const wind = (opponent: number) => (opponent - view.match.dealer + 4) % 4
+    const reads: ReviewOpenRead[] = inferHououThreats(policyView).map(
+      ({ view: opponent, open }) => ({
+        seat: opponent.seat,
+        wind: wind(opponent.seat),
+        evidence: open,
+      }),
+    )
     if (reads.length) policyHead.openReads = reads
+    for (const opponent of view.players.keys()) {
+      const watch = openRowEvidence(view, opponent)
+      if (!watch?.flagged) continue
+      const read = reads.find((r) => r.seat === opponent)
+      if (read) read.rowWatch = watch.row
+      else
+        (policyHead.openWatches ??= []).push({
+          seat: opponent,
+          wind: wind(opponent),
+          row: watch.row,
+          melds: watch.melds,
+        })
+    }
   }
 
   const price = <T>(rank: (opts: EvOptions) => T) =>

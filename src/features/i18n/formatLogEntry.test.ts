@@ -284,6 +284,39 @@ describe('formatStatsLines', () => {
     ])
   })
 
+  it('explains an unpriced watch without adding any risk to the Statistical line', () => {
+    const stats = {
+      kind: 'discard' as const,
+      models: [
+        {
+          model: 'statistical' as const,
+          objective: 'points' as const,
+          unsupported: false as const,
+          chosen: priced(PIN + 8, 500),
+          best: priced(PIN + 8, 500),
+        },
+      ],
+      policy: {
+        kind: 'turn' as const,
+        objective: 'placement' as const,
+        source: 'reference' as const,
+        decision: { action: { kind: 'discard' as const, tile: PIN + 8, fromDrawn: false } },
+        openWatches: [{ seat: 3, wind: 1, row: 3 as const, melds: 1 }],
+      },
+    }
+    expect(formatStatsLines(stats, discard, t, 'en').slice(1)).toEqual([
+      'Open-hand watch: South: 1 open meld · Discard row 3 threshold met · Possible tenpai, not priced into EV',
+      'Statistical (Points, what-if): EV +500',
+    ])
+    const english = formatStatsLines(stats, discard, t, 'en')[1]
+    for (const lng of ['it', 'ja', 'zh']) {
+      const translated = formatStatsLines(stats, discard, i18n.getFixedT(lng), lng)[1]
+      expect(translated).not.toBe(english)
+      expect(translated).not.toMatch(/log\.stats|Open-hand watch|not priced into EV|\{\{/)
+      expect(translated).toContain('3')
+    }
+  })
+
   it('leaves out deal-in and the tier with nobody in riichi, and never borrows a model', () => {
     const lines = formatStatsLines(
       {
