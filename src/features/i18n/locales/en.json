@@ -111,7 +111,7 @@
       "houou": "EV — heuristic model"
     },
     "evModelHint": {
-      "statistical": "Every price derived from the tiles nobody has seen. It prices opponents cheap, so it pushes where the measured model folds.",
+      "statistical": "Derives its estimates from unseen tiles. It often pushes in spots where the heuristic model folds.",
       "houou": "Uses visible clues and measurements from real games to assess threats and decide when to push or fold. Four-player games only."
     },
     "evFourPlayerOnly": "The heuristic model is available for four-player games only.",

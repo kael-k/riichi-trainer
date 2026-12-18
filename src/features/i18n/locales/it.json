@@ -111,7 +111,7 @@
       "houou": "EV — modello euristico"
     },
     "evModelHint": {
-      "statistical": "Ogni prezzo dedotto dalle tessere che nessuno ha visto. Valuta poco le mani avversarie, quindi spinge dove il modello misurato si ritira.",
+      "statistical": "Ricava le stime dalle tessere non visibili. Spesso continua ad attaccare quando il modello euristico si difende.",
       "houou": "Usa gli indizi visibili e i dati di partite reali per valutare le minacce e decidere quando attaccare o difendersi. Solo per partite a quattro."
     },
     "evFourPlayerOnly": "Il modello euristico è disponibile solo nelle partite a quattro giocatori.",
