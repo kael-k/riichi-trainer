@@ -1,0 +1,187 @@
+# The heuristic model
+
+The statistical model derives its estimates from the tiles nobody has seen. The heuristic model
+combines measurements from real games with rules of thumb for reading public clues such as melds
+and discards. This page explains where the numbers come from, how the model reads the table,
+and where the estimates are too thin to rely on.
+
+## The source
+
+Five CSV files from [`chienshyong/houou-statistics`](https://github.com/chienshyong/houou-statistics),
+pinned at commit `80dc535dc7eab1a0faf18a2fbcfe72db2067976a` (2023-11-25), itself forked from
+[`Euophrys/houou-analysis`](https://github.com/Euophrys/houou-analysis) (MIT).
+
+The underlying games are Tenhou **houou** four-player hanchan — the top public lobby — from 2016 to 2020.
+
+| File                   | Becomes                           | Carries                                                   |
+| ---------------------- | --------------------------------- | --------------------------------------------------------- |
+| `WaitDistribution.csv` | `HOUOU_PRIOR`, `HOUOU_OPEN_PRIOR` | which wait shape a tenpai hand ended on                   |
+| `DorasobaDanger.csv`   | the per-rank wait check           | how often a riichi waits on some tile of each rank        |
+| `BetaoirCost.csv`      | `HOUOU_FOLD_COST`                 | what giving up on a hand costs, by turn and matchup       |
+| `HandScore.csv`        | `HOUOU_HAND_SCORE`                | what a riichi hand pays when it wins, by declaration turn |
+| `Variance.csv`         | `HOUOU_SWING`                     | how much a seat's score still has left to move            |
+
+`npm run build-ev-models` fetches those five at the pinned commit and writes `src/core/hououPrior.ts`.
+That output is **committed**, so the script only runs when the pin moves, and the generated file
+carries its own source URLs, commit, retrieval date and sample counts in its header.
+
+### Why the CSVs and not the logs
+
+Upstream's own pipeline is a merged log database (`es4p.db`, roughly 8 GB across five yearly files)
+which its Python analyzers read to print the aggregates in `results/*.csv`. The CSVs are therefore
+the _finished measurement_; re-running the analyzers over the database would reproduce numbers that
+are already published.
+
+The database is worth fetching for exactly one kind of work — backtesting this project's own model
+against real decision points — and that is a session of its own, not a build step.
+
+### Licence
+
+The CSVs are aggregate measured facts rather than copyrightable expression, and no upstream code is
+copied into this repository. Upstream states it is forked from a project carrying an MIT licence.
+The generated file records both repositories, the pinned commit and the retrieval date.
+
+## The sample, and what is missing from it
+
+**142,461 riichi tenpai hands** (and 182,490 open ones). That is not the whole 893,440-game database
+— upstream's analyzers cap how many logs they read.
+
+Of those, **137,567 hands had a wait the analyzer could enumerate** and **4,894 did not**. That gap
+is not noise, it is a category: the analyzer buckets anything complicated as a complex wait and never
+breaks it down. Kokushi is one of them.
+
+Which is why kokushi's share is the **one stated constant** in the whole deal-in model. It cannot be
+read off this data, so it is chosen and labelled as chosen rather than being quietly derived from
+something that does not contain it.
+
+## The indexing convention, and three caveats it carries
+
+Rows are ranks, and each shape is indexed by the **lowest tile it waits on**. So ryanmen entries are
+nonzero only at ranks 1–6, sanmenchan only at 1–3, penchan only at 3 and 7, kanchan at 2–8. Index 0
+is honours; counts are aggregated across the three numbered suits, so a bucket is divided by the
+number of hypotheses sharing it.
+
+Confirmed against the analyzer source, along with three things that convention drags in:
+
+- **The ryanmen/shanpon split is an ukeire threshold, not a shape test.** A true ryanmen with four or
+  more of its copies already visible lands in the shanpon matrix, so the prior misclassifies a little
+  at high visibility.
+- **Honour tanki is bucketed by copies visible across all four rivers**, not the threat's own — so
+  that per-rank table already integrates a visibility signal.
+- **Shanpon is a 10×10 wait-pair matrix.** It has to be summed, not read as a column — and it is kept
+  as a matrix rather than marginalised, because
+  [collapsing it loses the wait width](./danger.md#ceilings).
+
+## What a chi or pon leaves behind
+
+The heuristic model compares passing with the hand _after_ each candidate call and obligatory discard. A
+spare honour does not disqualify open tanyao if that honour can be the discard. At tenpai,
+The heuristic model checks unseen completing tiles with the scorer, so an open ittsuu can qualify even
+though there is no ittsuu column in the measured table. Dora alone cannot qualify a wait.
+This tests for an ordinary winning draw, not permission to ron: furiten and a yaku that only
+scores on tsumo still matter. Away from tenpai the yaku routes are estimates, but a chi
+can never count as a route to toitoi. These checks select offensive candidates; the live
+decision can still pass, or fold rather than push. The statistical model keeps its original
+screen.
+
+For chi and pon, the heuristic model uses the same offensive discard candidates before and after the call.
+When passing and at least one yaku-bearing post-call discard are both within the exact
+search horizon, it leaves out cuts that would require the collapsed fallback. On a recorded
+board the fallback had favored breaking a 2-shanten hand to 3-shanten after calling; pricing
+both exactly confirmed passing was better. If the pass or all post-call cuts are beyond the
+search limit, the fallback choices remain available. This does not restrict folding, exhaustive
+review, or ordinary draw turns.
+
+On a quiet four-player board, the heuristic model also counts who gets the last partial turn around the table.
+With five live tiles and a discard from your left, passing gives you draws 1 and 5; chi or pon
+makes you discard without drawing and leaves only draw 4. Against the player to your right,
+passing gives you draw 3, so there is no lost draw in that example. This assumes no further
+calls or early end. If any declared or inferred open threat is priced, the heuristic model keeps the old
+horizon on **both** branches: one more draw also means different exposure to the opponents.
+An available daiminkan also leaves the entire comparison unchanged: the replacement draw,
+dead-wall replenishment and exposure from opening the hand need separate treatment. The
+statistical model is unchanged.
+
+When a public discard is a red five, the heuristic model includes that known dora in the hypothetical meld, just
+as in the real call. This can change the exact scored outcomes for the call, not the pass. Statistical
+call prices still use only the tile kind for the offer.
+
+## What the numbers are checked against
+
+The strongest check is free, and it caught a real modelling error before anything shipped.
+
+Because a ryanmen waits on two kinds and a sanmenchan on three, summing the deal-in probability over
+every tile does not give 1 — it gives the **expected number of wait kinds**. The source file states
+its own answer for that: **1.7823**. The model has to reproduce it with nothing visible.
+
+An early build came out at 2.25, which is what exposed
+[the availability double-count](./danger.md#availability-enters-as-a-ratio-never-as-an-absolute). A
+later question — whether shanpon could be flattened to one wait per rank — was settled the same way:
+flattening gives 1.61 against a true 1.78, so the matrix stays.
+
+The same fact appears in the file in a second unit, a mean ukeire of 6.41 **tiles**, which is the
+same 1.78 kinds at about 3.6 unseen copies each.
+
+## Reading the tables honestly
+
+**Check the sample counts.** They are shipped alongside every measured cell precisely so they can be
+checked. Some cells are tiny — one turn-4 dealer-versus-three-threats cell rests on **two hands** —
+and a thin cell steps to the nearest turn that is not thin rather than being believed.
+
+**The fold cost is not the whole fold price.** The measurement excludes every seat that dealt in, so
+what the table holds is opponents' tsumo payments plus the noten penalty and nothing else. The
+deal-in term is added on top, per turn, against the tile actually being thrown. Adding it twice is
+the easiest mistake the interface invites.
+
+**The hand-score table excludes riichi and honba sticks and excludes yakuman**, upstream, and
+_includes_ ura and dora — because these are real wins off real logs rather than shapes priced by a
+scorer. Its `ron` figure is what the discarder pays; its `tsumo` figure is the winner's whole take
+before the three-way split.
+
+**The swing table is the placement input.** Mean and standard deviation of "final score minus score
+right now", indexed by current rank and by which round it is. Read a row as: a second-place seat in
+East 2 finishes within about this much of where it stands.
+
+## Two stated ceilings
+
+**The tables cannot follow this app's ruleset switches.** They were measured over Tenhou, which plays
+neither kiriage mangan nor conditions on kan dora. Threading those flags into the measured model
+would change nothing, so they are stated as limits rather than plumbed.
+
+## Public reads on open hands
+
+The heuristic model now treats some undeclared open hands as potential threats. It requires at least two open
+melds and enough progression, or three or more fixed groups with at least two of them open.
+The readiness estimate increases with turn and fixed groups but does not assert tenpai. Early
+two-meld hands need visible yakuhai or flush evidence to enter sooner. Closed dama and one-call
+hands are not inferred in this version.
+
+The measured open wait prior is conditional on tenpai. The heuristic model multiplies it by the readiness
+estimate, and favours suit-compatible wait shapes when the melds fit together and the opponent's
+river disproportionately sheds the other two suits. Honour melds rule out chinitsu, not honitsu;
+the non-flush explanation retains weight. An opponent's own discards, including called-away
+tiles, still rule out ron. Another player's earlier discard does not become permanent genbutsu
+against an open hand whose waits can change. No opponent concealed tiles are consulted.
+
+The heuristic model prices the loss with the measured open yaku columns, blending a baseline with plausible
+flush values, and uses visible yaku and dora as a minimum rather than adding them again. It does
+not reuse the riichi-only betaori cost for an inferred open hand. These readiness and suit weights
+are heuristic starting points, not measured posterior probabilities. Validate them on held-out
+four-player logs; disagreement with a reviewer can identify positions to inspect, not calibrate
+a probability. The statistical model and its threat assumptions are unchanged.
+
+## Declaring now, not just reaching tenpai
+
+A closed hand's discard ranking can pass up a two-sided wait before the seat ever gets asked
+whether to declare riichi. Its underlying draw search prices self-draws without a declaration.
+The heuristic model therefore compares declaring immediately with the better of (a) staying dama, and
+(b) reaching the next discard with the _same_ wait and declaring then, if the wall still
+allows it. Giving a slower hand the same future wait is deliberately generous. Only the
+positive difference belongs to the immediate opportunity. The model does **not** add the
+entire value of a riichi hand on top of the draw forecast.
+
+The declaration tile must survive first. The comparison prices the stick, ron eligibility
+including discard furiten, seen tiles and locked future discards. A delayed declaration
+cannot collect double riichi. Points or placement use the same currency as the discard.
+All three branches hold the board fixed; this is not an estimate of a particular opponent's
+response to riichi. It does not force taking tenpai or change the statistical model.

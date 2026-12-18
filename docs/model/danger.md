@@ -95,7 +95,7 @@ three, so enumerating by wait would count the same hand repeatedly.
 
 Because the events overlap, `Σ_t P(deal in with t)` is **not** 1. It is the expected number of wait
 _kinds_, which turns out to be the model's strongest free validation check — see
-[the houou model](./houou.md#what-the-numbers-are-checked-against).
+[the heuristic model](./heuristic.md#what-the-numbers-are-checked-against).
 
 **Kokushi is one thirteen-sided hypothesis, not thirteen single-wait ones.** That is what a kokushi
 tenpai actually is, and it gets the furiten behaviour right for nothing: any terminal or honour in
@@ -168,7 +168,7 @@ The deal-in model takes its shape frequencies from one of two priors, and which 
 always stated.
 
 **`HOUOU_PRIOR` is measured** — extracted from Tenhou houou logs. Where those numbers come from,
-what the sample is, and what it does not cover is [its own page](./houou.md).
+what the sample is, and what it does not cover is [its own page](./heuristic.md).
 
 **`UNIFORM_PRIOR` is derived, with one stated exception.** It uses no measurements: availability
 does all the quantitative work, so a reader can rebuild every number from first principles. But it

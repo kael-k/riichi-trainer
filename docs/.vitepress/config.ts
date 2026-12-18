@@ -31,7 +31,7 @@ export default defineConfig({
           { text: 'Danger', link: '/model/danger' },
           { text: 'Win probability', link: '/model/win-probability' },
           { text: 'Push and fold', link: '/model/push-fold' },
-          { text: 'The houou model', link: '/model/houou' },
+          { text: 'The heuristic model', link: '/model/heuristic' },
           { text: 'Limits', link: '/model/limits' },
         ],
       },

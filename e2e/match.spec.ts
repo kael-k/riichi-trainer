@@ -53,10 +53,10 @@ test('a loaded game steps forward, its log growing and priced', async ({ page })
   const log = page.getByTestId('session-panel').or(page.getByTestId('log-drawer'))
   await expect(log.getByText(/discarded/).first()).toBeVisible()
   // the watched seat's first free discard, priced under both models (up to ~2 s a row, queued)
-  await expect(log.getByText(/^Statistic \(/).first()).toBeVisible({ timeout: 60_000 })
-  await expect(log.getByText(/^Houou \(/).first()).toBeVisible({ timeout: 60_000 })
+  await expect(log.getByText(/^Statistical \(/).first()).toBeVisible({ timeout: 60_000 })
+  await expect(log.getByText(/^Heuristic \(/).first()).toBeVisible({ timeout: 60_000 })
 
-  await expect(log.getByText(/^Houou reference \(assuming Placement\):/).first()).toBeVisible({
+  await expect(log.getByText(/^Heuristic reference \(assuming Placement\):/).first()).toBeVisible({
     timeout: 60_000,
   })
 
@@ -74,7 +74,7 @@ test('H4 explains the open dealer read in the real review worker', async ({ page
     await page.getByRole('button', { name: 'Show log' }).click()
   }
   const log = page.getByTestId('session-panel').or(page.getByTestId('log-drawer'))
-  const read = log.getByText(/^Houou read: East: 2 open melds/).first()
+  const read = log.getByText(/^Heuristic read: East: 2 open melds/).first()
   await expect(read).toBeVisible({ timeout: 60_000 })
   await expect(read).toContainText('possible Pinzu flush')
   await expect(read).toContainText('estimated loss if ron')
@@ -82,7 +82,7 @@ test('H4 explains the open dealer read in the real review worker', async ({ page
     log.getByText(/^Raw tile efficiency:.*19 unseen improving copies/).first(),
   ).toBeVisible()
   await expect(
-    log.getByText(/^Statistic .*deal-in 0.0% · open threats not modeled/).first(),
+    log.getByText(/^Statistical .*deal-in 0.0% · open threats not modeled/).first(),
   ).toBeVisible()
 })
 

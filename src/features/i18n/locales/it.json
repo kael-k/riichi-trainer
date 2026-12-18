@@ -101,19 +101,20 @@
     "evModelLabel": "Modello EV",
     "evModel": {
       "statistical": "Statistico",
-      "houou": "Houou"
+      "houou": "Euristico"
     },
     "modeBadge": {
       "ev": "EV — {{model}}"
     },
     "evChoice": {
       "statistical": "EV — modello statistico",
-      "houou": "EV — modello Houou di Tenhou"
+      "houou": "EV — modello euristico"
     },
     "evModelHint": {
       "statistical": "Ogni prezzo dedotto dalle tessere che nessuno ha visto. Valuta poco le mani avversarie, quindi spinge dove il modello misurato si ritira.",
-      "houou": "Ogni prezzo misurato su partite houou di Tenhou. Solo a quattro giocatori — non esistono dati a tre."
+      "houou": "Usa gli indizi visibili e i dati di partite reali per valutare le minacce e decidere quando attaccare o difendersi. Solo per partite a quattro."
     },
+    "evFourPlayerOnly": "Il modello euristico è disponibile solo nelle partite a quattro giocatori.",
     "evObjectiveLabel": "Obiettivo",
     "evObjective": {
       "points": "Punti",
@@ -671,13 +672,13 @@
       "shapeKan": "kan prima della pesca di sostituzione: {{count}}",
       "shapePass": "passa: {{count}}",
       "noOpenRisk": "le minacce aperte non sono modellate",
-      "openRead": "Lettura Houou: {{wind}}",
+      "openRead": "Lettura del modello euristico: {{wind}}",
       "openEvidence": "{{melds}} gruppi aperti; tenpai stimato {{tenpai}}%",
       "openFlush": "possibile mano di {{suit}}",
       "openRisk": "{{tile}} rischio di ron {{risk}}%",
       "openLoss": "perdita stimata in caso di ron: {{points}} punti",
-      "policyLive": "Bot Houou ({{objective}})",
-      "policyReference": "Confronto Houou (ipotizzando {{objective}})",
+      "policyLive": "Bot euristico ({{objective}})",
+      "policyReference": "Confronto euristico (ipotizzando {{objective}})",
       "policyPush": "attacca: scarta {{tile}}",
       "policyFold": "difenditi: scarta {{tile}}",
       "riichiOpportunity": "dichiarare riichi ora vale {{value}} rispetto ad aspettare",

@@ -100,19 +100,20 @@
     "evModelLabel": "EV模型",
     "evModel": {
       "statistical": "统计",
-      "houou": "凤凰"
+      "houou": "启发式"
     },
     "modeBadge": {
       "ev": "EV — {{model}}"
     },
     "evChoice": {
       "statistical": "EV — 统计模型",
-      "houou": "EV — 天凤凤凰模型"
+      "houou": "EV — 启发式模型"
     },
     "evModelHint": {
       "statistical": "所有数值都由未见牌推导而来。它把对手的手牌估得偏低,因此在统计模型选择退的地方它会推。",
-      "houou": "所有数值都取自天凤凤凰桌的统计。仅限四人打——没有三人打的数据。"
+      "houou": "利用牌桌上可见的线索和实战数据判断对手的威胁，决定进攻还是防守。仅适用于四人麻将。"
     },
+    "evFourPlayerOnly": "启发式模型仅适用于四人麻将。",
     "evObjectiveLabel": "目标",
     "evObjective": {
       "points": "点数",
@@ -566,13 +567,13 @@
       "shapeKan": "杠后摸岭上牌前：{{count}}",
       "shapePass": "不鸣牌：{{count}}",
       "noOpenRisk": "不估算副露威胁",
-      "openRead": "凤凰读牌：{{wind}}",
+      "openRead": "启发式读牌：{{wind}}",
       "openEvidence": "{{melds}} 组副露；估计听牌率 {{tenpai}}%",
       "openFlush": "可能是{{suit}}染手",
       "openRisk": "{{tile}} 放铳风险 {{risk}}%",
       "openLoss": "若放铳，预计损失 {{points}} 点",
-      "policyLive": "凤凰机器人（{{objective}}）",
-      "policyReference": "凤凰参考决策（假设目标：{{objective}}）",
+      "policyLive": "启发式 AI（{{objective}}）",
+      "policyReference": "启发式参考决策（假设目标：{{objective}}）",
       "policyPush": "进攻：打 {{tile}}",
       "policyFold": "弃和：打 {{tile}}",
       "riichiOpportunity": "现在立直相对暂缓的收益：{{value}}",

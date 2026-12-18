@@ -48,11 +48,11 @@ Each line expands into its own terms, down to the individual wait hypotheses the
 summed from, and that is why both layers underneath were built term-first rather than number-first.
 `/match`'s log shows the totals under each discard, once per model.
 These **points what-ifs** price every held discard as a push. They are not the playing bot's
-recommendation. A separate Houou policy line shows its actual shortlist-versus-fold decision
-under the live Houou seat's objective, or, on an imported game or another player's turn, a
+recommendation. A separate heuristic policy line shows its actual shortlist-versus-fold decision
+under the live heuristic seat's objective, or, on an imported game or another player's turn, a
 reference decision explicitly assuming placement. On a recorded meld it compares the best
 qualifying call with passing; a tie passes. A Tenhou log does not tell us which bot played
-or which unrecorded call offers it considered. No Houou recommendation is shown for sanma.
+or which unrecorded call offers it considered. No heuristic recommendation is shown for sanma.
 Alongside these model choices, **raw tile efficiency** compares the logged discard to the
 best legal shape, or the best legal discard after a recorded chi/pon to passing. A daiminkan
 is shown before its unknown replacement draw. Shanten and unseen improving copies use the
@@ -61,7 +61,7 @@ wall or that an open hand has a yaku. Neither shape nor the statistical model in
 
 For inferred open threats, the review names the opponent by wind, the observed meld count,
 any possible flush and estimated tenpai. For a discard, compare the estimated immediate ron
-risk on the tile played and on the Houou recommendation; under overlapping threats these are
+risk on the tile played and on the heuristic recommendation; under overlapping threats these are
 the shares attributed to each opponent, not independent probabilities. Loss if ron is a
 points estimate, even if the policy optimises placement. These are assumptions from public
 information, not knowledge of the opponent's tiles.
@@ -95,7 +95,7 @@ when the wall runs out, and then it collects rather than pays.
 So the push branch carries a `tenpai` term the fold branch does not have: the probability of ending
 tenpai without having won, valued at **twice** the noten penalty — the payment not made plus the
 payment received — and discounted by the modeled chance that the opponents have not won by tsumo.
-Houou also discounts this positive credit
+The heuristic model also discounts this positive credit
 by the chance of surviving the modeled discards, including the immediate discard after a chi or
 pon. A hand that deals in cannot collect a tenpai payment. This does not add a background ending
 risk for a table with no priced threats.
@@ -179,7 +179,7 @@ the motivating case for letting table status into the decision layer at all — 
 and a desperate South 4 are not the same hand.
 
 **A win** is the one figure in the model that is exact, because by the time the question is asked the
-hand is real and the scorer has already priced it. With Houou's placement objective, the offered
+hand is real and the scorer has already priced it. With the heuristic model's placement objective, the offered
 win uses the actual ron payer or the tsumo split, including honba and any existing riichi sticks.
 When the settlement ends the match (including East 4 in an East-only match), the take branch uses the
 actual final rank and score instead of projecting future swings. Playing on is still the approximate
@@ -218,17 +218,19 @@ a seat with a **lead to protect** that diverges.
 
 ## The models may not borrow from each other
 
-There are two EV models — one where every price is derived from combinatorics, one where every price
-is measured over houou logs — and each supplies the whole set: a prior, a deal-in cost, a give-up
-cost, a riichi uplift, a win value, and a declaration of which ruleset it can speak about.
+The statistical model derives prices from combinatorics; the heuristic model combines real-game
+measurements with rules of thumb for reading the table. Each supplies a prior, deal-in and fold costs,
+a riichi uplift, a win value, and a declaration of which rulesets it supports.
 
 A measured fold price against a derived deal-in cost would be a third model that nobody chose and
 whose terms do not decompose. So the rule is absolute, and a model that cannot speak about a board
 says so rather than silently substituting the other one's number.
 
-### Houou: riichi versus dama on the actual wait
+<span id="houou-riichi-versus-dama-on-the-actual-wait"></span>
 
-After the declaration discard, Houou scores each live wait separately for ron and tsumo, both
+### Heuristic model: riichi versus dama on the actual wait
+
+After the declaration discard, the heuristic model scores each live wait separately for ron and tsumo, both
 with and without riichi. A wait with no dama ron yaku contributes no ordinary dama ron; furiten
 removes all ron, but not tsumo. The stick is lost on a non-win and returned on a win. The
 seat's configured objective values each outcome. A locked hand must discard nonwinning draws;
@@ -240,7 +242,7 @@ It is a heuristic proxy, **not** the probability an opponent discards a given ti
 keeps the public pool, hand and threat estimates fixed and uses this same exposure on both branches.
 It does not estimate how a particular player will respond to riichi, future changes to a dama wait,
 ippatsu, hidden ura, or last-tile yaku. The fold estimate is a snapshot, not an optimal defensive
-policy tree. This comparison only changes the Houou declaration decision.
+policy tree. This comparison only changes the heuristic model’s declaration decision.
 
 ### What the DP cannot reach
 

@@ -123,7 +123,7 @@ describe('LogList detail lines', () => {
     ])
     expand()
 
-    expect(screen.getByText('Statistic', { exact: false })).toBeTruthy()
+    expect(screen.getByText('Statistical', { exact: false })).toBeTruthy()
     const fills = container.querySelectorAll<HTMLElement>('.h-1.rounded-full[style]')
     expect(fills).toHaveLength(3)
     expect(fills[0].style.width).toBe('100%')
@@ -230,11 +230,11 @@ describe('LogList stats lines', () => {
     // no IntersectionObserver in jsdom, so the row asks on mount and says it is waiting
     expect(screen.getByText('Pricing…')).toBeTruthy()
     expect(
-      await screen.findByText(/^Statistic \(Points, what-if\): EV/, {}, { timeout: 15_000 }),
+      await screen.findByText(/^Statistical \(Points, what-if\): EV/, {}, { timeout: 15_000 }),
     ).toBeTruthy()
-    expect(screen.getByText(/^Houou \(Points, what-if\): EV/)).toBeTruthy()
+    expect(screen.getByText(/^Heuristic \(Points, what-if\): EV/)).toBeTruthy()
     expect(screen.getAllByText(/deal-in \d/)).toHaveLength(2)
-    expect(screen.getByText(/^Houou reference \(assuming Placement\):/)).toBeTruthy()
+    expect(screen.getByText(/^Heuristic reference \(assuming Placement\):/)).toBeTruthy()
     expect(screen.getByText(/^Riichi safety: /)).toBeTruthy()
   }, 20_000)
 })
