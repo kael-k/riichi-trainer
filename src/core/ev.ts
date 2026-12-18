@@ -301,7 +301,10 @@ function pricedDiscards(view: SeatView, opts: EvOptions, plannedCuts?: HououCuts
     isMenzen([...view.melds]) &&
     shanten(view.hand) <= 0
   ) {
+    const fourWinds = view.fourWindsDiscard
     for (const row of priced) {
+      // This declaration has no winning branch after the fourth wind survives.
+      if (row.tile === fourWinds) continue
       const after = afterDeclarationCut(view, row.tile)
       if (!after) continue
       const loss = dealInPrice(model, threats, board, view.match.honba * 300)
@@ -361,7 +364,11 @@ export function riichiWorthIt(view: SeatView, opts: EvOptions = {}): boolean {
   const value = valuer(view, model, opts.objective ?? 'points')
   const { board, threats, combined } = context(view, model)
   if (model.name === 'houou') {
-    if (view.match.points[view.seat] < RIICHI_STICK) return false
+    if (
+      view.match.points[view.seat] < RIICHI_STICK ||
+      (view.declarationDiscard !== undefined && view.declarationDiscard === view.fourWindsDiscard)
+    )
+      return false
     const loss = dealInPrice(model, threats, board, view.match.honba * 300)
     return (
       hououDeclarationEdge(
