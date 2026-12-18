@@ -1,0 +1,44 @@
+[
+  {
+    "seed": "self-2/4",
+    "at": 26,
+    "seat": 1,
+    "match": {
+      "prevalentWind": 27,
+      "round": 3,
+      "honba": 3,
+      "dealerRepeat": 0,
+      "dealer": 2,
+      "riichiSticks": 1,
+      "points": [
+        19900,
+        46100,
+        22500,
+        10500
+      ]
+    },
+    "wall": "4z2p1m25z3p3s11p7m0p4s9m6z7s2m6s2m381s4p0s8m7p73z6p123m8p7m8p26s9p3s2m53z7p3m7z7p15s9p3m4s6m28s72p7s6p2z908m4z8m34p3m9s3p4s5z98s1z6m1z8p7s5p4m7z41p1z1m5p4m1s2p6m4z6s3p72z8p5z876m9p9575m9s9m6z4m46z6p7s3z55s5m1z41p3s62z1s925p3z1m2s6p9s4m4628s",
+    "log": "D23mD37pTD02zD19pD21pD32zTD04zD18mD24sD34zTD08pD12mD28sD36zD09sTD17sD24sTD35zTC13P5z5zD13sD29sTD39mD01zTD11pD21zTD38pTD06sRD11sW01"
+  },
+  {
+    "seed": "mixed-1/1",
+    "at": 33,
+    "seat": 1,
+    "match": {
+      "prevalentWind": 27,
+      "round": 2,
+      "honba": 0,
+      "dealerRepeat": 0,
+      "dealer": 1,
+      "riichiSticks": 0,
+      "points": [
+        24000,
+        24000,
+        23000,
+        29000
+      ]
+    },
+    "wall": "7s1m2p1m8s0m13614s476p87m4z8p7s6z17p1s2m4s1p9m6s3z37m6z77m4z2s9m2378s37p177z0p4z4m72z8m9s6m4s2z3s6z968m1z0s2p1z73p59s3z5m1s5z5p9s4z3p32s8p6s4p68m7z1m2p6m2z8s1p1z8p9m6p2m9p3m8p32m4s6z6s63p9s95p3z13m5z9p3z2s4p5s5z5m5z5s4m9p42m8s4p5m2p7s5p4m6p2z1p",
+    "log": "D17zC31P7z7zD33zD04mD19mD29mC32H7m8mD34zD06mD16zTD29mTC32H7m8mD36zD06zD18mTD21pD33mD06mD11zTD21sD33pTD02sD11sD23zTD35mTD01sTD15zTD23pD39sTD04zTD10mD24pD32sTD05sRW30"
+  }
+]

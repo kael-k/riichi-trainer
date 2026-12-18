@@ -135,9 +135,9 @@ export function heuristicYakulessCallOf(
   if (melds.length === 0) return reject('no-legal-chi-or-pon')
 
   const candidates = melds.flatMap((call) => {
-    const usual = afterClaim(view, from, source.tile, call)
+    const usual = hypotheticalChiPonView(view, from, source.tile, call)
     const keepRed: Call = { ...call, keepRed: true }
-    const altern = afterClaim(view, from, source.tile, keepRed)
+    const altern = hypotheticalChiPonView(view, from, source.tile, keepRed)
     const physicalChoices =
       usual.melds.at(-1)!.tiles.some((tile) => tile.red) ===
       altern.melds.at(-1)!.tiles.some((tile) => tile.red)
@@ -203,7 +203,12 @@ export function heuristicYakulessCallOf(
 
 /** Match the engine's known-copy transfer, including an offered red, and keep the called
  * tile in public history only (its visible copy moves from the river into the meld). */
-function afterClaim(view: SeatView, from: number, tile: ParsedTile, call: Call): SeatView {
+export function hypotheticalChiPonView(
+  view: SeatView,
+  from: number,
+  tile: ParsedTile,
+  call: Call,
+): SeatView {
   const concealed = [...view.concealed]
   const tiles = [tile]
   const counts = view.hand.counts.slice()
