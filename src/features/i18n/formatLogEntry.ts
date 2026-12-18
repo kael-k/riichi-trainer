@@ -464,16 +464,22 @@ export function formatStatsLines(
     lines.unshift(line(label, facts), ...evidence)
   }
   if (stats.kind === 'discard') {
-    for (const feed of stats.daisangenFeeds ?? []) {
-      const wind = t(`windFull.${WINDS[feed.wind]}`)
+    for (const clue of stats.yakumanClues ?? []) {
+      const wind = t(`windFull.${WINDS[clue.wind]}`)
+      const yaku = t(`scoring.yakuman.${clue.yaku}`)
+      const params = { wind, tile: tileCode(clue.tile), copies: clue.unseenCopies }
+      const label = t('log.stats.yakumanClue', { yaku, wind })
+      if (clue.kind === 'pair') {
+        lines.push(line(label, [t('log.stats.yakumanPair', params)]))
+        continue
+      }
       lines.push(
-        line(t('log.stats.daisangenFeedLabel', { wind }), [
-          t('log.stats.daisangenFeed', {
-            wind,
-            tile: tileCode(feed.tile),
-            copies: feed.unseenCopies,
-          }),
-          t(feed.twoCalledSets ? 'log.stats.daisangenPao' : 'log.stats.daisangenAnkan'),
+        line(label, [
+          t(
+            clue.yaku === 'daisangen' ? 'log.stats.daisangenFeed' : 'log.stats.daisuushiiFeed',
+            params,
+          ),
+          t(clue.calledSets ? 'log.stats.yakumanPao' : 'log.stats.yakumanAnkan'),
         ]),
       )
     }

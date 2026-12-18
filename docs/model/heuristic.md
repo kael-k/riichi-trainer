@@ -190,6 +190,8 @@ response to riichi. It does not force taking tenpai or change the statistical mo
 
 ## Replay clue: feeding daisangen
 
+See also [visible wind and four-meld clues](./heuristic-yakuman-clues.md).
+
 The four-player replay can flag a discard that could let an opponent call their third dragon set.
 It uses only the acting player's hand and visible table: two different dragon triplets or quads
 must already be exposed by that opponent, and at least two copies of the discarded third dragon
