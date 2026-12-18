@@ -180,6 +180,22 @@ describe('formatStatsLines', () => {
     ])
   })
 
+  it('distinguishes a potential daisangen feed from a ron prediction or a payment', () => {
+    const lines = formatStatsLines(
+      {
+        kind: 'discard',
+        models: [],
+        daisangenFeeds: [{ tile: 33, wind: 0, unseenCopies: 2, twoCalledSets: true }],
+      },
+      discard,
+      t,
+      'en',
+    )
+    expect(lines).toEqual([
+      'Daisangen clue: East: Two visible dragon sets. If East calls 7z, it completes the third (2 copies unseen). A ron takes priority. · A call followed by a win can trigger Tenhou pao; payments are not modeled.',
+    ])
+  })
+
   it('explains the priced immediate riichi option in the policy’s own units', () => {
     const lines = formatStatsLines(
       {

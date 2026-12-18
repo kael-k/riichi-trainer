@@ -185,3 +185,26 @@ including discard furiten, seen tiles and locked future discards. A delayed decl
 cannot collect double riichi. Points or placement use the same currency as the discard.
 All three branches hold the board fixed; this is not an estimate of a particular opponent's
 response to riichi. It does not force taking tenpai or change the statistical model.
+
+## Replay clue: feeding daisangen
+
+The four-player replay can flag a discard that could let an opponent call their third dragon set.
+It uses only the acting player's hand and visible table: two different dragon triplets or quads
+must already be exposed by that opponent, and at least two copies of the discarded third dragon
+must still be unseen. The unseen copies are not necessarily in their hand. No meld can be called
+after the final live draw, and ron takes priority over any meld call. A dragon previously thrown
+by the opponent can still be called even though they cannot ron it.
+
+The note is not a tenpai or ron prediction, a new EV term, or settlement math. For two called
+dragon sets, feeding the third can trigger _pao_ if the opponent calls and eventually wins.
+The [Tenhou ranked rules](https://tenhou.net/man/) apply pao to daisangen and daisuushii (not
+suukantsu); the responsible player pays the full tsumo or splits the payment with a different
+discarder on ron, with honba covered by pao. The app does not assign liability, so a replay
+may report a [settlement difference](./limits.md). A visible
+closed dragon kan also supplies public shape evidence, but the note does not assign a pao label
+to that case.
+
+Other yakuman are intentionally out of this diagnostic. Three visible wind sets are a separate
+daisuushii case; open honours, terminals or green tiles do not prove the rest of a matching
+yakuman. Early discards cannot reveal a concealed kokushi or a closed damaten hand. Live bot
+choices, both models' estimates, and scoring remain unchanged.

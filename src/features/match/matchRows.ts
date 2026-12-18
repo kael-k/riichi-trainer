@@ -202,6 +202,7 @@ export function replayRows(game: ImportedGame, rules: ReplayRules): ReplayRow[] 
     push({ key: 'log.dealt' }, round, -1)
     replayLog(state, options, recorded.log, (event) => {
       const row = actionRow(event, core)
+      if (row?.stats) row.stats = { ...row.stats, importedReplay: true }
       if (row) push(row, round, state.log.length - 1)
     })
     const end = recorded.log.length - 1

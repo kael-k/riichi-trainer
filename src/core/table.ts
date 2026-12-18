@@ -1,4 +1,5 @@
 import { evTurnDecision, type EvTurnDecision } from './algorithm'
+import { daisangenFeeds, type DaisangenFeed } from './reviewDaisangen'
 import { callShape, discardShape, type CallShape, type DiscardShape } from './reviewShape'
 import { inferHououThreats, type HououOpenContext } from './hououThreat'
 import type { Meld } from './agari'
@@ -457,6 +458,8 @@ export interface StatsJob {
   /** Captured from a live Houou seat. Imported games and other players have no Houou
    * configuration; the policy is then a counterfactual under the explicitly labelled default. */
   hououObjective?: EvObjective
+  /** Only imported playback asks for the public yakuman diagnostic. */
+  importedReplay?: true
 }
 
 /** One discard as a model priced it. `dealIn` is this turn's union across threats; `ev` is
@@ -524,6 +527,7 @@ export type ActionStats =
   | {
       kind: 'discard'
       efficiency?: DiscardShape
+      daisangenFeeds?: DaisangenFeed[]
       models: (DiscardPrice | UnsupportedPrice)[]
       policy?: HououPolicy
       /** The heuristic's tier for the tile thrown and the safest tier held (`core/danger.ts`).
@@ -626,11 +630,19 @@ export function actionStats(job: StatsJob): ActionStats | null {
       }
     })
     const efficiency = discardShape(view, entry.tile.id)
-    if (threatViews(core.round).length === 0) return { kind: 'discard', models, policy, efficiency }
+    const feeds = job.importedReplay ? daisangenFeeds(view, entry.tile.id) : []
+    const stats = {
+      kind: 'discard' as const,
+      models,
+      policy,
+      efficiency,
+      ...(feeds.length > 0 ? { daisangenFeeds: feeds } : {}),
+    }
+    if (threatViews(core.round).length === 0) return stats
     const danger = analysisOf(core, seat).danger
     const tier = danger.find((d) => d.tile === entry.tile.id)!.tier
     const safest = danger.find((d) => !forbidden?.includes(d.tile))?.tier ?? tier
-    return { kind: 'discard', models, policy, efficiency, danger: { tier, safest } }
+    return { ...stats, danger: { tier, safest } }
   }
 
   const { call, from } = entry

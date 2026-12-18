@@ -461,6 +461,21 @@ export function formatStatsLines(
     })
     lines.unshift(line(label, facts), ...evidence)
   }
+  if (stats.kind === 'discard') {
+    for (const feed of stats.daisangenFeeds ?? []) {
+      const wind = t(`windFull.${WINDS[feed.wind]}`)
+      lines.push(
+        line(t('log.stats.daisangenFeedLabel', { wind }), [
+          t('log.stats.daisangenFeed', {
+            wind,
+            tile: tileCode(feed.tile),
+            copies: feed.unseenCopies,
+          }),
+          t(feed.twoCalledSets ? 'log.stats.daisangenPao' : 'log.stats.daisangenAnkan'),
+        ]),
+      )
+    }
+  }
   return lines
 }
 
