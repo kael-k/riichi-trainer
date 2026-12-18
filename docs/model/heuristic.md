@@ -154,7 +154,9 @@ The heuristic model now treats some undeclared open hands as potential threats. 
 melds and enough progression, or three or more fixed groups with at least two of them open.
 The readiness estimate increases with turn and fixed groups but does not assert tenpai. Early
 two-meld hands need visible yakuhai or flush evidence to enter sooner. Closed dama and one-call
-hands are not inferred in this version.
+hands are not inferred in this version. A [replay-only comparison of the 3/2/1 discard-row
+read](./heuristic-open-rows.md) measures how often a supplemental open-hand watch would detect
+structural tenpai the live model misses.
 
 The measured open wait prior is conditional on tenpai. The heuristic model multiplies it by the readiness
 estimate, and favours suit-compatible wait shapes when the melds fit together and the opponent's
