@@ -5,7 +5,7 @@ import type { SeatView, WinCandidate } from './algorithm'
 import { combineThreats, dealInRisk, type DealInRisk } from './dealIn'
 import { evaluateDiscards } from './efficiency'
 import { tileCount } from './hand'
-import { hououCallCuts, hououOpenRoute } from './hououCall'
+import { hououCallCuts, hououOpenRoute, scheduledPassDraws } from './hououCall'
 import { hououOpenRisk, inferHououThreats, type HououOpenContext } from './hououThreat'
 import {
   NOTEN_PENALTY,
@@ -406,11 +406,16 @@ export function keepEv(view: SeatView, opts: EvOptions = {}): number {
 
 /** Whichever branch this hand should take, and the arithmetic behind it. `keepEv` is its `ev`;
  *  everything that has to *show* the comparison wants the terms too. */
-function branchEv(view: SeatView, opts: EvOptions, cuts?: HououCuts): Omit<CallEv, 'call'> {
+function branchEv(
+  view: SeatView,
+  opts: EvOptions,
+  cuts?: HououCuts,
+  passDraws?: number,
+): Omit<CallEv, 'call'> {
   const fold = foldEv(view, opts)
   const push =
     tileCount(view.hand) % 3 === 1
-      ? passEv(view, opts)
+      ? passEv(view, opts, passDraws)
       : (pricedDiscards(view, opts, cuts)[0] as
           { ev: number; terms: EvTerm[]; outlook?: Outlook } | undefined)
   if (push && push.ev >= fold.ev) return { ev: push.ev, terms: push.terms, outlook: push.outlook }
@@ -456,9 +461,9 @@ export interface CallEv {
  * and the direction is known. It is exactly why `bestKan` prices a *closed* kan by the sign of the
  * scaled terms instead of by a comparison like this one.
  *
- * **A pon steals turns, and that prices at zero.** `board.drawsLeft` is `wallLeft / players` and is
- * identical on both branches, so the classic reason to pon from toimen — arriving at your own turn
- * two seats early — is invisible here. Understates every call, again in a known direction.
+ * **Tempo is approximate.** On quiet 4p chi/pon decisions Houou counts the partial final orbit
+ * when passing. It does not predict future calls or value skipping another player's turn; boards
+ * with a priced threat or a kan option keep the complete-orbit comparison on both branches.
  *
  * **On a quiet board a call has no deal-in cost.** The statistical model counts declarations
  * only; Houou also prices credible open threats. Neither infers closed dama in this path.
@@ -475,7 +480,13 @@ export function rankCalls(
   if (calls.length === 0) return []
 
   const current = shanten(view.hand)
-  const priced: CallEv[] = [{ call: null, ...branchEv(view, opts) }]
+  // A kan has its own immediate replacement and backfill. Until that branch's tempo and
+  // exposure are priced together, keep the old comparison for the entire kan-eligible window.
+  const passDraws =
+    opts.model?.name === 'houou' && !view.sanma && !calls.some((c) => c.kind === 'minkan')
+      ? scheduledPassDraws(view, fromKamicha)
+      : undefined
+  const priced: CallEv[] = [{ call: null, ...branchEv(view, opts, undefined, passDraws) }]
   for (const call of calls) {
     if (
       shantenAfterCall(view.hand, call, view.noKuikae ? kuikaeDiscards(tile.id, call) : undefined) >
@@ -1021,11 +1032,15 @@ function price(
 function passEv(
   view: SeatView,
   opts: EvOptions,
+  passDraws?: number,
 ): { ev: number; terms: EvTerm[]; outlook: Outlook } {
   const model = opts.model ?? STATISTICAL
   const value = valuer(view, model, opts.objective ?? 'points')
   const { board, threats, risks, combined } = context(view, model)
-  const outlook = holdOutlook(view, board, opts)
+  // On a quiet board the partial orbit buys a self-draw with no modeled danger. On a
+  // threatened board it also changes the sequence of opponent actions and forced discards;
+  // don't add a free draw or charge an arbitrary whole orbit for that partial orbit.
+  const outlook = holdOutlook(view, board, opts, threats.length === 0 ? passDraws : undefined)
   const terms = evTerms(
     null,
     view,
@@ -1043,8 +1058,13 @@ function passEv(
 
 /** The outlook for the thirteen-tile hand as it now stands. One call, shared by everything that
  *  prices a hand nobody is about to throw from. */
-function holdOutlook(view: SeatView, board: BoardCost, opts: EvOptions): Outlook {
-  return handOutlook(view.hand, view.seen, view.sanma, board.drawsLeft, {
+function holdOutlook(
+  view: SeatView,
+  board: BoardCost,
+  opts: EvOptions,
+  ownDraws = board.drawsLeft,
+): Outlook {
+  return handOutlook(view.hand, view.seen, view.sanma, ownDraws, {
     objective: 'score',
     maxShanten: opts.maxShanten,
     scoring: scoringContext(view, opts.model?.name === 'houou' ? knownAka(view.concealed) : 0),
