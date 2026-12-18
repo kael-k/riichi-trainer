@@ -1,0 +1,46 @@
+[
+  {
+    "seed": "shadow-threat-stress-v1-226",
+    "match": {
+      "prevalentWind": 28,
+      "round": 4,
+      "honba": 0,
+      "dealerRepeat": 0,
+      "dealer": 2,
+      "riichiSticks": 0,
+      "points": [
+        26700,
+        23700,
+        20300,
+        29300
+      ]
+    },
+    "wall": "9p1s5z3s6p3m84p09m7p6m9s4970p6s2z3s2198m7z07s7384m8s5z5m38p32z2p6m4p97s9m5p6m18p22m11p15s5z3m54z5p167z2s6z2s5p4s6p3s6m1s4z7s497p41m2z5s57m4s2p42s6p9s3z4s36z1m3z348m2p1m6s3p14z3p8s17z9m3s86p75m92p8s2m7z71s4m59s6z6s3p2s7m8s24z6s1z1p8m7p",
+    "log": "D21pD35sTD02zD12zD25zTD34zTD01sD19mD26zTD37zTD02sTD16zTD27zD35pTC03P5p5pD02mD11zD24pD33sTC03P3s3sD05mD13zD22sD34zTD03pD14sD29pTD37pTC03H8p9pD05zD18mD21mTD32zTD05sTD12pD20sD34sTD02pTD14sTD22sTD33mD09sTD13zTD24sTD33zTD06zTD16mRD23zTD33mTD04mTD18mTD22pTD31mTD06sTD13pTD21zTD34zTD03pTD18sTD21zTD37zTD09mTD13sTD29mD39pD07mTD15mTD29pTD32pTD06sD12mTD27zTD34mD01sTD14mTD25sT",
+    "at": 73,
+    "seat": 2,
+    "comparison": "call-over-pass"
+  },
+  {
+    "seed": "shadow-threat-stress-v1-193",
+    "match": {
+      "prevalentWind": 28,
+      "round": 4,
+      "honba": 1,
+      "dealerRepeat": 0,
+      "dealer": 3,
+      "riichiSticks": 0,
+      "points": [
+        29300,
+        26700,
+        23700,
+        20300
+      ]
+    },
+    "wall": "6z7m2p2z28s9p3s477m2p4z6s4z70s1z25s8p4m4p8m3z4p1m1s37m193p4s3m6z03p6s76p4m9s4z1m7p2m8s76p62m7p9s6z1s0m9p69m5p3s7z9433p5z3s7z5p29s2m62p3z6s69m3z5s9m7s9m1p3z84s4p7s5m1z8m8p1m55z8m1z8p23s5p6s6z1m7z3m2z6m1s2m1p4s5m7s8m6p4z41s2p1z5s7z89s35m2z8p4m52z1p",
+    "log": "D31pC03H2p3pD02zD14mD22pD31sTD01zD19sD21sD32mD02sD18mD29sD39pTD07pD19pD23pTD35zTD05sD17zTD27zD32sTD09sTD12mTD21mD32pTD03zTD13sD23zD37pD03zTD15sTD24zD37sTD09mTD11pTD23zTD38sTD04sTD18sD26zD39mD01zTD18mTD27sD31mTD05zTD15zTD27mRD31zTD08pTD19pD23sTD39mD03sD16zTD21mTD37zTD03mTD12zTD26mTD31sTD02mTD11pTD24sTD39pD04sC10H2s3sD12sD28mTD37mD04zTD14sTD21sT",
+    "at": 71,
+    "seat": 3,
+    "comparison": "pass-over-call"
+  }
+]
