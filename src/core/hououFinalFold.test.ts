@@ -3,7 +3,7 @@ import { decodeLog } from './actionLog'
 import { evTurnDecision, type SeatView } from './algorithm'
 import { foldEv, foldRanking } from './ev'
 import { HOUOU, STATISTICAL } from './evModel'
-import { heuristicShadowOf } from './heuristicShadow'
+import { heuristicShadowOf, shadowFinalOrbit } from './heuristicShadow'
 import { createMatch } from './match'
 import { createRound, finishTurn, seatView } from './round'
 import { actionStats, replayTo } from './table'
@@ -79,12 +79,15 @@ describe('Houou folding a discard that is already owed', () => {
         from: seat,
         probability: danger,
       }),
-      { kind: 'exhaustive-tenpai-unknown', step: 0, probability: 1 - danger },
+      { kind: 'exhaustive-tenpai-unknown', step: 0, probability: 1 - danger, ownTenpai: false },
     ])
     expect(shadow.scenarios['full-tsumogiri']).toEqual(events)
     const earlier = heuristicShadowOf({ ...job, at: 73 })
     if (!earlier.supported) throw new Error(earlier.reason)
-    expect(earlier.clock).toHaveLength(5)
+    expect(earlier.clock.slice(-2)).toEqual([
+      { step: 4, seat, phase: 'draw' },
+      { step: 4, seat, phase: 'owed-discard' },
+    ])
     expect(earlier.scenarios['no-release'][0]).toMatchObject({
       kind: 'immediate-deal-in',
       step: 0,
@@ -92,6 +95,85 @@ describe('Houou folding a discard that is already owed', () => {
     })
     const paid = earlier.scenarios['no-release'].filter((e) => e.kind === 'immediate-deal-in')
     expect(paid.reduce((sum, e) => sum + e.probability, 0)).toBeCloseTo(0.0045975, 7)
+  })
+
+  it('prices final throws only from surviving draws and can preserve a safe cut', () => {
+    const { hand } = lastDiscard()
+    const job = { round: hand, rules, at: 73 }
+    const tsumogiri = heuristicShadowOf(job)
+    const safest = heuristicShadowOf(job, { finalDiscardPolicy: 'safest' })
+    if (!tsumogiri.supported || !safest.supported) throw new Error('missing threatened replay')
+    const ts = tsumogiri.scenarios['half-tsumogiri']
+    const safe = safest.scenarios['half-tsumogiri']
+    expect(ts[0]).toEqual(safe[0]) // same actual first throw, against the same threat
+    const danger = (rows: typeof ts) =>
+      rows.filter((e) => e.kind === 'final-discard-deal-in').reduce((n, e) => n + e.probability, 0)
+    expect(danger(ts)).toBeCloseTo(0.08587247, 7)
+    expect(danger(safe)).toBeCloseTo(0.02657763, 7)
+    const priced = ts.filter((e) => 'deltas' in e).filter((e) => e.kind === 'final-discard-deal-in')
+    expect(priced.every((e) => e.step === 4 && e.from === seat && e.tile === e.drawnTile)).toBe(
+      true,
+    )
+    expect(priced.some((e) => e.tile.red)).toBe(true)
+    expect(safe.some((e) => e.kind === 'final-discard-deal-in' && e.tile !== e.drawnTile)).toBe(
+      true,
+    )
+    for (const shadow of [tsumogiri, safest]) {
+      for (const events of Object.values(shadow.scenarios)) {
+        expect(events.reduce((n, e) => n + e.probability, 0)).toBeCloseTo(1, 12)
+        for (const event of events) {
+          if ('deltas' in event) {
+            expect(event.deltas.reduce((n, delta) => n + delta, event.tableDelta)).toBeCloseTo(0)
+          }
+        }
+      }
+    }
+    // Reconstruct the same disputed turn with no continuation log.
+    const prefix = { ...hand, log: hand.log.slice(0, job.at + 1) }
+    expect(heuristicShadowOf({ ...job, round: prefix }, { finalDiscardPolicy: 'safest' })).toEqual(
+      safest,
+    )
+    // Shuffle latent wall order and exchange an unrevealed opponent copy with one
+    // from the wall. Neither the exact own final draw nor any unknown opponent tile
+    // may leak into the output through the native seat snapshot.
+    const core = replayTo(hand, rules, job.at)
+    const finalBag = core.round.liveWall
+    finalBag.reverse()
+    const opponent = core.round.players[0]
+    const hidden = opponent.concealed[0]
+    const swapped = finalBag[0]
+    finalBag[0] = hidden
+    opponent.concealed[0] = swapped
+    opponent.hand.counts[hidden.id]--
+    opponent.hand.counts[swapped.id]++
+    const entry = hand.log[job.at]
+    if (entry.kind !== 'discard') throw new Error('missing starting discard')
+    expect(
+      shadowFinalOrbit(seatView(core.round, core.options, seat), entry.tile, {
+        aka: rules.aka,
+        finalDiscardPolicy: 'safest',
+      }),
+    ).toEqual(safest)
+  })
+
+  it('makes a survived first cut safe to existing riichi but not to a changing open hand', () => {
+    const { hand } = lastDiscard()
+    const sixPin = { id: PIN + 5, red: false }
+    const shadow = heuristicShadowOf(
+      { round: hand, rules, at: 73 },
+      { alternative: sixPin, finalDiscardPolicy: 'tsumogiri' },
+    )
+    if (!shadow.supported) throw new Error(shadow.reason)
+    const events = shadow.scenarios['no-release']
+    expect(events).toContainEqual(
+      expect.objectContaining({ kind: 'immediate-deal-in', winner: 0, tile: sixPin }),
+    )
+    expect(events).toContainEqual(
+      expect.objectContaining({ kind: 'final-discard-deal-in', winner: 1, tile: sixPin }),
+    )
+    expect(events).not.toContainEqual(
+      expect.objectContaining({ kind: 'final-discard-deal-in', winner: 0, tile: sixPin }),
+    )
   })
 
   it('keeps all legal after-call cuts in scope even when no new physical tile was drawn', () => {

@@ -28,14 +28,15 @@ There is explicitly no draw before the owed discard.
    we could legally ron, try three separate assumptions: release none, half, or all of
    those drawn copies as tsumogiri. These are sensitivity scenarios, not calibrated
    probabilities or bounds on a real player's behavior. They do not cover tedashi. A
-   legal tsumo on our own last draw is taken. A miss there leaves another discard decision,
-   which this slice does not evaluate.
+   legal tsumo on our own last draw is taken. On a miss, the
+   [last-discard continuation](./heuristic-shadow-continuation.md) prices the additional owed
+   throw under either a tsumogiri or a safety-first assumption.
 3. Each priced win names the winner, payer(s), the physical tile and full score deltas.
    The existing scorer checks own yaku, aka, haitei/houtei and honba; furiten uses the full
    public discard history, plus the proposed cut. The existing settlement code distributes
    the riichi pot. Apply placement to each settled score vector, before any averaging.
-4. Return all remaining probability as **unresolved**, including when the clock runs out
-   but other seats' tenpai is not known. Do not assume a fixed noten transfer, rank actions
+4. Return all remaining probability as **unresolved**, even if the acting seat's own tenpai
+   is known, because other seats' tenpai is not known. Do not assume a fixed noten transfer, rank actions
    by a partial EV, or compare the resulting masses to actual draw rates. Opponent tsumo,
    other-player ron, contested future rons, calls, kan and new declarations are omitted,
    not assumed impossible in real play. Nor is the unseen pool fitted to the event that

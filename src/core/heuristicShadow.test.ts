@@ -52,7 +52,7 @@ describe('heuristic final-orbit replay diagnostic', () => {
       { step: 2, seat: 1, phase: 'draw' },
     ])
     expect(shadow.scenarios['no-release']).toEqual([
-      { kind: 'exhaustive-tenpai-unknown', step: 2, probability: 1 },
+      { kind: 'exhaustive-tenpai-unknown', step: 2, probability: 1, ownTenpai: true },
     ])
     expect(shadow.scenarios['half-tsumogiri']).toContainEqual(
       expect.objectContaining({
@@ -101,7 +101,7 @@ describe('heuristic final-orbit replay diagnostic', () => {
     }
     expect(
       assumeSupported(shadowFinalOrbit(calledAway, cut, rules)).scenarios['full-tsumogiri'],
-    ).toEqual([{ kind: 'exhaustive-tenpai-unknown', step: 2, probability: 1 }])
+    ).toEqual([{ kind: 'exhaustive-tenpai-unknown', step: 2, probability: 1, ownTenpai: true }])
     const swapsWaitIntoRiver = {
       ...view,
       concealed: parseTenhou('567m234p55s'),
@@ -111,7 +111,7 @@ describe('heuristic final-orbit replay diagnostic', () => {
       assumeSupported(shadowFinalOrbit(swapsWaitIntoRiver, plain(MAN + 4), rules)).scenarios[
         'full-tsumogiri'
       ],
-    ).toEqual([{ kind: 'exhaustive-tenpai-unknown', step: 2, probability: 1 }])
+    ).toEqual([{ kind: 'exhaustive-tenpai-unknown', step: 2, probability: 1, ownTenpai: true }])
   })
 
   it('scores no-yaku waits only where the actual draw phase supplies a yaku', () => {
@@ -144,24 +144,55 @@ describe('heuristic final-orbit replay diagnostic', () => {
     const shadow = assumeSupported(
       shadowFinalOrbit({ ...view, wallLeft: 4, seen, match }, cut, { aka: false }),
     )
-    expect(shadow.clock.map((phase) => phase.seat)).toEqual([3, 0, 1, 2, 3])
+    expect(shadow.clock.map((phase) => phase.seat)).toEqual([3, 0, 1, 2, 3, 3])
     expect(shadow.scenarios['full-tsumogiri'].map((e) => [e.kind, e.step, e.probability])).toEqual([
       ['own-ron', 1, 0.25],
       ['own-ron', 2, 0.25],
       ['own-ron', 3, 0.25],
       ['own-tsumo', 4, 0.25],
-      ['next-discard-not-evaluated', 4, 0],
     ])
     const awards = shadow.scenarios['no-release']
     expect(awards).toEqual([
       expect.objectContaining({ kind: 'own-tsumo', step: 4, probability: 0.25, tableDelta: -2000 }),
-      { kind: 'next-discard-not-evaluated', step: 4, probability: 0.75 },
+      { kind: 'exhaustive-tenpai-unknown', step: 4, probability: 0.75, ownTenpai: true },
     ])
     const tsumo = awards.find((e) => e.kind === 'own-tsumo')
     if (!tsumo || !('deltas' in tsumo)) throw new Error('missing tsumo payout')
     expect(tsumo.deltas[1]).toBeLessThan(tsumo.deltas[0])
     expect(tsumo.deltas[0]).toEqual(tsumo.deltas[2])
     checkMass(shadow)
+  })
+
+  it('splits exhaustive mass by whether the chosen last cut preserves structural tenpai', () => {
+    const base = c419View()
+    const shape = '67m234p159s'
+    const draw1s = parseTenhou('1s')[0]
+    const draw7z = parseTenhou('7z')[0]
+    const cut9s = parseTenhou('9s')[0]
+    const seen = new Uint8Array(NUM_TILE_TYPES).fill(4)
+    seen[draw1s.id] = 3 // the sole draw that can form a pair and leave the 67m wait
+    seen[draw7z.id] = 1 // three misses; no opponent can release a winning tile yet
+    const view = {
+      ...base,
+      seen,
+      wallLeft: 4,
+      concealed: parseTenhou(shape),
+      hand: handFromTenhou(shape, 2),
+    }
+    const tsumogiri = assumeSupported(shadowFinalOrbit(view, cut9s, rules))
+    expect(tsumogiri.scenarios['no-release']).toEqual([
+      { kind: 'exhaustive-tenpai-unknown', step: 4, probability: 1, ownTenpai: false },
+    ])
+    const safest = assumeSupported(
+      shadowFinalOrbit(view, cut9s, { ...rules, finalDiscardPolicy: 'safest' }),
+    )
+    expect(safest.finalDiscardPolicy).toBe('safest')
+    expect(safest.scenarios['no-release']).toEqual([
+      { kind: 'exhaustive-tenpai-unknown', step: 4, probability: 0.25, ownTenpai: true },
+      { kind: 'exhaustive-tenpai-unknown', step: 4, probability: 0.75, ownTenpai: false },
+    ])
+    checkMass(tsumogiri)
+    checkMass(safest)
   })
 
   it('preserves known red identity and explicitly rejects unsupported and illegal phases', () => {

@@ -1398,18 +1398,23 @@ function dealInTerm(
 /** The shadow diagnostic uses the original heuristic likelihood and mean payout, not
  * the fold proxy's averaged payee. No new weight or policy is applied here. */
 export function heuristicDiscardRisks(view: SeatView, tile: TileId) {
+  return heuristicDiscardRisksByTile(view, [tile]).get(tile)!
+}
+
+/** Same diagnostic, sharing one public-threat read across legal final throws. */
+export function heuristicDiscardRisksByTile(view: SeatView, tiles: readonly TileId[]) {
   const { board, threats, risks, combined } = context(view, HOUOU)
-  const shares = dealInShares(tile, threats, risks, combined)
-  return threats.flatMap((threat, i) =>
-    shares[i] > 0
-      ? [
-          {
-            seat: threat.seat,
-            probability: shares[i],
-            points: HOUOU.dealInCost(threat, board) + view.match.honba * 300,
-          },
-        ]
-      : [],
+  const points = threats.map((threat) => HOUOU.dealInCost(threat, board) + view.match.honba * 300)
+  return new Map(
+    tiles.map((tile) => {
+      const shares = dealInShares(tile, threats, risks, combined)
+      return [
+        tile,
+        threats.flatMap((threat, i) =>
+          shares[i] > 0 ? [{ seat: threat.seat, probability: shares[i], points: points[i] }] : [],
+        ),
+      ]
+    }),
   )
 }
 
