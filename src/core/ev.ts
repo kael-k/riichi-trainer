@@ -8,6 +8,7 @@ import { tileCount } from './hand'
 import { hououCallCuts, hououOpenRoute, scheduledPassDraws } from './hououCall'
 import { hououOpenRisk, inferHououThreats, type HououOpenContext } from './hououThreat'
 import {
+  HOUOU,
   NOTEN_PENALTY,
   STATISTICAL,
   type BoardCost,
@@ -1358,7 +1359,10 @@ function valuer(view: SeatView, model: EvModel, objective: EvObjective): Value {
 
 /** Project scores at the decision's horizon. Both keepEv and the Houou take branch use the
  *  same baseline; a settled match needs neither a projection nor data from the model. */
-function placementProjector(view: SeatView, model: EvModel): (points: readonly number[]) => number {
+export function placementProjector(
+  view: SeatView,
+  model: EvModel,
+): (points: readonly number[]) => number {
   const round = roundIndex(view.match, view.sanma)
   const rules = scoringRules(view)
   return (points) => {
@@ -1389,6 +1393,24 @@ function dealInTerm(
     seat: threat.seat,
     ...(threat.open ? { inferredOpen: threat.open } : {}),
   }
+}
+
+/** The shadow diagnostic uses the original heuristic likelihood and mean payout, not
+ * the fold proxy's averaged payee. No new weight or policy is applied here. */
+export function heuristicDiscardRisks(view: SeatView, tile: TileId) {
+  const { board, threats, risks, combined } = context(view, HOUOU)
+  const shares = dealInShares(tile, threats, risks, combined)
+  return threats.flatMap((threat, i) =>
+    shares[i] > 0
+      ? [
+          {
+            seat: threat.seat,
+            probability: shares[i],
+            points: HOUOU.dealInCost(threat, board) + view.match.honba * 300,
+          },
+        ]
+      : [],
+  )
 }
 
 /** Everything a decision reads off the board, computed once: the deal-in risks under this model's
