@@ -531,6 +531,7 @@
       "call": "{{wind}}：{{from}}の牌に{{kind}}",
       "kita": "{{wind}}が北を抜いた",
       "kan": "{{wind}}が{{tile}}をカン",
+      "pao": "{{win}}（包：{{wind}}が責任払い）",
       "exportFailed": "エクスポート失敗——対局を再構築できませんでした",
       "notice": {
         "doubleRon": "ダブロンは未対応のため、その直前で局を止めます",

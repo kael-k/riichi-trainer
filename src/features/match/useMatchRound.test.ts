@@ -78,6 +78,7 @@ describe('useMatchRound', () => {
     const { result } = renderHook(() => useMatchRound(BARE, NO_LINK))
     playToSettlement(result)
 
+    expect(new URLSearchParams(result.current.situationQuery()).get('pao')).toBe('1')
     expect(result.current.settlement).not.toBeNull()
     const { deltas, result: rr } = result.current.settlement!
     expect(deltas.length).toBe(4)

@@ -531,6 +531,7 @@
       "call": "{{wind}}：{{kind}} {{from}}的牌",
       "kita": "{{wind}}拔北",
       "kan": "{{wind}}杠{{tile}}",
+      "pao": "{{win}}（包牌责任：{{wind}}）",
       "exportFailed": "导出失败——无法重建这场对局",
       "notice": {
         "doubleRon": "一炮双响尚未支持，本局停在它之前",

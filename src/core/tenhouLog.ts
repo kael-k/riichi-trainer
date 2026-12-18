@@ -1,6 +1,13 @@
-import type { MatchFormat, MatchState } from './match'
+import { settleRound, type MatchFormat, type MatchState } from './match'
 import { ranks, resultPoints } from './placement'
-import { createRound, replayLog, type LogEntry, type RoundOptions, type RoundState } from './round'
+import {
+  createRound,
+  replayLog,
+  roundResult,
+  type LogEntry,
+  type RoundOptions,
+  type RoundState,
+} from './round'
 import type { LimitName, ScoreResult } from './score'
 import { HONOR, type ParsedTile } from './tiles'
 import { dealtIndices } from './wall'
@@ -21,9 +28,10 @@ import type { YakuName, YakumanName } from './yaku'
  * pure translation from that stream to tenhou's tile codes and meld strings.
  *
  * **Not modelled, because the engine itself doesn't model it** (see `docs/model/limits.md`):
- * chankan, double/triple ron, nagashi mangan, and the suukaikan/suufonrenda/suucha-riichi aborts —
- * none of these can appear in an exported log. Pao (sekinin barai) likewise never appears; `target`
- * on a win is always the discarder (ron) or the winner itself (tsumo).
+ * chankan, double/triple ron, nagashi mangan, and the suukaikan/suucha-riichi aborts —
+ * none of these can appear in an exported log. A supported native pao settlement carries the
+ * responsible seat (winner-detail index 2, as in tensoul) and exact checked deltas; Tenhou's /6
+ * editor does not promise pao support, but compatible log consumers retain the deltas.
  *
  * **Sanma is the tensoul convention**, not a second format: seat 3 is padded (empty name, a
  * placeholder haipai of the format's own "unknown tile" sentinel, `0`), and `rule.disp` carries
@@ -224,19 +232,27 @@ function yakuLines(score: ScoreResult): string[] {
   return lines
 }
 
-function buildResult(state: RoundState, deltas: number[]): unknown[] {
+function buildResult(state: RoundState, deltas: number[], rules: TenhouRules): unknown[] {
   if (state.ended === 'win' && state.win) {
     const win = state.win
     const dealer = win.seat === state.match.dealer
     const tsumo = win.from === undefined
     const from = win.from ?? win.seat
+    const result = roundResult(state)!
+    const pao = result.win?.pao
+    if (
+      pao &&
+      settleRound(state.match, result, rules).deltas.some((d, seat) => d !== deltas[seat])
+    ) {
+      throw new Error('tenhouLog: native pao settlement deltas do not match the replay')
+    }
     return [
       '和了',
       pad4(deltas, 0),
       [
         win.seat,
         from,
-        win.seat,
+        pao?.seat ?? win.seat,
         tenhouScoreLabel(win.score, tsumo, dealer, state.match.honba),
         ...yakuLines(win.score),
       ],
@@ -362,7 +378,7 @@ export function buildKyoku(input: TenhouRoundInput, rules: TenhouRules): unknown
     const a = accum[seat]
     entry.push(a ? a.haipai : ghostHaipai, a ? a.takes : [], a ? a.discards : [])
   }
-  entry.push(buildResult(state, input.deltas))
+  entry.push(buildResult(state, input.deltas, rules))
   return entry
 }
 

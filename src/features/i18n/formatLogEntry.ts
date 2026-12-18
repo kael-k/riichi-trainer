@@ -56,6 +56,8 @@ export interface MatchResultParams {
    *  what keeps an old log row honest about a round whose dealer has since moved on. */
   winner?: Wind
   loser?: Wind
+  /** The pao seat, if a recorded call caused native liability. */
+  responsible?: Wind
 }
 
 /** "East 1: South wins off West" / "East 1 · 2: North tsumo" / "East 1: exhaustive draw" /
@@ -68,13 +70,17 @@ export function formatMatchResult(t: TFunction, p: MatchResultParams): string {
     repeat: p.honba,
   })
   if (p.kind === 'win' && p.winner !== undefined) {
-    return p.loser === undefined
-      ? t('log.match.tsumo', { round, wind: t(`wind.${p.winner}`) })
-      : t('log.match.ron', {
-          round,
-          winner: t(`wind.${p.winner}`),
-          loser: t(`wind.${p.loser}`),
-        })
+    const win =
+      p.loser === undefined
+        ? t('log.match.tsumo', { round, wind: t(`wind.${p.winner}`) })
+        : t('log.match.ron', {
+            round,
+            winner: t(`wind.${p.winner}`),
+            loser: t(`wind.${p.loser}`),
+          })
+    return p.responsible === undefined
+      ? win
+      : t('log.match.pao', { win, wind: t(`wind.${p.responsible}`) })
   }
   if (p.abortReason === 'four-winds') return t('log.match.fourWinds', { round })
   return t(p.kind === 'exhaustive' ? 'log.match.exhaustive' : 'log.match.abort', { round })

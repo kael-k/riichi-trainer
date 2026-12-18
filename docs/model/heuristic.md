@@ -204,7 +204,7 @@ The note is not a tenpai or ron prediction, a new EV term, or settlement math. F
 dragon sets, feeding the third can trigger _pao_ if the opponent calls and eventually wins.
 The [Tenhou ranked rules](https://tenhou.net/man/) apply pao to daisangen and daisuushii (not
 suukantsu); the responsible player pays the full tsumo or splits the payment with a different
-discarder on ron, with honba covered by pao. The app does not assign liability, so a replay
+discarder on ron, with honba covered by pao. Tenhou6 imports do not assign liability, so a replay
 may report a [settlement difference](./limits.md). A visible
 closed dragon kan also supplies public shape evidence, but the note does not assign a pao label
 to that case.

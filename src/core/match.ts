@@ -1,3 +1,4 @@
+import type { PaoLiability } from './pao'
 import type { Payments } from './score'
 import { HONOR, type TileId } from './tiles'
 
@@ -22,6 +23,8 @@ export interface MatchState {
   dealer: number
   riichiSticks: number
   points: number[]
+  /** Opt-in native four-player called-sets liability; absent on old links and imports. */
+  pao?: true
 }
 
 export const STARTING_POINTS_YONMA = 25000
@@ -55,7 +58,7 @@ export interface RoundResult {
   /** Set only for `'win'`. `payments` is `WinRecord.score.payments` — honba is already folded
    *  into it (`tryWin` prices the win against `state.match.honba`), so `settleRound` never adds
    *  it a second time. */
-  win?: { seat: number; from?: number; payments: Payments }
+  win?: { seat: number; from?: number; payments: Payments; pao?: PaoLiability }
   /** Seats whose hand is tenpai — exhaustive draw only. */
   tenpai?: number[]
 }
@@ -98,11 +101,23 @@ export function settleRound(
 
   if (result.ended === 'win' && result.win) {
     const { seat, from, payments } = result.win
+    const responsible = match.pao && !rules.sanma ? result.win.pao?.seat : undefined
     // `payments.total` is already the winner's whole take, honba included, in all three shapes
     // (ron, dealer tsumo, non-dealer tsumo) — `computePayments` (`core/score.ts`) built it that
     // way, so nothing here re-sums per-payer amounts for the winner's own side.
     deltas[seat] += payments.total + riichiSticks * 1000
-    if (from !== undefined) {
+    if (responsible !== undefined) {
+      if (from === undefined || from === responsible) {
+        deltas[responsible] -= payments.total
+      } else {
+        // Tenhou ranked style: split the whole hand value (including stacked yakuman), but
+        // charge all honba to the responsible seat. Riichi sticks are already in the pot.
+        const honba = match.honba * 300
+        const half = (payments.total - honba) / 2
+        deltas[responsible] -= half + honba
+        deltas[from] -= half
+      }
+    } else if (from !== undefined) {
       deltas[from] -= payments.main
     } else {
       for (let s = 0; s < players; s++) {
@@ -158,7 +173,16 @@ export function settleRound(
   }
 
   return {
-    match: { prevalentWind, round, honba, dealerRepeat, dealer, riichiSticks, points },
+    match: {
+      prevalentWind,
+      round,
+      honba,
+      dealerRepeat,
+      dealer,
+      riichiSticks,
+      points,
+      ...(match.pao && { pao: match.pao }),
+    },
     deltas,
     over,
   }

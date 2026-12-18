@@ -58,6 +58,8 @@ export interface Situation {
   dealer?: number
   riichiSticks?: number
   points?: number[]
+  /** Native called-sets settlement; older links leave it unset. */
+  pao?: true
 }
 
 const FLAGS = ['aka', 'sanma'] as const
@@ -93,6 +95,7 @@ export function decodeSituation(params: URLSearchParams): Situation {
     const n = Number(v)
     if (Number.isFinite(n)) s[key] = n
   }
+  if (params.get('pao') === '1') s.pao = true
   const points = params.get('points')
   if (points !== null) {
     const parsed = points.split(',').map(Number)
@@ -129,6 +132,7 @@ export function encodeSituation(s: Situation): string {
   if (s.dealerRepeat) params.set('dealerrepeat', String(s.dealerRepeat))
   if (s.dealer) params.set('dealer', String(s.dealer))
   if (s.riichiSticks) params.set('riichisticks', String(s.riichiSticks))
+  if (s.pao) params.set('pao', '1')
   if (s.points && !pointsAtDefault(s.points, resolveSanma(s.wall, s.sanma, false))) {
     params.set('points', s.points.join(','))
   }
@@ -154,7 +158,14 @@ export function matchOverrides(
 ): Partial<
   Pick<
     MatchState,
-    'prevalentWind' | 'round' | 'honba' | 'dealerRepeat' | 'dealer' | 'riichiSticks' | 'points'
+    | 'prevalentWind'
+    | 'round'
+    | 'honba'
+    | 'dealerRepeat'
+    | 'dealer'
+    | 'riichiSticks'
+    | 'points'
+    | 'pao'
   >
 > {
   const out: ReturnType<typeof matchOverrides> = {}
@@ -166,6 +177,7 @@ export function matchOverrides(
   if (s.dealer !== undefined) out.dealer = s.dealer
   if (s.riichiSticks !== undefined) out.riichiSticks = s.riichiSticks
   if (s.points !== undefined) out.points = s.points
+  if (s.pao) out.pao = true
   return out
 }
 

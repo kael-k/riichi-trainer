@@ -26,7 +26,7 @@ import { downloadText } from '../../lib/download'
 import { useLogBack } from '../../lib/useLogBack'
 import { useLog } from '../../store/log'
 import { splitConcealedDrawn } from '../folding/useFoldingRound'
-import { formatMatchResult } from '../i18n/formatLogEntry'
+import { formatMatchResult, type MatchResultParams } from '../i18n/formatLogEntry'
 import { TRAINER_WIKI } from '../i18n/trainerLinks'
 import { useBotDelay, useSettings } from '../settings/settingsStore'
 import { RulesetSettings, SegmentedButton } from '../settings/SettingsDialog'
@@ -395,6 +395,7 @@ function FinalCard({
   match,
   winds,
   win,
+  result,
   sanma,
   onNewMatch,
   buildLog,
@@ -408,6 +409,7 @@ function FinalCard({
    *  would otherwise have shown it, so the last hand's breakdown is not the one hand of the match
    *  the reader never gets to see. */
   win: WinRecord | undefined
+  result: MatchResultParams
   sanma: boolean
   onNewMatch: () => void
   buildLog: () => string | null
@@ -420,6 +422,7 @@ function FinalCard({
   return (
     <div className="flex flex-col gap-2 rounded-lg bg-neutral-100 p-4 dark:bg-neutral-900">
       <p className="font-semibold">{t('match.over')}</p>
+      {result.responsible && <p>{formatMatchResult(t, result)}</p>}
       <WinReport win={win} />
       <div className="flex flex-col gap-1 text-sm">
         {order.map(({ seat, points, rank: r }) => {
@@ -701,6 +704,7 @@ function MatchBoard({ config, onExit }: { config: MatchConfig; onExit: () => voi
             match={round.settlement.settlement.match}
             winds={round.settlement.winds}
             win={round.win}
+            result={round.settlement.result}
             sanma={config.sanma}
             onNewMatch={onExit}
             buildLog={buildLog}
