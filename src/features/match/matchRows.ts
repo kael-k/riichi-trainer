@@ -44,6 +44,7 @@ export function resultParams(round: RoundState, rr: RoundResult): MatchResultPar
     ...(rr.abortReason && { abortReason: rr.abortReason }),
     winner: rr.win === undefined ? undefined : winds[rr.win.seat],
     loser: rr.win?.from === undefined ? undefined : winds[rr.win.from],
+    ...(rr.win?.pao && { responsible: winds[rr.win.pao.seat] }),
   }
 }
 

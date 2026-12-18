@@ -117,7 +117,9 @@ These are the rules the engine plays its own way:
 - **Kan dora timing.** The engine flips every kan's indicator at the kan; tenhou flips a called or
   added kan's only with the discard that follows. A hand that ends in between is scored with a
   different set of indicators, the engine's extra one a tile the record never showed.
-- **Pao.** Liability payments are not modelled, so a pao win is paid the ordinary way.
+- **Pao in imports.** Tenhou6 does not reliably carry the app's native pao rules, and its
+  [editor explicitly does not support pao](https://tenhou.net/mjlog.html). Replay keeps the
+  ordinary settlement and flags a difference from the recorded payments.
 
 The tiles a record never reveals — unflipped dora, ura under a hand nobody won in riichi, rinshan
 tiles nobody drew, the live wall past the last draw — are filled at random, and a replay never shows
@@ -234,3 +236,26 @@ than a typed-in adjustment table.
 
 What is open is what each flavour should actually optimise, and whether a posture layer on top of the
 placement objective double-counts risk aversion that placement already prices.
+
+## Native four-player pao settlement
+
+New native four-player matches track pao for an opponent's discard actually called as the
+third distinct dragon or fourth distinct wind set, with the earlier sets also called.
+The winner must actually score daisangen or daisuushii; a revealed closed kan, concealed
+triplet, passed offer or later added kan does not assign liability in this supported subset.
+No rule is inferred for cases with earlier closed kans. Sanma, imported Tenhou6 games and
+old native links without the pao flag keep their previous settlement.
+
+Following the [Tenhou ranked payments](https://tenhou.net/man/), the responsible player pays
+the whole hand on tsumo or on their own ron discard. On ron from someone else, those two
+players split the hand (including stacked yakuman) and the responsible player pays all honba.
+Riichi deposits remain a separate pot awarded once to the winner. The regular hand scorer
+still prices the winning hand; this rule changes only who pays, not either decision model.
+The native share link preserves this rule. On export, the Tenhou6 win detail names the
+liable seat separately from the discarder and carries exact recorded deltas. The
+[reference encoder](https://github.com/Equim-chan/tensoul/blob/main/convert.js) uses that slot;
+the [review converter](https://github.com/Equim-chan/mjai-reviewer/blob/master/convlog/src/tenhou/log.rs)
+retains the exact deltas even though it ignores the liability field. Tenhou's own
+[/6 editor](https://tenhou.net/mjlog.html) does not promise to display pao correctly.
+Imported games still preserve differing recorded deltas in the settlement notice; the app
+doesn't infer which pao rules another log used.

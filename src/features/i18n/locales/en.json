@@ -636,6 +636,7 @@
       "call": "{{wind}}: {{kind}} on {{from}}’s tile",
       "kita": "{{wind}} pulls north (kita)",
       "kan": "{{wind}} kans {{tile}}",
+      "pao": "{{win}} (pao: {{wind}} is liable)",
       "exportFailed": "Export failed — the played match couldn't be rebuilt",
       "notice": {
         "doubleRon": "Double ron: not modelled, so the round stops before it",

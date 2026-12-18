@@ -698,6 +698,7 @@ export function useRound(input: UseRoundInput) {
       dealer: input.options.match.dealer,
       riichiSticks: input.options.match.riichiSticks,
       points: input.options.match.points,
+      ...(input.options.match.pao && { pao: input.options.match.pao }),
     }
   }
 

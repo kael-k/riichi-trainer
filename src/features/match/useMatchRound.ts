@@ -113,7 +113,10 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
   // `wall === situation.wall` below, which is what arms the replay.
   const linked = situation.wall.length > 0
   const [match, setMatch] = useState<MatchState>(() =>
-    createMatch(options.sanma, linked ? matchOverrides(situation) : undefined),
+    createMatch(
+      options.sanma,
+      linked ? matchOverrides(situation) : options.sanma ? undefined : { pao: true },
+    ),
   )
   /** A fresh deal for `next`. Unseeded in the app, so every match is its own; with
    *  `MatchOptions.seed` set, keyed on which round it is so consecutive rounds still differ while

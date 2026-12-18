@@ -636,6 +636,7 @@
       "call": "{{wind}}: {{kind}} sulla tessera di {{from}}",
       "kita": "{{wind}} pesca nord (kita)",
       "kan": "{{wind}} chiama kan {{tile}}",
+      "pao": "{{win}} (pao: paga {{wind}})",
       "exportFailed": "Esportazione non riuscita — impossibile ricostruire la partita giocata",
       "notice": {
         "doubleRon": "Doppio ron: non modellato, la mano si ferma prima",

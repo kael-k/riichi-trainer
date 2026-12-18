@@ -4,6 +4,7 @@ import { DEFAULT_EV_SEAT, type EvSeat } from './ev'
 import type { ThreatView } from './danger'
 import { addTile, createHand, removeTile, type Hand } from './hand'
 import type { MatchFormat, MatchState, RoundResult } from './match'
+import { calledSetPao } from './pao'
 import {
   availableCalls,
   canAnkan,
@@ -1119,7 +1120,11 @@ export function wallDrawnCount(state: RoundState): number {
 export function roundResult(state: RoundState): RoundResult | undefined {
   if (state.ended === 'win' && state.win) {
     const { seat, from, score } = state.win
-    return { ended: 'win', win: { seat, from, payments: score.payments } }
+    const pao =
+      state.match.pao && state.players.length === 4
+        ? calledSetPao(state.log, seat, score.yakuman)
+        : undefined
+    return { ended: 'win', win: { seat, from, payments: score.payments, ...(pao && { pao }) } }
   }
   if (state.ended === 'exhaustive') {
     const tenpai = state.players

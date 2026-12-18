@@ -82,6 +82,14 @@ describe('urlCodec', () => {
     expect(createMatch(false, matchOverrides(decoded))).toEqual(createMatch(false))
   })
 
+  it('preserves the explicit native pao rule without changing old round links', () => {
+    const current = { ...emptySituation(), pao: true as const }
+    const query = encodeSituation(current)
+    expect(new URLSearchParams(query).get('pao')).toBe('1')
+    expect(matchOverrides(decodeSituation(new URLSearchParams(query)))).toEqual({ pao: true })
+    expect(matchOverrides(decodeSituation(new URLSearchParams('wall=123m')))).toEqual({})
+  })
+
   it('round-trips a non-default match context through matchOverrides into createMatch', () => {
     const s = emptySituation()
     s.kyoku = 2
