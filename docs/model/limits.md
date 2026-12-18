@@ -74,11 +74,10 @@ a reader who asks.
 
 Deliberate omissions, recorded so they stop being re-proposed.
 
-**Reading a silent tenpai.** The deal-in model returns nothing about a seat that has not declared.
-That is honest — damaten and open-tenpai reading are much weaker inferences — but it means the model
-is silent about a real and common source of deal-ins. It is also why the extracted open-hand prior
-can never be reached: a threat view is only ever built for a declared seat, and riichi needs a closed
-hand.
+**Reading a silent tenpai.** The Statistical model prices declared riichi only. The Heuristic can
+price some public open-hand threats, but neither prices closed tenpai without riichi. See the
+[public-only damaten replay audit](./heuristic-damaten.md) for what would justify a replay clue
+and why a quiet river isn't enough.
 
 **Chankan.** A real added kan briefly exposes the tile to every other seat's ron. The engine
 completes the kan directly instead.
