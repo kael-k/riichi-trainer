@@ -196,15 +196,45 @@ describe('formatStatsLines', () => {
       {
         kind: 'discard',
         models: [],
-        daisangenFeeds: [{ tile: 33, wind: 0, unseenCopies: 2, twoCalledSets: true }],
+        yakumanClues: [
+          { kind: 'feed', yaku: 'daisangen', tile: 33, wind: 0, unseenCopies: 2, calledSets: true },
+        ],
       },
       discard,
       t,
       'en',
     )
     expect(lines).toEqual([
-      'Daisangen clue: East: Two visible dragon sets. If East calls 7z, it completes the third (2 copies unseen). A ron takes priority. · A call followed by a win can trigger Tenhou pao; payments are not modeled.',
+      'Daisangen clue: East: Two visible dragon sets. If East calls 7z, it completes the third (2 copies unseen). A ron takes priority. · A call followed by a win can trigger Tenhou pao. This clue does not assign liability.',
     ])
+  })
+
+  it('names a two-copy fourth wind feed separately from a one-copy pair possibility', () => {
+    const lines = formatStatsLines(
+      {
+        kind: 'discard',
+        models: [],
+        yakumanClues: [
+          {
+            kind: 'feed',
+            yaku: 'daisuushii',
+            tile: 30,
+            wind: 2,
+            unseenCopies: 2,
+            calledSets: true,
+          },
+          { kind: 'pair', yaku: 'tsuuiisou', tile: 30, wind: 0, unseenCopies: 1 },
+        ],
+      },
+      discard,
+      t,
+      'en',
+    )
+    expect(lines[0]).toContain('Three visible wind sets. If West calls 4z')
+    expect(lines[1]).toContain(
+      '4z could complete the pair for East (unseen copies: 1); the wait is not confirmed.',
+    )
+    expect(lines[1]).not.toContain('pao')
   })
 
   it('explains the priced immediate riichi option in the policy’s own units', () => {

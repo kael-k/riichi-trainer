@@ -1,6 +1,7 @@
 import type { Arrangement, Block, Meld } from './agari'
 import {
   HONOR,
+  SOU,
   isDragon,
   isHonor,
   isTerminal,
@@ -11,6 +12,13 @@ import {
 } from './tiles'
 
 type Suit = ReturnType<typeof suitOf>
+
+const GREEN_TILES = new Set([SOU + 1, SOU + 2, SOU + 3, SOU + 5, SOU + 7, HONOR + 5])
+
+/** The same tile rule for scoring and the public all-green replay clue. */
+export function isGreenTile(tile: TileId): boolean {
+  return GREEN_TILES.has(tile)
+}
 
 export type YakuName =
   | 'riichi'
@@ -182,8 +190,7 @@ export function detectYaku(
 
   if (allIds.every((id) => isHonor(id))) yakuman.push('tsuuiisou')
   if (allIds.every((id) => isTerminal(id))) yakuman.push('chinroutou')
-  const GREEN_TILES = new Set([19, 20, 21, 23, 25, HONOR + 5]) // 2s3s4s6s8s + hatsu
-  if (allIds.every((id) => GREEN_TILES.has(id))) yakuman.push('ryuuiisou')
+  if (allIds.every(isGreenTile)) yakuman.push('ryuuiisou')
 
   const kanBlocks = blocks.filter((b) => b.meld?.kind === 'ankan' || b.meld?.kind === 'minkan')
   if (kanBlocks.length === 4) yakuman.push('suukantsu')

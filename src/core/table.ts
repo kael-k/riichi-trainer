@@ -3,6 +3,7 @@ import { daisangenFeeds, type DaisangenFeed } from './reviewDaisangen'
 import { openRowEvidence, type OpenRowEvidence } from './reviewOpenRow'
 import { callShape, discardShape, type CallShape, type DiscardShape } from './reviewShape'
 import { inferHououThreats, type HououOpenContext } from './hououThreat'
+import { yakumanClues, type YakumanClue } from './reviewYakuman'
 import type { Meld } from './agari'
 import { assessDiscards, type SafetyTier, type TileDanger } from './danger'
 import { evaluateDiscards, type DiscardOption } from './efficiency'
@@ -535,7 +536,7 @@ export type ActionStats =
   | {
       kind: 'discard'
       efficiency?: DiscardShape
-      daisangenFeeds?: DaisangenFeed[]
+      yakumanClues?: YakumanClue[]
       models: (DiscardPrice | UnsupportedPrice)[]
       policy?: HououPolicy
       /** The heuristic's tier for the tile thrown and the safest tier held (`core/danger.ts`).
@@ -654,13 +655,16 @@ export function actionStats(job: StatsJob): ActionStats | null {
       }
     })
     const efficiency = discardShape(view, entry.tile.id)
-    const feeds = job.importedReplay ? daisangenFeeds(view, entry.tile.id) : []
+    const dragonFeeds: DaisangenFeed[] = job.importedReplay
+      ? daisangenFeeds(view, entry.tile.id)
+      : []
+    const clues = job.importedReplay ? yakumanClues(view, entry.tile.id, dragonFeeds) : []
     const stats = {
       kind: 'discard' as const,
       models,
       policy,
       efficiency,
-      ...(feeds.length > 0 ? { daisangenFeeds: feeds } : {}),
+      ...(clues.length > 0 ? { yakumanClues: clues } : {}),
     }
     if (threatViews(core.round).length === 0) return stats
     const danger = analysisOf(core, seat).danger
