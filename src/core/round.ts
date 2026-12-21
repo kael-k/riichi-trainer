@@ -1424,7 +1424,8 @@ export function canDeclareRiichi(state: RoundState, options: RoundOptions, seat:
     player.riichiAt === undefined &&
     isMenzen(player.melds) &&
     shanten(player.hand) === 0 &&
-    state.liveWall.length >= 4
+    // One more own draw must remain in the normal turn order.
+    state.liveWall.length >= (options.sanma ? 3 : 4)
   )
 }
 
