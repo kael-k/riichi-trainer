@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { completeWall } from '../../core/wall'
@@ -113,6 +113,61 @@ describe('scoring with the table visible', () => {
         .getAllByTestId('river')
         .some((river) => river.querySelector('.outline-red-500') !== null)
       expect(ringInRiver).toBe(ron)
+    },
+  )
+})
+
+describe('physical winning five', () => {
+  it('still separates the only red five on a legacy kind-only hand link', async () => {
+    await openScoring('hand=123406m234789p55s&win=5m&flags=tsumo')
+    expect(
+      screen.getByTestId('hand-strip').querySelector('.outline-red-500 use[href="#tile-0m"]'),
+    ).not.toBeNull()
+  })
+
+  it.each([
+    { seed: 61, method: 'tsumo', win: '5m', held: '0m', han: 2, fu: 30 },
+    { seed: 61, method: 'tsumo', win: '0m', held: '5m', han: 2, fu: 30 },
+    { seed: 23, method: 'ron', win: '5p', held: '0p', han: 3, fu: 40 },
+    { seed: 138, method: 'ron', win: '0s', held: '5s', han: 2, fu: 30 },
+  ])(
+    'rings $win on $method while keeping $held in hand',
+    async ({ seed, method, win, held, han, fu }) => {
+      const wall = completeWall([], false, true, 'red-identity-audit-' + seed)
+      if (win === '0m') {
+        // Swap the redness of East's two fives without changing the shape or the aka count.
+        wall[52] = { ...wall[52], red: false }
+        wall[89] = { ...wall[89], red: true }
+      }
+      await openScoring(
+        encodeScoringWallUrl(wall, { sanma: false, aka: true, kiriageMangan: false }),
+      )
+
+      const face = (code: string) => `use[href="#tile-${code}"]`
+      const hand = screen.getByTestId('hand-strip')
+      if (method === 'tsumo') {
+        expect(hand.querySelector('.outline-red-500')?.querySelector(face(win))).toBeTruthy()
+      } else {
+        const riverRing = screen
+          .getAllByTestId('river')
+          .map((r) => r.querySelector('.outline-red-500'))
+          .find(Boolean)
+        expect(riverRing?.parentElement?.querySelector(face(win))).toBeTruthy()
+        expect(hand.querySelector(face(win))).toBeNull()
+      }
+      expect(hand.querySelector(face(held))).not.toBeNull()
+
+      // With no table both methods must separate the physical winning five beside the hand.
+      act(() => useSettings.getState().update('scoring', { table: false }))
+      const ring = screen.getByTestId('board-area').querySelector('.outline-red-500')
+      expect(ring?.querySelector(face(win))).toBeTruthy()
+      expect(ring?.parentElement?.querySelector(face(held))).toBeTruthy()
+      fireEvent.change(screen.getByRole('spinbutton', { name: 'Han' }), { target: { value: han } })
+      fireEvent.change(screen.getByRole('spinbutton', { name: 'Fu' }), { target: { value: fu } })
+      fireEvent.click(screen.getByRole('button', { name: 'Check answer' }))
+      expect(
+        useLog.getState().entries.find((e) => e.key === 'log.scoring.result')?.params,
+      ).toMatchObject({ correct: true })
     },
   )
 })
