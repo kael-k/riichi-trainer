@@ -1,5 +1,5 @@
-import { settleRound, type MatchFormat, type MatchState } from './match'
-import { ranks, resultPoints } from './placement'
+import { finalResultPoints, settleRound, type MatchFormat, type MatchState } from './match'
+import { ranks } from './placement'
 import {
   createRound,
   replayLog,
@@ -383,8 +383,8 @@ export function buildKyoku(input: TenhouRoundInput, rules: TenhouRules): unknown
 }
 
 /** The whole match: every settled round plus the header tenhou's format requires — `sc` is the
- *  final scoreboard (`finalPoints`, live at export time, mid-match or at the end), priced through
- *  the same placement objective this app's `'ev'` seats maximise (`core/placement.ts`). */
+ *  scoreboard at export time: raw scores interleaved with result points (including uma/oka).
+ *  For a partial match this is a snapshot, not a settlement of outstanding riichi sticks. */
 export function tenhouMatchLog(
   rounds: readonly TenhouRoundInput[],
   finalPoints: readonly number[],
@@ -396,7 +396,7 @@ export function tenhouMatchLog(
   const sc = new Array(8).fill(0)
   finalPoints.forEach((score, seat) => {
     sc[2 * seat] = score
-    sc[2 * seat + 1] = Math.round(resultPoints(score, rank[seat], rules.sanma) * 10) / 10
+    sc[2 * seat + 1] = Math.round(finalResultPoints(score, rank[seat], rules.sanma) * 10) / 10
   })
 
   const disp =

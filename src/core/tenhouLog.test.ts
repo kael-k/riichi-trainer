@@ -330,6 +330,32 @@ describe('buildKyoku', () => {
 })
 
 describe('tenhouMatchLog', () => {
+  it.each([
+    { sanma: false, scores: [10000, 40000, 20000, 30000], results: [-40, 50, -20, 10] },
+    { sanma: true, scores: [25000, 45000, 35000], results: [-35, 40, -5] },
+  ])(
+    'writes a zero-sum final scoreboard in seat order (sanma: $sanma)',
+    ({ sanma, scores, results }) => {
+      const log = tenhouMatchLog([], scores, { ...YONMA_RULES, sanma }, []) as { sc: number[] }
+      const expected = scores.flatMap((score, seat) => [score, results[seat]])
+      expect(log.sc).toEqual(sanma ? [...expected, 0, 0] : expected)
+    },
+  )
+
+  it('does not collect remaining riichi sticks a second time on an exhaustive end', () => {
+    const match = createMatch(false, {
+      prevalentWind: HONOR + 1,
+      round: 4,
+      points: [24900, 24900, 24600, 24600],
+      riichiSticks: 1,
+    })
+    const ended = settleRound(match, { ended: 'exhaustive', tenpai: [] }, YONMA_RULES)
+    expect(ended.over).toBe(true)
+    const log = tenhouMatchLog([], ended.match.points, YONMA_RULES, []) as { sc: number[] }
+    // Seat 0 wins the tie and takes the last stick in raw points, plus the oka in result points.
+    expect(log.sc).toEqual([25900, 35.9, 24900, 4.9, 24600, -15.4, 24600, -25.4])
+  })
+
   it('pads sanma to a 4-seat shape with the tensoul ghost-seat convention', () => {
     const match = createMatch(true)
     const options: RoundOptions = {
@@ -353,8 +379,10 @@ describe('tenhouMatchLog', () => {
       name: string[]
       rule: { disp: string }
       ratingc: string
+      sc: number[]
     }
 
+    expect(log.sc).toEqual([35000, 30, 35000, -5, 35000, -25, 0, 0])
     expect(log.rule.disp).toContain('三')
     expect(log.ratingc).toBe('PF3')
     expect(log.name).toEqual(['A', 'B', 'C', ''])

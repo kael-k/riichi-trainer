@@ -30,6 +30,23 @@ export interface MatchState {
 export const STARTING_POINTS_YONMA = 25000
 export const STARTING_POINTS_SANMA = 35000
 
+const MATCH_UMA = {
+  yonma: [20, 10, -10, -20],
+  sanma: [20, 0, -20],
+} as const
+
+/** Tenhou ranked table settlement, in thousands of points (https://tenhou.net/man/).
+ *  Each seat returns 30k/40k, pays or receives uma, and first alone receives the oka:
+ *  the difference between return and start for every occupied seat. Outstanding riichi
+ *  sticks are already in the settled raw scores; they are not another placement bonus. */
+export function finalResultPoints(score: number, rank: number, sanma: boolean): number {
+  const uma = sanma ? MATCH_UMA.sanma : MATCH_UMA.yonma
+  const start = sanma ? STARTING_POINTS_SANMA : STARTING_POINTS_YONMA
+  const target = sanma ? 40000 : 30000
+  const oka = rank === 1 ? uma.length * (target - start) : 0
+  return (score - target + oka) / 1000 + uma[rank - 1]
+}
+
 export function createMatch(sanma: boolean, overrides?: Partial<MatchState>): MatchState {
   const players = sanma ? 3 : 4
   const startingPoints = sanma ? STARTING_POINTS_SANMA : STARTING_POINTS_YONMA

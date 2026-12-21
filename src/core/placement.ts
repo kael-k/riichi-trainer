@@ -12,10 +12,9 @@ import { HONOR } from './tiles'
  * intact while both models share one integral: an integral is not a number either
  * model measured.
  *
- * **The value function is fixed by the ruleset, not a parameter.** Tenhou dan-level scoring: start
- * at 25000, return at 30000, uma ±10/±20 (sanma: 35000/40000, +15/0/−15). A seat's result is
- * `(final − return)/1000 + uma[rank]`, which is the currency real riichi argument happens in and
- * has no free knobs in it.
+ * The models use a fixed placement utility, not the final scoreboard's settlement.
+ * In particular, it omits the winner's oka and retains the historical sanma rank bonuses.
+ * Actual Match results and exports use `match.ts#finalResultPoints`.
  */
 
 /** How much a seat's score has left to move before the match ends: the mean and standard deviation
@@ -44,8 +43,7 @@ export function roundIndex(match: MatchState, sanma: boolean): number {
   return Math.min(index, totalRounds(sanma) - 1)
 }
 
-/** Tenhou dan-level uma, best rank first. Sums to zero; the oka is what the return score above the
- *  starting score already carries. */
+/** Model rank bonuses, best rank first. Do not use these to settle a match. */
 const UMA: Record<'yonma' | 'sanma', readonly number[]> = {
   yonma: [20, 10, -10, -20],
   sanma: [15, 0, -15],
