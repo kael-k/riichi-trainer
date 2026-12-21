@@ -237,7 +237,11 @@ export function detectYaku(
     const key = `${suitOf(r.tile)}${r.tile % 9}`
     runsBySuitRank.set(key, (runsBySuitRank.get(key) ?? 0) + 1)
   }
-  const iipeikouPairs = [...runsBySuitRank.values()].filter((n) => n >= 2).length
+  // Four copies of one sequence form two disjoint pairs, not one.
+  const iipeikouPairs = [...runsBySuitRank.values()].reduce(
+    (pairs, n) => pairs + Math.floor(n / 2),
+    0,
+  )
   if (fullyConcealed && iipeikouPairs >= 2) yaku.push({ name: 'ryanpeikou', han: 3 })
   else if (menzen && iipeikouPairs >= 1) yaku.push({ name: 'iipeikou', han: 1 })
 
