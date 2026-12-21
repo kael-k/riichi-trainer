@@ -51,6 +51,7 @@ function ippatsuPremium(match: RoundState['match'], win: WinRecord) {
 it('measures only the extra points of a real ippatsu, including a zero premium at a cap', () => {
   const concealed = parseTenhou('123m123p123789s11z')
   const base = {
+    winTileRed: false,
     concealed,
     melds: [],
     doraIndicators: [],

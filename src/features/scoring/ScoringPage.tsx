@@ -174,7 +174,12 @@ export function ScoringPage() {
     round.check(answer)
   }
 
-  const winIndex = round.situation.concealed.findIndex((tile) => tile.id === ctx.winTile)
+  // A played round knows which five actually won. Pinned and constructed hands only
+  // describe the tile kind, so keep their existing first-match presentation.
+  const winTileRed = round.round?.win?.winTileRed
+  const winIndex = round.situation.concealed.findIndex(
+    (tile) => tile.id === ctx.winTile && (winTileRed === undefined || tile.red === winTileRed),
+  )
   // the hand reads as a hand, sorted, with the winning tile pulled out to the right; melds keep
   // their called order
   const restConcealed = (

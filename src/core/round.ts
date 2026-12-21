@@ -164,6 +164,8 @@ export interface WinRecord {
   /** Discarder's seat on a ron; unset on a tsumo. */
   from?: number
   ctx: WinContext
+  /** Redness of the actual draw or discard; ctx.winTile identifies only its kind. */
+  winTileRed: boolean
   score: ScoreResult
   concealed: ParsedTile[]
   melds: Meld[]
@@ -766,6 +768,7 @@ function tryWin(
     seat,
     from,
     ctx,
+    winTileRed: tile.red,
     score,
     concealed,
     melds: player.melds,
