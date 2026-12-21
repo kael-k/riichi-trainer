@@ -199,8 +199,9 @@ times a value, so the objective is just what a value _means_: points is the iden
 every figure comes out bit-for-bit what it was. Placement replaces it with the change in expected
 final result the swing buys.
 
-The value function is **fixed by the ruleset, not a parameter** — 25000/30000 with uma ±10/±20 in
-four-player, 35000/40000 and +15/0/−15 in three. No free knobs.
+The placement objective uses fixed rank bonuses: +20/+10/−10/−20 at a 30000-point return in
+four-player, and +15/0/−15 at a 40000-point return in three. This is the models’ utility,
+not the final scoreboard: the scoreboard pays the winner the oka and uses +20/0/−20 sanma uma.
 
 Rank odds are four independent normals integrated against each other. **Independence is the stated
 approximation**: points move between seats, so the four are exactly negatively correlated in their

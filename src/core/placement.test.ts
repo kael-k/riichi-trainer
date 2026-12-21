@@ -23,16 +23,16 @@ function swingsOf(model: typeof statistical, scores: number[], round: number): S
 }
 
 describe('resultPoints', () => {
-  it('is Tenhou arithmetic: the return score, then uma', () => {
+  it('preserves the model utility: return score and rank bonus, without winner’s oka', () => {
     // 40000 at a 30000 return is +10, and first place adds the +20 uma
     expect(resultPoints(40000, 1, false)).toBe(30)
     expect(resultPoints(10000, 4, false)).toBe(-40)
-    // the four ranks' uma cancels, so four seats sharing the pot come out at the oka alone
+    // the rank bonuses cancel; unlike final settlement, the model does not pay out the oka
     const table = [1, 2, 3, 4].map((rank) => resultPoints(25000, rank, false))
     expect(table.reduce((sum, points) => sum + points, 0)).toBe(-20)
   })
 
-  it('follows the ruleset into sanma, where the return score and the uma both change', () => {
+  it('retains the model’s historical sanma rank bonuses', () => {
     expect(resultPoints(40000, 1, true)).toBe(15)
     expect(resultPoints(40000, 2, true)).toBe(0)
   })

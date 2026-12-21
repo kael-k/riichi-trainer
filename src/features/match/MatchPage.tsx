@@ -12,9 +12,9 @@ import {
 import { Table, type SeatView } from '../../components/tiles/Table'
 import { HandDisplay, Tile, WallDetails } from '../../components/tiles/Tile'
 import { EV_MODELS } from '../../core/evModel'
-import { ranks, resultPoints } from '../../core/placement'
+import { ranks } from '../../core/placement'
 import { DetailLine } from '../../components/LogList'
-import type { MatchFormat, MatchState } from '../../core/match'
+import { finalResultPoints, type MatchFormat, type MatchState } from '../../core/match'
 import type { WinRecord } from '../../core/round'
 import { importTenhou, type ImportedGame, type ImportError } from '../../core/tenhouImport'
 import { tenhouMatchLog, type TenhouRules } from '../../core/tenhouLog'
@@ -389,8 +389,7 @@ function ExportButtons({ buildLog }: { buildLog: () => string | null }) {
   )
 }
 
-/** The match is over: final standings by rank, raw points, and the Tenhou result points
- *  (`core/placement.ts#resultPoints`) the placement objective is itself maximising. */
+/** The match is over: show standings, raw scores, and final points including uma and oka. */
 function FinalCard({
   match,
   winds,
@@ -426,7 +425,7 @@ function FinalCard({
       <WinReport win={win} />
       <div className="flex flex-col gap-1 text-sm">
         {order.map(({ seat, points, rank: r }) => {
-          const result = resultPoints(points, r, sanma)
+          const result = finalResultPoints(points, r, sanma)
           return (
             <p key={seat} className="flex items-baseline justify-between gap-3 tabular-nums">
               <span>
