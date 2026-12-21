@@ -65,6 +65,12 @@ test('a pinned hand is posed, graded, and then the stream moves on', async ({ pa
     .not.toEqual(posed)
 })
 
+test('a fifth-copy-only wait is one shanten, not tenpai', async ({ page }) => {
+  await page.goto('/shanten?hand=123m123p123s1111z&sanma=0')
+  await page.getByRole('button', { name: '1', exact: true }).click()
+  await expect(page.getByText('Correct — actual shanten: 1', { exact: true })).toBeVisible()
+})
+
 test('a wrong guess names both the guess and the real answer', async ({ page }) => {
   await page.goto(PINNED)
   await expect(handTiles(page)).toHaveCount(13)

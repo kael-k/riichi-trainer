@@ -19,6 +19,7 @@ import {
   finishTurn,
   NORTH,
   playRound,
+  playWall,
   reconsiderClaim,
   replayLog,
   roundResult,
@@ -1200,6 +1201,45 @@ describe('algorithms option', () => {
   })
 })
 
+describe('exhaustive draw with a dead wait', () => {
+  it.each([
+    { dealer: '123m123p123s1111z', south: '147m147p147s2344z', tenpai: [], deltas: [0, 0, 0, 0] },
+    // All other South tiles are held by another player. Still tenpai, even with no South left.
+    {
+      dealer: '123m123p123s1112z',
+      south: '147m147p147s2224z',
+      tenpai: [0],
+      deltas: [3000, -1000, -1000, -1000],
+    },
+  ])(
+    'settles the dealer’s $dealer after the whole wall is drawn',
+    ({ dealer, south, tenpai, deltas }) => {
+      const wall = handsWall(
+        'fifth-copy-settlement',
+        dealer,
+        south,
+        '258m258p258s4567z',
+        '369m369p369s5677z',
+      )
+      const options: RoundOptions = {
+        ...YONMA,
+        calls: false,
+        wins: false,
+        riichi: false,
+        abortiveDraws: false,
+        algorithms: ['tsumogiri', 'tsumogiri', 'tsumogiri', 'tsumogiri'],
+      }
+      const { state, ended } = playWall(wall, 4, options)
+      expect(ended).toBe('exhaustive')
+      const result = roundResult(state)!
+      expect(result).toEqual({ ended: 'exhaustive', tenpai })
+      const settlement = settleRound(state.match, result, { sanma: false, format: 'hanchan' })
+      expect(settlement.deltas).toEqual(deltas)
+      expect(settlement.match.dealer).toBe(tenpai.includes(0) ? 0 : 1)
+    },
+  )
+})
+
 describe('manual riichi declaration', () => {
   // seat 0 is dealt straight into a shanpon tenpai (1p/2p) and draws a tile that cannot complete
   // it, so the hand is still exactly as tenpai after tsumogiri-ing that draw straight back out —
@@ -1228,6 +1268,22 @@ describe('manual riichi declaration', () => {
     // canDeclareRiichi is the same legality check finishTurn just used — pinning it here is what
     // makes the UI's riichi button trustworthy: it never offers a declaration finishTurn refuses
     expect(canDeclareRiichi(state, options, 0)).toBe(false) // riichiAt is now set, so it's done
+  })
+
+  it('takes no riichi stick for a discard leaving only a fifth concealed copy as a wait', () => {
+    const opening = parseTenhou('123m123p123s1111z')
+    const pinned = new Map(dealtIndices(0, 4).map((slot, i) => [slot, opening[i]]))
+    const south = parseTenhou('2z')[0]
+    pinned.set(4 * INITIAL_HAND_SIZE, south)
+    const wall = wallWithPinned(pinned, false, true, 'phantom-riichi')
+    const options: RoundOptions = { ...YONMA, algorithms: manual(0), calls: false }
+    const state = createRound(wall, 4, options)
+    beginTurn(state, options)
+    finishTurn(state, options, { tile: south, fromDrawn: true }, true)
+
+    expect(state.players[0].riichiAt).toBeUndefined()
+    expect(state.match.points[0]).toBe(25000)
+    expect(state.match.riichiSticks).toBe(0)
   })
 
   it('throws the drawn tile once in riichi, even handed an explicit tedashi', () => {

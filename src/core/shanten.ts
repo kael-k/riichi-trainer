@@ -1,6 +1,6 @@
 import { KOKUSHI_TILES } from './agari'
+import { tileCount, type Hand } from './hand'
 import { HONOR, NUM_TILE_TYPES } from './tiles'
-import type { Hand } from './hand'
 
 const MAX_BLOCKS = 4
 
@@ -10,10 +10,9 @@ function evaluate(sets: number, partials: number, hasPair: boolean): number {
 }
 
 /**
- * Reference implementation: one backtracking search over the whole 34-tile hand. Correct, and
- * the specification `standardShanten` is proved against in `shanten.test.ts` — but it re-derives
- * every combination across all four tile groups at once, which costs ~500us per call. Nothing
- * outside that test should use it.
+ * Reference shape search: one backtracking search over the whole 34-tile hand. The tests
+ * compare the faster `standardShanten` search against this one, which re-derives all
+ * combinations across all four tile groups at once (~500us per call).
  *
  * Mutates `counts` but restores it.
  */
@@ -70,8 +69,13 @@ function search(
   return best
 }
 
-export function referenceStandardShanten(hand: Hand): number {
+function referenceShapeShanten(hand: Hand): number {
   return search(hand.counts.slice(), 0, hand.melds, 0, false)
+}
+
+export function referenceStandardShanten(hand: Hand): number {
+  const value = referenceShapeShanten(hand)
+  return value === 0 && hand.counts.includes(4) ? checkedTenpai(hand, referenceShapeShanten) : value
 }
 
 /**
@@ -197,7 +201,7 @@ function merge(a: Int8Array, b: Int8Array): Int8Array {
   return out
 }
 
-export function standardShanten(hand: Hand): number {
+function shapeShanten(hand: Hand): number {
   let table = groupTable(hand.counts, GROUPS[0][0], GROUPS[0][1])
   for (let g = 1; g < GROUPS.length; g++) {
     table = merge(table, groupTable(hand.counts, GROUPS[g][0], GROUPS[g][1]))
@@ -214,6 +218,70 @@ export function standardShanten(hand: Hand): number {
     }
   }
   return best
+}
+
+/** The exact packing of one group is fixed by its tile count: all sets, or sets plus
+ *  the pair. If that slot is present there can be no leftovers or partials. */
+function packsGroup(counts: Uint8Array, offset: number, size: number, total: number): boolean {
+  const remainder = total % 3
+  return (
+    remainder !== 1 &&
+    groupTable(counts, offset, size)[(remainder === 2 ? 5 : 0) + Math.floor(total / 3)] >= 0
+  )
+}
+
+function hasCompletingDraw({ counts }: Hand): boolean {
+  const totals = GROUPS.map(([offset, size]) => {
+    let total = 0
+    for (let id = offset; id < offset + size; id++) total += counts[id]
+    return total
+  })
+  const packed = GROUPS.map(([offset, size], g) => packsGroup(counts, offset, size, totals[g]))
+  const unpacked = packed.filter((ok) => !ok).length
+  const pairs = totals.filter((total, g) => packed[g] && total % 3 === 2).length
+
+  // A draw can fix only its own group. All other groups must already pack exactly; after
+  // the draw, a single pair across the four groups gives an exact standard hand.
+  for (let g = 0; g < GROUPS.length; g++) {
+    if (unpacked !== (packed[g] ? 0 : 1)) continue
+    const total = totals[g] + 1
+    if (total % 3 === 1) continue
+    const otherPairs = pairs - (packed[g] && totals[g] % 3 === 2 ? 1 : 0)
+    if (otherPairs + (total % 3 === 2 ? 1 : 0) !== 1) continue
+    const [offset, size] = GROUPS[g]
+    for (let id = offset; id < offset + size; id++) {
+      if (counts[id] >= 4) continue
+      counts[id]++
+      const complete = packsGroup(counts, offset, size, total)
+      counts[id]--
+      if (complete) return true
+    }
+  }
+  return false
+}
+
+/** A decomposition can be one tile short while requiring a fifth concealed copy.
+ *  Check only apparent tenpai hands holding a quad; do not count rivers, indicators,
+ *  or fixed melds as concealed copies (a dead wait can still be formal tenpai).
+ *  A 14-tile hand counts as tenpai only if some discard leaves a valid wait. */
+function checkedTenpai(hand: Hand, raw: (hand: Hand) => number): number {
+  const size = tileCount(hand)
+  if (size === 13) return hasCompletingDraw(hand) ? 0 : 1
+  if (size !== 14) return 0
+
+  for (let id = 0; id < NUM_TILE_TYPES; id++) {
+    if (hand.counts[id] === 0) continue
+    hand.counts[id]--
+    const ready = raw(hand) === 0 && (!hand.counts.includes(4) || hasCompletingDraw(hand))
+    hand.counts[id]++
+    if (ready) return 0
+  }
+  return 1
+}
+
+export function standardShanten(hand: Hand): number {
+  const value = shapeShanten(hand)
+  return value === 0 && hand.counts.includes(4) ? checkedTenpai(hand, shapeShanten) : value
 }
 
 export function chiitoiShanten(hand: Hand): number {

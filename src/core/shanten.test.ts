@@ -70,6 +70,32 @@ describe('standardShanten', () => {
     expect(standardShanten(hand)).toBe(0)
   })
 
+  it.each([
+    ['123m123p123s1111z', 0], // an East tanki would need a fifth East
+    ['123m123s1111z', 1], // fixed melds do not conceal any more copies
+    ['123m123s11112222z', 0], // neither discard from two quads leaves a real wait
+  ])('does not report fake tenpai for %s with %i fixed melds', (tiles, melds) => {
+    const hand = handFromTenhou(tiles, melds)
+    const before = hand.counts.slice()
+    expect(standardShanten(hand)).toBe(1)
+    expect(referenceStandardShanten(hand)).toBe(1)
+    expect(shanten(hand)).toBe(1)
+    expect(hand.counts).toEqual(before)
+  })
+
+  it.each([
+    ['111122223333m1p', 0], // four identical runs, with a real 1p tanki
+    ['123m123p123s11112z', 0], // discard an East from 14 tiles and wait on South
+    ['111123m123p1z', 1], // with a concealed 1m quad and East pon, East is formal tenpai
+  ])('keeps real or formal tenpai for %s with %i fixed melds', (tiles, melds) => {
+    const hand = handFromTenhou(tiles, melds)
+    const before = hand.counts.slice()
+    expect(standardShanten(hand)).toBe(0)
+    expect(referenceStandardShanten(hand)).toBe(0)
+    expect(shanten(hand)).toBe(0)
+    expect(hand.counts).toEqual(before)
+  })
+
   it('is higher for a scattered hand', () => {
     const hand = handFromTenhou('147m147p147s1234z')
     expect(standardShanten(hand)).toBe(8)
