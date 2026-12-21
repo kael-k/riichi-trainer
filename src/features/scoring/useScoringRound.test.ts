@@ -364,6 +364,25 @@ describe('useScoringRound', () => {
     expect(result.current.lastResult?.correct).toBe(true)
   })
 
+  it.each([
+    { hand: '222233334444m77p', win: '7p', shape: 'four identical sequences' },
+    { hand: '223344m556677p88s', win: '8s', shape: 'two distinct sequence pairs' },
+  ])('grades ryanpeikou with $shape', async ({ hand, win }) => {
+    const params = new URLSearchParams({ hand, win, seat: 'S', sanma: '0', kiriage: '0' })
+    const result = await deal(decodeScoringUrl(params))
+    expect(result.current.invalidLink).toBe(false)
+    expect(result.current.actual).toMatchObject({
+      yaku: [
+        { name: 'tanyao', han: 1 },
+        { name: 'ryanpeikou', han: 3 },
+      ],
+      fuExact: 32,
+      limit: 'mangan',
+    })
+    act(() => result.current.check({ han: 4, fu: 40, points: 8000 }))
+    expect(result.current.lastResult?.correct).toBe(true)
+  })
+
   // regression: a link (or a rewind, which pushes the same params) named exactly one hand, and
   // `next()` used to keep re-posing it forever because the pinned branch had no handIndex guard
   it('next() moves off a pinned situation onto a freshly generated hand', async () => {
