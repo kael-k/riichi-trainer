@@ -386,7 +386,7 @@
     "flagsTranslated": {
       "haitei": "Ultima pescata",
       "houtei": "Ultimo scarto",
-      "rinshan": "Pescata del kan",
+      "rinshan": "Pescata di rimpiazzo",
       "chankan": "Furto del kan"
     },
     "hanLabel": "Han",
@@ -463,7 +463,7 @@
       "yakuhaiRoundWind": "Tris del vento di mano",
       "haitei": "Vittoria sull'ultima pescata",
       "houtei": "Vittoria sull'ultimo scarto",
-      "rinshan": "Vittoria sulla pescata del kan",
+      "rinshan": "Vittoria sulla pescata di rimpiazzo",
       "chankan": "Furto del kan",
       "chiitoitsu": "Sette coppie",
       "sanshokuDoujun": "Stessa scala nei tre semi",
