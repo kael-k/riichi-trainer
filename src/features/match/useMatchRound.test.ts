@@ -90,6 +90,11 @@ describe('useMatchRound', () => {
     const discards = entries.filter((e) => e.key.startsWith('log.match.discard'))
     expect(discards.length).toBeGreaterThan(0)
     expect(new Set(discards.map((e) => e.seat))).toEqual(new Set([0, 1, 2, 3]))
+    for (const row of entries.filter((e) => e.situation !== undefined)) {
+      const pins = new URLSearchParams(row.situation)
+      expect(pins.get('kiriage')).toBe('0')
+      expect(pins.get('format')).toBe('hanchan')
+    }
     expect(entries.find((e) => e.key === 'log.dealt')?.seat).toBeUndefined()
     expect(entries.find((e) => e.key === 'log.match.result')?.seat).toBeUndefined()
   }, 120_000)

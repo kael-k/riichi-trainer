@@ -67,6 +67,27 @@ describe('urlCodec', () => {
     expect(decodeSituation(new URLSearchParams(encodeSituation(s)))).toEqual(s)
   })
 
+  it.each([
+    ['0', 'hanchan', false],
+    ['1', 'tonpuu', true],
+  ] as const)(
+    'round-trips the explicit Match rules kiriage=%s and format=%s',
+    (pin, format, kiriageMangan) => {
+      const query = new URLSearchParams(
+        encodeSituation({ ...emptySituation(), format, kiriageMangan }),
+      )
+      expect(query.get('kiriage')).toBe(pin)
+      expect(query.get('format')).toBe(format)
+      expect(decodeSituation(query)).toMatchObject({ format, kiriageMangan })
+    },
+  )
+
+  it('does not invent rules for missing or unsupported pins', () => {
+    for (const q of ['', 'format=unknown&kiriage=nope']) {
+      expect(decodeSituation(new URLSearchParams(q))).toEqual(emptySituation())
+    }
+  })
+
   it('omits match-context fields at their createMatch default', () => {
     const s = emptySituation()
     s.kyoku = 1

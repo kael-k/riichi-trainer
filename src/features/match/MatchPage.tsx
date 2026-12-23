@@ -476,14 +476,16 @@ function MatchBoard({ config, onExit }: { config: MatchConfig; onExit: () => voi
   // rewind or the undo button pushes a new situation, and that is a real navigation to honour.
   const [staleLink] = useState(config.fromLink ? null : urlSituation)
   const situation = urlSituation === staleLink ? EMPTY_SITUATION : urlSituation
+  const format = situation.format ?? config.format
+  const kiriageMangan = situation.kiriageMangan ?? config.kiriageMangan
   const { canBack, back } = useLogBack()
 
   const round = useMatchRound(
     {
-      format: config.format,
+      format,
       sanma: config.sanma,
       aka: config.aka,
-      kiriageMangan: config.kiriageMangan,
+      kiriageMangan,
       seats: seatConfig,
       showOpponentHands,
       showSeatWaits,
@@ -562,8 +564,8 @@ function MatchBoard({ config, onExit }: { config: MatchConfig; onExit: () => voi
     const rules: TenhouRules = {
       sanma: config.sanma,
       aka: config.aka,
-      kiriageMangan: config.kiriageMangan,
-      format: config.format,
+      kiriageMangan,
+      format,
     }
     const names = exportNames(t, seatConfig, round.rivers.length)
     // the settled match's own points once the match is over (`FinalCard`'s own source), the live
@@ -744,16 +746,15 @@ export function MatchPage() {
   // it. Seeded once, on this component's own first render: quitting back to setup deliberately
   // leaves the URL alone, so re-reading it later would bounce the reader straight back onto the
   // board they just quit.
-  // The format is the one thing a situation cannot carry (`MatchState` has no match length —
-  // `settleRound` is told it per call), so a link opens as a hanchan.
+  // Older links had no rule pins; preserve their hanchan and local kiriage defaults.
   const [config, setConfig] = useState<MatchConfig | null>(() =>
     situation.wall.length === 0
       ? null
       : {
-          format: 'hanchan',
+          format: situation.format ?? 'hanchan',
           sanma: situation.sanma ?? sanma,
           aka: situation.aka ?? aka,
-          kiriageMangan,
+          kiriageMangan: situation.kiriageMangan ?? kiriageMangan,
           seats: linkedSeats(situation),
           fromLink: true,
         },

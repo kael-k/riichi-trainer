@@ -6,7 +6,7 @@ import {
   type MatchState,
   type Settlement,
 } from '../../core/match'
-import { roundResult, type RoundOptions, type RoundState } from '../../core/round'
+import { roundResult, type LogEntry, type RoundOptions, type RoundState } from '../../core/round'
 import type { TenhouRoundInput } from '../../core/tenhouLog'
 import { type ParsedTile } from '../../core/tiles'
 import { completeWall } from '../../core/wall'
@@ -186,6 +186,16 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
     noKuikae: true,
   }
 
+  // Every source of a native Match link (including pre-action log rows) must carry the
+  // same fixed rules; neither the starting MatchState nor the wall can reconstruct them.
+  function situationQuery(log?: readonly LogEntry[]) {
+    return encodeSituation({
+      ...table.situation(seatIndex, log),
+      format: options.format,
+      kiriageMangan: options.kiriageMangan,
+    })
+  }
+
   function onEvent({ event, core, replaying, logLength }: RoundEventContext) {
     if (replaying) return
     if (event.kind === 'win' || event.kind === 'exhaustive' || event.kind === 'abort') {
@@ -224,7 +234,7 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
           core.round,
           result,
           stepped.deltas,
-          encodeSituation(table.situation(seatIndex, core.round.log.slice(0, logLength))),
+          situationQuery(core.round.log.slice(0, logLength)),
         ),
       )
       return
@@ -238,9 +248,7 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
     // this by only ever logging its own manual seat's actions at all; this one wants bot rows
     // visible too (a full transcript), just not as undo points.
     const row = actionRow(event, core, (seat) =>
-      manualSeats.includes(seat)
-        ? encodeSituation(table.situation(seatIndex, core.round.log.slice(0, logLength)))
-        : undefined,
+      manualSeats.includes(seat) ? situationQuery(core.round.log.slice(0, logLength)) : undefined,
     )
     if (row) log(row)
   }
@@ -262,7 +270,7 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
   useEffect(() => {
     if (loggedWall.current === wall) return
     loggedWall.current = wall
-    log({ key: 'log.dealt', situation: encodeSituation(table.situation(seatIndex, [])) })
+    log({ key: 'log.dealt', situation: situationQuery([]) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wall])
 
@@ -340,7 +348,7 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
     /** The match is over: a seat busted, or the format's last round has been played past. */
     over: settlement?.settlement.over ?? false,
     nextRound,
-    situationQuery: () => encodeSituation(table.situation(seatIndex)),
+    situationQuery,
     /** Every settled round so far, for a tenhou.net/6 export — `MatchPage` builds the log lazily
      *  from this rather than the hook keeping a serialized copy nobody may ever ask for. */
     tenhouRounds,
