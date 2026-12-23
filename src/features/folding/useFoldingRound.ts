@@ -20,17 +20,16 @@ import { shanten } from '../../core/shanten'
 import { analysisOf, foldRankingOf, splitDrawn, type TableCore } from '../../core/table'
 import {
   HONOR,
-  parseTenhou,
   serializeTenhouOrdered,
   tileCode,
   type ParsedTile,
   type TileId,
 } from '../../core/tiles'
-import { completeWall, validateWall, type WallError } from '../../core/wall'
+import { completeWall, type WallError } from '../../core/wall'
 import { useSessionStats } from '../../lib/useSessionStats'
 import { useRound, type RoundCommand, type RoundEventContext } from '../table/useRound'
 import { useLog, type LogDetail, type LogEntry as UiLogEntry } from '../../store/log'
-import { resolveSanma } from '../situation/urlCodec'
+import { decodeLinkedWall } from '../situation/wallLink'
 import { useLinkedHand } from '../situation/useLinkedHand'
 import type { Settings } from '../settings/settingsStore'
 import type { SeatConfig } from '../settings/tableSettings'
@@ -512,25 +511,12 @@ export function decodeFoldingUrl(params: URLSearchParams): FoldingUrl {
   }
   const threats = Number(params.get('threats'))
   const log = decodeLog(params.get('log') ?? '')
-  const sanmaFlag = flag('sanma')
-  const wall = parseTenhou(params.get('wall') ?? '')
-
-  // untrusted input: reject a malformed/over-counted wall by name rather than let it reach
-  // createRound — the same gate `urlCodec.ts#decodeSituation` runs for the other wall-based
-  // trainers. A partial wall with no explicit sanma flag validates against yonma; a full wall's
-  // own length already settles the ruleset either way.
-  const sanma = resolveSanma(wall, sanmaFlag, false)
-  const error = validateWall(wall, sanma ? 3 : 4, sanma)
-
-  const result: FoldingUrl = {
-    wall: error ? [] : wall,
-    sanma: sanmaFlag,
+  return {
+    ...decodeLinkedWall(params),
     wins: flag('wins'),
     threats: Number.isInteger(threats) && threats > 0 ? threats : undefined,
     log: log.length > 0 ? log : undefined,
   }
-  if (error) result.wallError = error
-  return result
 }
 
 /** A match replays from its wall and every seat's log entries since handover, so a link carries

@@ -7,7 +7,8 @@ import {
 } from '../../core/match'
 import type { LogEntry } from '../../core/round'
 import { HONOR, parseTenhou, serializeTenhouOrdered, type ParsedTile } from '../../core/tiles'
-import { validateWall, type WallError } from '../../core/wall'
+import type { WallError } from '../../core/wall'
+import { decodeLinkedWall, resolveSanma } from './wallLink'
 
 export type Wind = 'E' | 'S' | 'W' | 'N'
 export const WINDS: Wind[] = ['E', 'S', 'W', 'N']
@@ -82,21 +83,18 @@ export function emptySituation(): Situation {
 }
 
 export function decodeSituation(params: URLSearchParams): Situation {
-  const s = emptySituation()
+  const s: Situation = { ...emptySituation(), ...decodeLinkedWall(params) }
   const seed = params.get('seed')
   if (seed !== null) s.seed = seed
   const hand = params.get('hand')
   if (hand !== null) s.hand = parseTenhou(hand)
-  s.wall = parseTenhou(params.get('wall') ?? '')
   s.log = decodeLog(params.get('log') ?? '')
   const round = params.get('round') as Wind
   const seat = params.get('seat') as Wind
   if (WINDS.includes(round)) s.round = round
   if (WINDS.includes(seat)) s.seat = seat
-  for (const flag of FLAGS) {
-    const v = params.get(flag.toLowerCase())
-    if (v !== null) s[flag] = v !== '0'
-  }
+  const aka = params.get('aka')
+  if (aka !== null) s.aka = aka !== '0'
   const kiriage = params.get('kiriage')
   if (kiriage === '0' || kiriage === '1') s.kiriageMangan = kiriage === '1'
   const format = params.get('format')
@@ -114,16 +112,6 @@ export function decodeSituation(params: URLSearchParams): Situation {
     if (parsed.every(Number.isFinite)) s.points = parsed
   }
 
-  // untrusted input: reject a malformed/over-counted wall by name rather than let it reach
-  // createRound. No global setting is available at this pure-codec boundary, so a partial wall
-  // with no explicit sanma flag validates against yonma — the reader's own trainer resolves the
-  // real ruleset (and, for a full wall, length alone already settles it either way)
-  const sanma = resolveSanma(s.wall, s.sanma, false)
-  const error = validateWall(s.wall, sanma ? 3 : 4, sanma)
-  if (error) {
-    s.wallError = error
-    s.wall = []
-  }
   return s
 }
 
@@ -198,18 +186,4 @@ export function matchOverrides(
 /** All tiles the situation pins down for a wall-based trainer. */
 export function allTiles(s: Situation): ParsedTile[] {
   return s.wall
-}
-
-/** Ruleset a wall-based trainer runs under: a full wall's own length settles it (108 = sanma,
- *  136 = yonma) — a loaded wall wins over the reader's own setting. A short/partial wall can't be
- *  inferred from length alone, so it falls back to `flag` (the situation's own `sanma` override,
- *  when a link carries one) and then to `global` (the reader's setting). */
-export function resolveSanma(
-  wall: ParsedTile[],
-  flag: boolean | undefined,
-  global: boolean,
-): boolean {
-  if (wall.length === 108) return true
-  if (wall.length === 136) return false
-  return flag ?? global
 }
