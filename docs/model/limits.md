@@ -24,6 +24,10 @@ one is never shown as a percentage.
 the result is flagged inexact. Measured against the exact answer, the median ratio is 1.00 at
 3-shanten, 0.88 at 4 and 0.63 at 5.
 
+**A winless hand can still reach tenpai.** If an exact four-player Heuristic search starts too
+far from a self-drawn win for the remaining draws, it prioritizes reaching tenpai instead.
+[The two-draw check](./heuristic-winless-tenpai) explains the changed discard and its limits.
+
 ### Coverage gaps
 
 **Red fives are invisible to the DP.** The scorer prices them, but the traversal draws at tile-_kind_

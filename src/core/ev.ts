@@ -271,6 +271,7 @@ function pricedDiscards(view: SeatView, opts: EvOptions, plannedCuts?: HououCuts
     objective: 'score',
     maxShanten: opts.maxShanten,
     scoring: scoringContext(view, aka),
+    keepWinlessTenpai: model.name === 'houou' && !view.sanma,
     candidates,
   })
 
@@ -1079,6 +1080,7 @@ function holdOutlook(
     objective: 'score',
     maxShanten: opts.maxShanten,
     scoring: scoringContext(view, opts.model?.name === 'houou' ? knownAka(view.concealed) : 0),
+    keepWinlessTenpai: opts.model?.name === 'houou' && !view.sanma,
   })
 }
 
