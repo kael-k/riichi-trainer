@@ -47,6 +47,8 @@ interface BoardStageProps {
    *  tiles up under the reader's finger. `undefined` renders nothing, so a trainer with nothing
    *  transient to show (shanten, solo) pays for none of this. */
   controls?: ReactNode
+  /** Keep the seat settings tappable while a decision can be handed to another controller. */
+  keepSeatControlsClear?: boolean
   /** The trainer's own score/accuracy/clock lines. A boxed HUD reserved above the board, top-left,
    *  rather than living in the session panel — a clock behind a drawer tap is a clock nobody reads.
    *  Real flow, not a float: the board is pushed down to make room for it rather than covering
@@ -191,6 +193,7 @@ export function BoardStage({
   board,
   hand,
   controls,
+  keepSeatControlsClear = false,
   status,
   noticeCompact,
   noticeKey,
@@ -475,7 +478,9 @@ export function BoardStage({
                 // wants the same contrast guarantee. `pointer-events-auto` only on the content — the
                 // wrapper must never intercept a tap meant for the felt under it
                 <div className="pointer-events-none absolute inset-x-2 bottom-2 flex justify-center">
-                  <div className="pointer-events-auto max-w-full overflow-x-auto rounded-xl bg-white/95 p-2 shadow-lg ring-1 ring-black/10 dark:bg-neutral-900/95 dark:ring-white/10">
+                  <div
+                    className={`pointer-events-auto max-w-full overflow-x-auto rounded-xl bg-white/95 p-2 shadow-lg ring-1 ring-black/10 dark:bg-neutral-900/95 dark:ring-white/10 ${keepSeatControlsClear ? 'seat-clear-controls' : ''}`}
+                  >
                     {controls}
                   </div>
                 </div>

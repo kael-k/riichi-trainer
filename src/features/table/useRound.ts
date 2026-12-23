@@ -542,7 +542,8 @@ export function useRound(input: UseRoundInput) {
     })
     if (!changed) return
     if (c.round.claim && !isManual(c.round, c.round.claim.seat)) {
-      reconsiderClaim(c.round, c.options)
+      void playClaimEvents(c, reconsiderClaim(c.round, c.options))
+      return
     }
     void drive(c)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -601,13 +602,12 @@ export function useRound(input: UseRoundInput) {
     void playDiscard(tile, fromDrawn, declareRiichi)
   }
 
-  /** The body of `answer` below, kept separate only because it is `async`. */
-  async function playAnswer(claimAnswer: ClaimAnswer): Promise<void> {
-    const c = core.current
-    if (!c || !c.round.claim) return
+  /** A person answering or a new controller taking over the same claim can both settle a hand.
+   *  Deliver the engine's events to the match/recorder before advancing, regardless of who chose. */
+  async function playClaimEvents(c: TableCore, events: RoundEvent[]): Promise<void> {
     const mine = generation.current
     const alive = () => generation.current === mine
-    for (const event of answerClaim(c.round, c.options, claimAnswer)) {
+    for (const event of events) {
       report(c, event, false)
       if (pace.current > 0 && !(await show(c, event, alive))) return
     }
@@ -616,7 +616,8 @@ export function useRound(input: UseRoundInput) {
 
   /** Answers the claim the board is waiting on — ron, pon, chi or pass — and plays on. */
   function answer(claimAnswer: ClaimAnswer): void {
-    void playAnswer(claimAnswer)
+    const c = core.current
+    if (c?.round.claim) void playClaimEvents(c, answerClaim(c.round, c.options, claimAnswer))
   }
 
   /** Pulls a held north (sanma only). */

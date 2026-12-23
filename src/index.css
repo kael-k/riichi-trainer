@@ -64,6 +64,24 @@ body {
   @apply bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100;
 }
 
+/* A win offer can be handed off using the seat gear while it is still pending. On a phone,
+   let the offer wrap in the middle half of the felt rather than intercept its corner buttons.
+   If the board area is wide enough for a whole gutter, put the card there instead; this keeps
+   the hand, the centre panel and the size of the board unchanged in either orientation. */
+@media (max-width: 767px), (max-height: 520px) {
+  .seat-clear-controls {
+    max-width: calc(min(100cqw, 100cqh) * var(--board-scale, 1) * 0.5);
+  }
+  @container (min-aspect-ratio: 2 / 1) {
+    .seat-clear-controls {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      max-width: calc((100cqw - 100cqh * var(--board-scale, 1)) / 2 - 1rem);
+    }
+  }
+}
+
 /* Board motion. Everything here is a **mount-once** animation: river tiles and melds are keyed
    positionally, so the tile that just landed is a genuinely new DOM node on the render it appears
    and an unconditional `animation` on every discard runs exactly once, at its own mount. No refs,

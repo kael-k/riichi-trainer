@@ -33,19 +33,42 @@ for (const route of ['efficiency-solo', 'efficiency', 'match']) {
   })
 }
 
-test('Match settles seven pairs on the kita replacement as mangan', async ({ page }) => {
-  const hand = parseTenhou('112288p113399s5z')
-  const pinned = new Map(dealtIndices(0, 3).map((slot, i) => [slot, hand[i]]))
-  pinned.set(3 * 13, parseTenhou('4z')[0]) // North on the opening draw
-  pinned.set(fullWallSize(true) - 1, parseTenhou('5z')[0]) // Haku completes the seventh pair
-  pinned.set(doraIndex(true, 0), parseTenhou('6z')[0]) // neutral indicator
-  const wall = serializeTenhouOrdered(wallWithPinned(pinned, true, false, 'kita-seven-pairs'))
-  await page.goto(`/match?wall=${wall}&seat=E&aka=0&sanma=1`)
-  await page.getByRole('button', { name: 'Kita', exact: true }).click()
-  await page.getByRole('button', { name: 'Tsumo', exact: true }).click()
-  await expect(page.getByText('5 han — Mangan', { exact: true })).toBeVisible()
-  await expect(page.getByText('Win on a replacement draw', { exact: false }).first()).toBeVisible()
-  await expect(page.getByText('E: +8,000', { exact: true })).toBeVisible()
-  await expect(page.getByText('S: -4,000', { exact: true })).toBeVisible()
-  await expect(page.getByText('W: -4,000', { exact: true })).toBeVisible()
-})
+for (const controller of ['manual', 'efficiency']) {
+  test(`Match settles seven pairs on the kita replacement as mangan (${controller} accepts)`, async ({
+    page,
+  }) => {
+    const hand = parseTenhou('112288p113399s5z')
+    const pinned = new Map(dealtIndices(0, 3).map((slot, i) => [slot, hand[i]]))
+    pinned.set(3 * 13, parseTenhou('4z')[0]) // North on the opening draw
+    pinned.set(fullWallSize(true) - 1, parseTenhou('5z')[0]) // Haku completes the seventh pair
+    pinned.set(doraIndex(true, 0), parseTenhou('6z')[0]) // neutral indicator
+    const wall = serializeTenhouOrdered(wallWithPinned(pinned, true, false, 'kita-seven-pairs'))
+    await page.goto(`/match?wall=${wall}&seat=E&aka=0&sanma=1`)
+    await page.getByRole('button', { name: 'Kita', exact: true }).click()
+    const tsumo = page.getByRole('button', { name: 'Tsumo', exact: true })
+    await expect(tsumo).toBeVisible()
+    if (controller === 'manual') {
+      await tsumo.click()
+    } else {
+      // Leave another manual seat on the board, then hand the pending win to East's bot.
+      for (const [seat, mode] of [
+        ['1', 'manual'],
+        ['0', 'efficiency'],
+      ]) {
+        await page
+          .locator(`[data-testid="seat-strip"][data-seat="${seat}"] button[aria-expanded]`)
+          .click()
+        const dialog = page.getByRole('dialog')
+        await dialog.getByRole('combobox').first().selectOption(mode)
+        await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+      }
+    }
+    await expect(page.getByText('5 han — Mangan', { exact: true })).toBeVisible()
+    await expect(
+      page.getByText('Win on a replacement draw', { exact: false }).first(),
+    ).toBeVisible()
+    await expect(page.getByText('E: +8,000', { exact: true })).toBeVisible()
+    await expect(page.getByText('S: -4,000', { exact: true })).toBeVisible()
+    await expect(page.getByText('W: -4,000', { exact: true })).toBeVisible()
+  })
+}
