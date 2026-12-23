@@ -37,6 +37,16 @@ describe('scoringUrl', () => {
     expect(decoded.situation).toEqual(SITUATION)
   })
 
+  it('preserves an opening tsumo in a copied hand, without inferring it for an older link', () => {
+    const q = 'hand=112288p113399s55z&win=5z&seat=S&flags=tsumo'
+    const opening = decodeScoringUrl(new URLSearchParams(q + '-firstDraw')).situation!
+    expect(opening.ctx.firstDraw).toBe(true)
+    expect(decodeScoringUrl(new URLSearchParams(encodeScoringUrl(opening))).situation).toEqual(
+      opening,
+    )
+    expect(decodeScoringUrl(new URLSearchParams(q)).situation?.ctx.firstDraw).toBeUndefined()
+  })
+
   it('decodes to a null situation (generate mode) when no wall param is present', () => {
     const decoded = decodeScoringUrl(new URLSearchParams(''))
     expect(decoded.wall).toEqual([])

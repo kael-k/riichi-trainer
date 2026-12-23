@@ -107,7 +107,11 @@ function preparedKiriageWin(kind: '30-tsumo' | '60-tsumo' | '60-ron' | '70-ron')
   // Tsumo: 3-han (sanankou + menzen tsumo). Ron: red five in an ankan replaces tsumo's han.
   // A dragon tanki adds pair fu on the ron, giving a plain 3/70 mangan control.
   const hand = thirty ? '340m2226p406678s' : `${tsumo ? '222' : '055'}m456999p333s${wait}`
-  const live = thirty ? ['1m', '6p'] : tsumo ? [four, '2z', '3z', '4z', wait] : [four, wait]
+  const live = thirty
+    ? ['1m', '2z', '3z', '4z', '1m', '6p']
+    : tsumo
+      ? [four, '2z', '3z', '4z', wait]
+      : [four, wait]
   const concealed = parseTenhou(hand)
   const pinned = new Map(dealtIndices(thirty ? 1 : 0, 4).map((i, j) => [i, concealed[j]]))
   live.forEach((code, i) => pinned.set(52 + i, tile(code)))
@@ -122,7 +126,15 @@ function preparedKiriageWin(kind: '30-tsumo' | '60-tsumo' | '60-ron' | '70-ron')
     riichi: false,
   })
   const log: LogEntry[] = thirty
-    ? [discard(0, '1m'), { kind: 'win', seat: 1 }]
+    ? [
+        // South wins on its second draw: the first uninterrupted tsumo would be Chiihou.
+        discard(0, '1m'),
+        discard(1, '2z'),
+        discard(2, '3z'),
+        discard(3, '4z'),
+        discard(0, '1m'),
+        { kind: 'win', seat: 1 },
+      ]
     : [
         { kind: 'ankan', seat: 0, tile: tile(four).id },
         discard(0, '1m'),

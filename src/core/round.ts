@@ -658,6 +658,15 @@ function cancelIppatsu(state: RoundState): void {
   for (const player of state.players) player.ippatsu = false
 }
 
+/** A taken discard can disappear from a river, but its call remains on the table.
+ * An ankan counts here too, and sanma Kita leaves a nuki instead of a meld. */
+function uninterruptedOpening(state: RoundState, seat: number): boolean {
+  return (
+    state.players[seat].river.length === 0 &&
+    state.players.every((p) => p.melds.length === 0 && p.nuki.length === 0)
+  )
+}
+
 function buildContext(
   state: RoundState,
   seat: number,
@@ -668,10 +677,14 @@ function buildContext(
   const player = state.players[seat]
   const riichi = player.riichiAt !== undefined
   const double = riichi && player.doubleRiichi
+  const offset = (seat - state.match.dealer + state.players.length) % state.players.length
+  const firstDraw =
+    tsumo && !rinshan && wallDrawnCount(state) === offset + 1 && uninterruptedOpening(state, seat)
   return {
     round: state.match.prevalentWind,
-    seat: HONOR + ((seat - state.match.dealer + state.players.length) % state.players.length),
+    seat: HONOR + offset,
     tsumo,
+    ...(firstDraw && { firstDraw: true }),
     riichi: riichi && !double,
     doubleRiichi: double,
     ippatsu: riichi && player.ippatsu,
@@ -883,8 +896,7 @@ export function canDeclareKyuushu(state: RoundState, options: RoundOptions, seat
   return (
     (options.abortiveDraws ?? true) &&
     player.drawn !== undefined &&
-    player.river.length === 0 &&
-    state.players.every((p) => p.melds.length === 0 && p.nuki.length === 0) &&
+    uninterruptedOpening(state, seat) &&
     kyuushuKinds(player.hand) >= KYUUSHU_KINDS
   )
 }
@@ -1359,9 +1371,7 @@ export function finishTurn(
     player.riichiTurn = state.turn
     // A called-away discard cannot make this look like a first discard: its caller
     // still has the meld. Closed kans count here too, without breaking menzen.
-    player.doubleRiichi =
-      player.river.length === 0 &&
-      state.players.every((p) => p.melds.length === 0 && p.nuki.length === 0)
+    player.doubleRiichi = uninterruptedOpening(state, seat)
     player.ippatsu = true
   } else if (player.riichiAt !== undefined) {
     // ippatsu survives only until this player's own next discard

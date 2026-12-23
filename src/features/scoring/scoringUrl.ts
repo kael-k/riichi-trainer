@@ -16,6 +16,7 @@ const MELD_CHAR_KINDS: Record<string, MeldKind> = { c: 'chi', p: 'pon', k: 'mink
 
 const FLAG_KEYS = [
   'tsumo',
+  'firstDraw',
   'riichi',
   'doubleRiichi',
   'ippatsu',
@@ -137,6 +138,11 @@ export function decodeScoringUrl(params: URLSearchParams): ScoringUrl {
     round: HONOR + WINDS.indexOf(round),
     seat: HONOR + WINDS.indexOf(seat),
     tsumo: flags.has('tsumo'),
+    ...(flags.has('firstDraw') &&
+      flags.has('tsumo') &&
+      flags.size === 2 &&
+      melds.length === 0 &&
+      kita === 0 && { firstDraw: true }),
     riichi: flags.has('riichi'),
     doubleRiichi: flags.has('doubleRiichi'),
     ippatsu: flags.has('ippatsu'),
