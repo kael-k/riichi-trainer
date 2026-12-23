@@ -8,6 +8,8 @@ Nothing below is a bug report. These are the stated boundaries of what shipped.
 
 ## Where the offensive model is wrong
 
+To compare 2- and 3-shanten discard values on an actual Tenhou6 hand, run the [Heuristic search-depth audit](./heuristic-search-depth).
+
 **It is exact about a smaller game than mahjong.** The win-probability DP follows only draws that
 strictly lower shanten, so it never sees a hand improve sideways — the widening move real hands make
 constantly. The error is one-directional: it **understates** win probability, uniformly enough across
