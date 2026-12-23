@@ -664,6 +664,7 @@ function MatchBoard({ config, onExit }: { config: MatchConfig; onExit: () => voi
           call={round.callBanner}
         />
       }
+      keepSeatControlsClear={round.claim?.kind === 'win'}
       controls={
         showControls && (
           <div className="flex flex-wrap items-center justify-center gap-2">
