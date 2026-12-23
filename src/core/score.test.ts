@@ -193,6 +193,31 @@ describe('scoreHand', () => {
     })
   })
 
+  it.each([
+    { rinshan: false, han: 4, each: 3200 },
+    { rinshan: true, han: 5, each: 4000 },
+  ])(
+    'scores seven pairs after kita (winning on replacement: $rinshan)',
+    ({ rinshan, han, each }) => {
+      const result = scoreHand({
+        concealed: parseTenhou('112288p113399s55z'),
+        melds: [],
+        ctx: ctx({ tsumo: true, winTile: HONOR + 4, rinshan }),
+        doraIndicators: [HONOR + 5],
+        uraIndicators: [],
+        kita: 1,
+        rules: { ...NO_RULES, sanma: true },
+      })!
+      // An earlier extraction still counts as bonus dora but does not earn rinshan on a later draw.
+      expect(result.yaku.map((y) => y.name)).toEqual([
+        'chiitoitsu',
+        'menzenTsumo',
+        ...(rinshan ? ['rinshan'] : []),
+      ])
+      expect(result).toMatchObject({ han, fu: 25, payments: { main: each, total: 2 * each } })
+    },
+  )
+
   it('keeps the ordinary chiitoitsu and honroutou reading with terminals from different suits', () => {
     const result = scoreHand({
       concealed: parseTenhou('11m99p1122334455z'),

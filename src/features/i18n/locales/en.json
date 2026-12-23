@@ -386,7 +386,7 @@
     "flagsTranslated": {
       "haitei": "Last draw",
       "houtei": "Last discard",
-      "rinshan": "Kan replacement",
+      "rinshan": "Replacement draw",
       "chankan": "Robbing a kan"
     },
     "hanLabel": "Han",
@@ -463,7 +463,7 @@
       "yakuhaiRoundWind": "Round wind triplet",
       "haitei": "Win on the last draw",
       "houtei": "Win on the last discard",
-      "rinshan": "Win on a kan replacement",
+      "rinshan": "Win on a replacement draw",
       "chankan": "Robbing a kan",
       "chiitoitsu": "Seven pairs",
       "sanshokuDoujun": "Three colour straight",

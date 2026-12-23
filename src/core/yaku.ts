@@ -213,7 +213,6 @@ export function detectYaku(
 
   const yaku: YakuHit[] = []
   pushSharedContextYaku(yaku, ctx, menzen)
-  if (ctx.rinshan) yaku.push({ name: 'rinshan', han: 1 })
   if (ctx.chankan) yaku.push({ name: 'chankan', han: 1 })
 
   if (allIds.every((id) => !isTerminalOrHonor(id))) yaku.push({ name: 'tanyao', han: 1 })
@@ -330,4 +329,6 @@ function pushSharedContextYaku(yaku: YakuHit[], ctx: WinContext, menzen: boolean
     yaku.push({ name: 'ippatsu', han: 1 })
   if (menzen && ctx.tsumo) yaku.push({ name: 'menzenTsumo', han: 1 })
   if (ctx.haitei || ctx.houtei) yaku.push({ name: ctx.tsumo ? 'haitei' : 'houtei', han: 1 })
+  // A kita replacement can complete seven pairs even though that hand cannot declare a kan.
+  if (ctx.rinshan) yaku.push({ name: 'rinshan', han: 1 })
 }
