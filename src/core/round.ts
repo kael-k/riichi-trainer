@@ -1504,9 +1504,12 @@ function resolveReactions(
 
   // After the last discard, only the ron phase above can claim it.
   if (options.calls && hasLiveTileForMeld(state.liveWall.length)) {
+    let awarded: { seat: number; call: Call } | undefined
     for (const other of order) {
       const caller = state.players[other]
       if (caller.riichiAt !== undefined) continue
+      // Once a chi is pending, only someone holding at least a pair can outbid it.
+      if (awarded && caller.hand.counts[tile.id] < 2) continue
       // a manual seat's algorithm is never consulted here — it was asked instead
       const answer = answers[other]
       const call: Call | null =
@@ -1520,7 +1523,14 @@ function resolveReactions(
               canChi(state, options, other, discarder),
             )
       if (!call) continue
-
+      awarded = { seat: other, call }
+      // Only the immediate successor can chi. Keep its choice provisional until the
+      // other seats have had a chance to pon/daiminkan; ron already preempted both.
+      if (call.kind !== 'chi') break
+    }
+    if (awarded) {
+      const { seat: other, call } = awarded
+      const caller = state.players[other]
       const meldTiles: ParsedTile[] = [{ id: tile.id, red: tile.red }]
       for (const id of call.from) {
         // the red copy joins the meld, unless the call kept it in hand (`Call.keepRed`) — and even
@@ -1796,12 +1806,9 @@ export function replayLog(
   // — but never past the log's own end, per the doc comment above.
   const resolveClaims = (): boolean => {
     // once a real, log-matched ron or call has settled *this* discard, every seat still to be
-    // asked is provably irrelevant to the outcome — seat-order priority means the confirmed ron
-    // wins regardless of what a later seat would have said, and a confirmed call means the
-    // ron-loop already found nobody, so a later seat's own call preference never gets reached
-    // either. The original live match (almost always no seats manual, `claims` off) never even
-    // asked them — its non-manual ron/call loops `return` the instant a winner or caller is
-    // found, without ever touching a later seat's `couldHaveWon`. So once `resolved`, a pass is
+    // asked is provably irrelevant to the recorded outcome: the log names the *awarded*
+    // reaction, not every competing bid. Even an older recording that awarded a chi
+    // over a pon must replay that chi, without consulting the live bots. A pass is
     // safe to synthesize even past the log's own end; before that, running out of log genuinely
     // means "not decided yet" (see the doc comment above) — with two more exceptions. An empty
     // live wall and a synthetic offer to an original bot seat. A bot's actual win would have
