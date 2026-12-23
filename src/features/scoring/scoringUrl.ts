@@ -7,9 +7,10 @@ import {
   tileCode,
   type ParsedTile,
 } from '../../core/tiles'
-import { validateWall, type WallError } from '../../core/wall'
+import type { WallError } from '../../core/wall'
 import type { WinContext } from '../../core/yaku'
-import { resolveSanma, WINDS, type Wind } from '../situation/urlCodec'
+import { decodeLinkedWall } from '../situation/wallLink'
+import { WINDS, type Wind } from '../situation/urlCodec'
 
 const MELD_KIND_CHARS: Record<MeldKind, string> = { chi: 'c', pon: 'p', minkan: 'k', ankan: 'a' }
 const MELD_CHAR_KINDS: Record<string, MeldKind> = { c: 'chi', p: 'pon', k: 'minkan', a: 'ankan' }
@@ -91,28 +92,13 @@ export function decodeScoringUrl(params: URLSearchParams): ScoringUrl {
     const value = params.get(name)
     return value === null ? undefined : value !== '0'
   }
-  const sanma = flag('sanma')
+  const board = decodeLinkedWall(params)
   const kiriageMangan = flag('kiriage')
-
-  let wall = parseTenhou(params.get('wall') ?? '')
-  let wallError: WallError | undefined
-  // untrusted input: reject a malformed/over-counted wall by name rather than let it reach
-  // playWall — see `urlCodec.decodeSituation`'s identical gate. No global setting is
-  // available at this pure-codec boundary, so a partial wall with no explicit sanma flag
-  // validates against yonma.
-  const resolvedSanma = resolveSanma(wall, sanma, false)
-  const error = validateWall(wall, resolvedSanma ? 3 : 4, resolvedSanma)
-  if (error) {
-    wallError = error
-    wall = []
-  }
 
   if (!handParam) {
     return {
-      wall,
-      wallError,
+      ...board,
       situation: null,
-      sanma,
       aka: flag('aka'),
       kiriageMangan,
     }
@@ -154,10 +140,8 @@ export function decodeScoringUrl(params: URLSearchParams): ScoringUrl {
   }
 
   return {
-    wall,
-    wallError,
+    ...board,
     situation: { concealed, melds, ctx, doraIndicators, uraIndicators, kita, honba },
-    sanma,
     kiriageMangan,
   }
 }

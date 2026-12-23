@@ -1,3 +1,4 @@
+import { resolveSanma } from './wallLink'
 import { describe, expect, it } from 'vitest'
 import { handFromTenhou } from '../../core/hand'
 import { createMatch } from '../../core/match'
@@ -10,7 +11,6 @@ import {
   emptySituation,
   encodeSituation,
   matchOverrides,
-  resolveSanma,
 } from './urlCodec'
 
 const YONMA: RoundOptions = {
