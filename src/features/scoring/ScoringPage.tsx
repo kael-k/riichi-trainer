@@ -29,6 +29,7 @@ import {
 } from './useScoringRound'
 
 const FLAG_KEYS = [
+  'firstDraw',
   'riichi',
   'doubleRiichi',
   'ippatsu',

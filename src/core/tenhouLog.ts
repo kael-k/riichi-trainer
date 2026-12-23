@@ -194,6 +194,8 @@ const YAKU_LABEL: Record<YakuName, string> = {
 }
 
 const YAKUMAN_LABEL: Record<YakumanName, string> = {
+  tenhou: 'Tenhou',
+  chiihou: 'Chiihou',
   kokushi: 'Kokushi musou',
   suuankou: 'Suuankou',
   daisangen: 'Daisangen',

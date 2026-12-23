@@ -320,6 +320,7 @@
     "ron": "ロン",
     "noIppatsu": "一発なし",
     "flags": {
+      "firstDraw": "鳴きのない第一ツモ",
       "riichi": "リーチ",
       "doubleRiichi": "ダブルリーチ",
       "ippatsu": "一発",
@@ -389,6 +390,8 @@
       "chinitsu": "清一色"
     },
     "yakuman": {
+      "tenhou": "天和",
+      "chiihou": "地和",
       "kokushi": "国士無双",
       "suuankou": "四暗刻",
       "daisangen": "大三元",

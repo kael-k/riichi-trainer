@@ -8,18 +8,18 @@ for (const { sanma, start, expected } of [
   {
     sanma: false,
     start: [40200, 1000, 29800, 29000],
-    expected: [46200, 56.2, -1000, -51, 27800, 7.8, 27000, -13],
+    expected: [88200, 98.2, -15000, -65, 13800, -6.2, 13000, -27],
   },
   {
     sanma: true,
     start: [55200, 1000, 48800],
-    expected: [59200, 54.2, -1000, -61, 46800, 6.8, 0, 0],
+    expected: [87200, 82.2, -15000, -75, 32800, -7.2, 0, 0],
   },
 ]) {
   test(`finished ${sanma ? 'sanma' : 'yonma'} standings and downloaded result agree`, async ({
     page,
   }) => {
-    // Dealer tsumos a 3-han, 30-fu hand for 2000 from each opponent, busting South.
+    // Dealer wins the opening draw: Tenhou pays 16,000 from each opponent, busting South.
     const hand = parseTenhou('123456789p123s5z')
     const pinned = new Map(dealtIndices(0, start.length).map((slot, i) => [slot, hand[i]]))
     pinned.set(13 * start.length, parseTenhou('5z')[0])
@@ -40,6 +40,7 @@ for (const { sanma, start, expected } of [
     const file = await (await downloaded).path()
     const json = JSON.parse(await readFile(file!, 'utf8'))
     expect(json.log).toHaveLength(1)
+    expect(json.log[0][16][2]).toContain('Tenhou(役満)')
     expect(json.sc).toEqual(expected)
     await page.goto('/match')
     await page.getByLabel('Load a game').setInputFiles(file!)

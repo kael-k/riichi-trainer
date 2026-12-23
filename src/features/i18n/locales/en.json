@@ -375,6 +375,7 @@
     "ron": "Ron",
     "noIppatsu": "No ippatsu",
     "flags": {
+      "firstDraw": "Uninterrupted first draw",
       "riichi": "Riichi",
       "doubleRiichi": "Double riichi",
       "ippatsu": "Ippatsu",
@@ -481,6 +482,8 @@
       "chinitsu": "Full flush"
     },
     "yakuman": {
+      "tenhou": "Tenhou",
+      "chiihou": "Chiihou",
       "kokushi": "Kokushi musou",
       "suuankou": "Suuankou",
       "daisangen": "Daisangen",
@@ -493,6 +496,8 @@
       "suukantsu": "Suukantsu"
     },
     "yakumanTranslated": {
+      "tenhou": "Blessing of heaven",
+      "chiihou": "Blessing of earth",
       "kokushi": "Thirteen orphans",
       "suuankou": "Four concealed triplets",
       "daisangen": "Big three dragons",

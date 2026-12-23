@@ -320,6 +320,7 @@
     "ron": "荣和",
     "noIppatsu": "无一发",
     "flags": {
+      "firstDraw": "首巡无人鸣牌的自摸",
       "riichi": "立直",
       "doubleRiichi": "双立直",
       "ippatsu": "一发",
@@ -389,6 +390,8 @@
       "chinitsu": "清一色"
     },
     "yakuman": {
+      "tenhou": "天和",
+      "chiihou": "地和",
       "kokushi": "国士无双",
       "suuankou": "四暗刻",
       "daisangen": "大三元",

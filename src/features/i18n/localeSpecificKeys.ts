@@ -61,6 +61,8 @@ export const LOCALE_SPECIFIC_KEYS: readonly string[] = [
   'scoring.yakuTranslated.yakuhaiHatsu',
   'scoring.yakuTranslated.yakuhaiRoundWind',
   'scoring.yakuTranslated.yakuhaiSeatWind',
+  'scoring.yakumanTranslated.tenhou',
+  'scoring.yakumanTranslated.chiihou',
   'scoring.yakumanTranslated.chinroutou',
   'scoring.yakumanTranslated.chuuren',
   'scoring.yakumanTranslated.daisangen',

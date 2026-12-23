@@ -375,6 +375,7 @@
     "ron": "Ron",
     "noIppatsu": "Senza ippatsu",
     "flags": {
+      "firstDraw": "Prima pescata senza chiamate",
       "riichi": "Riichi",
       "doubleRiichi": "Doppio riichi",
       "ippatsu": "Ippatsu",
@@ -481,6 +482,8 @@
       "chinitsu": "Colore pieno"
     },
     "yakuman": {
+      "tenhou": "Tenhou",
+      "chiihou": "Chiihou",
       "kokushi": "Kokushi musou",
       "suuankou": "Suuankou",
       "daisangen": "Daisangen",
@@ -493,6 +496,8 @@
       "suukantsu": "Suukantsu"
     },
     "yakumanTranslated": {
+      "tenhou": "Benedizione del cielo",
+      "chiihou": "Benedizione della terra",
       "kokushi": "Tredici orfani",
       "suuankou": "Quattro tris chiusi",
       "daisangen": "Grandi tre draghi",

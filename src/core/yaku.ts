@@ -53,6 +53,8 @@ export type YakuName =
   | 'chinitsu'
 
 export type YakumanName =
+  | 'tenhou'
+  | 'chiihou'
   | 'kokushi'
   | 'suuankou'
   | 'daisangen'
@@ -74,6 +76,8 @@ export interface WinContext {
   round: TileId
   seat: TileId
   tsumo: boolean
+  /** First uninterrupted live draw of this seat. Absent for ordinary or unknown history. */
+  firstDraw?: boolean
   riichi: boolean
   doubleRiichi: boolean
   ippatsu: boolean
@@ -144,11 +148,16 @@ export function detectYaku(
   ctx: WinContext,
   winningBlockIndex?: number,
 ): { yaku: YakuHit[]; yakuman: YakumanName[] } {
-  if (arrangement.kind === 'kokushi') return { yaku: [], yakuman: ['kokushi'] }
+  const yakuman: YakumanName[] = []
+  if (ctx.firstDraw && ctx.tsumo && !ctx.rinshan && isFullyConcealed(melds)) {
+    yakuman.push(ctx.seat === HONOR ? 'tenhou' : 'chiihou')
+  }
+  if (arrangement.kind === 'kokushi') return { yaku: [], yakuman: [...yakuman, 'kokushi'] }
 
   if (arrangement.kind === 'chiitoi') {
     // Seven distinct honor pairs qualify for all honors as well as the standard shape.
-    if (arrangement.pairs.every(isHonor)) return { yaku: [], yakuman: ['tsuuiisou'] }
+    if (arrangement.pairs.every(isHonor)) yakuman.push('tsuuiisou')
+    if (yakuman.length > 0) return { yaku: [], yakuman }
 
     const yaku: YakuHit[] = [{ name: 'chiitoitsu', han: 2 }]
     pushSharedContextYaku(yaku, ctx, true)
@@ -170,7 +179,6 @@ export function detectYaku(
   const win = winningBlockIndex !== undefined ? blocks[winningBlockIndex] : undefined
   const winShape = win ? waitShape(win, ctx.winTile) : undefined
 
-  const yakuman: YakumanName[] = []
   const allIds = blocks.flatMap(blockTileIds)
   const suits = suitsUsed(allIds)
 
