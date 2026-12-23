@@ -96,6 +96,8 @@ export interface OutlookOptions {
    *  fourteen. */
   candidates?: readonly TileId[]
   scoring?: ScoringContext
+  /** When no solo win fits in the horizon, optimize structural tenpai instead of a zero score. */
+  keepWinlessTenpai?: boolean
 }
 
 /** What one node of the DP is worth. Every field is carried under the same policy — the `max` is
@@ -198,7 +200,8 @@ function solve(
 ): Outlook {
   const maxShanten = opts.maxShanten ?? DEFAULT_EXACT_MAX_SHANTEN
   const thresholds = opts.thresholds ?? []
-  if (shanten(hand) > maxShanten) return collapsed(hand, seen, sanma, draws)
+  const distance = shanten(hand)
+  if (distance > maxShanten) return collapsed(hand, seen, sanma, draws)
 
   const unseen = new Uint8Array(NUM_TILE_TYPES)
   let pool = 0
@@ -209,7 +212,11 @@ function solve(
 
   // points EV is the default currency, but a score objective with nothing to score by would rank
   // every discard 0 and pick whichever came first
-  const objective = opts.objective ?? (opts.scoring ? 'score' : 'win')
+  const requested = opts.objective ?? (opts.scoring ? 'score' : 'win')
+  // A d-shanten hand needs at least d + 1 self-draws to win. When that does not
+  // fit, every continuation's win score is zero; only tenpai can still pay.
+  const objective =
+    opts.keepWinlessTenpai && requested === 'score' && draws <= distance ? 'tenpai' : requested
   const rank = (value: Value): number =>
     objective === 'win' ? value.win : objective === 'tenpai' ? value.tenpai : value.score
 
