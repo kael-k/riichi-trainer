@@ -1,3 +1,4 @@
+import type { SeatView } from './algorithm'
 import type { Hand } from './hand'
 import { MAN, PIN, SOU, type ParsedTile, type TileId } from './tiles'
 
@@ -20,4 +21,17 @@ export function akaLostOnDiscard(hand: Hand, mask: number, tile: TileId): boolea
 
 export function akaAfterDiscard(hand: Hand, mask: number, tile: TileId): number {
   return akaLostOnDiscard(hand, mask, tile) ? mask & ~akaBit(tile) : mask
+}
+
+/** Publicly unaccounted red fives. One red per suit on the supported aka yonma table.
+ * Called-away tiles remain visible in their meld; the pending declaration discard is
+ * out of the hand but not in its river yet. No opponent hands or wall access. */
+export function unseenFiveMask(view: SeatView): number {
+  let shown = knownAka(view.concealed) | knownAka(view.doraIndicators)
+  if (view.pendingRedFive !== undefined) shown |= akaBit(view.pendingRedFive)
+  for (const p of view.players) {
+    shown |= knownAka(p.river)
+    for (const m of p.melds) shown |= knownAka(m.tiles)
+  }
+  return 7 & ~shown
 }

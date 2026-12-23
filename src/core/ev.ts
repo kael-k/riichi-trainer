@@ -1,6 +1,6 @@
 import { hououDeclarationEdge } from './hououRiichi'
 import type { Meld } from './agari'
-import { akaLostOnDiscard, knownAka } from './aka'
+import { akaLostOnDiscard, knownAka, unseenFiveMask } from './aka'
 import type { SeatView, WinCandidate } from './algorithm'
 import { combineThreats, dealInRisk, type DealInRisk } from './dealIn'
 import { evaluateDiscards } from './efficiency'
@@ -270,7 +270,7 @@ function pricedDiscards(view: SeatView, opts: EvOptions, plannedCuts?: HououCuts
   const outlooks = discardOutlooks(view.hand, view.seen, view.sanma, board.drawsLeft, {
     objective: 'score',
     maxShanten: opts.maxShanten,
-    scoring: scoringContext(view, aka),
+    scoring: scoringContext(view, aka, model.name === 'houou'),
     keepWinlessTenpai: model.name === 'houou' && !view.sanma,
     candidates,
   })
@@ -344,7 +344,7 @@ function afterDeclarationCut(view: SeatView, tile: TileId): SeatView | undefined
   const plain = concealed.findIndex((t) => t.id === tile && !t.red)
   const at = plain < 0 ? concealed.findIndex((t) => t.id === tile) : plain
   if (at < 0) return undefined
-  concealed.splice(at, 1)
+  const [discard] = concealed.splice(at, 1)
   // Replay review wraps its source view in a prototype, so an object spread here
   // would lose the match, players and seen counts. Keep those public getters lazy.
   return Object.create(view, {
@@ -352,6 +352,7 @@ function afterDeclarationCut(view: SeatView, tile: TileId): SeatView | undefined
     concealed: { value: concealed },
     drawn: { value: undefined },
     furiten: { value: furiten },
+    pendingRedFive: { value: discard.red ? tile : undefined },
   }) as SeatView
 }
 
@@ -1079,7 +1080,11 @@ function holdOutlook(
   return handOutlook(view.hand, view.seen, view.sanma, ownDraws, {
     objective: 'score',
     maxShanten: opts.maxShanten,
-    scoring: scoringContext(view, opts.model?.name === 'houou' ? knownAka(view.concealed) : 0),
+    scoring: scoringContext(
+      view,
+      opts.model?.name === 'houou' ? knownAka(view.concealed) : 0,
+      opts.model?.name === 'houou',
+    ),
     keepWinlessTenpai: opts.model?.name === 'houou' && !view.sanma,
   })
 }
@@ -1523,7 +1528,8 @@ function scoringRules(view: SeatView): ScoringRules {
   return { kiriageMangan: view.kiriageMangan, honba: view.match.honba, sanma: view.sanma }
 }
 
-function scoringContext(view: SeatView, aka: number): ScoringContext {
+function scoringContext(view: SeatView, aka: number, heuristic: boolean): ScoringContext {
+  let mask: number | undefined
   return {
     round: view.prevalentWind,
     seat: view.seatWind,
@@ -1532,5 +1538,11 @@ function scoringContext(view: SeatView, aka: number): ScoringContext {
     melds: [...view.melds],
     kita: view.nuki,
     ...(aka !== 0 && { knownAka: aka }),
+    ...(heuristic &&
+      view.aka === true &&
+      !view.sanma &&
+      isMenzen([...view.melds]) && {
+        readyUnseenAka: () => (mask ??= unseenFiveMask(view)),
+      }),
   }
 }

@@ -1,3 +1,4 @@
+import { akaBit, unseenFiveMask } from './aka'
 import type { SeatView } from './algorithm'
 import type { DealInRisk } from './dealIn'
 import type { BoardCost } from './evModel'
@@ -39,45 +40,54 @@ export function hououDeclarationEdge(
     view.turn === 1 && !view.river.length && view.players.every((p) => !p.melds.length && !p.nuki)
   const melds = [...view.melds]
   const indicators = view.doraIndicators.map((t) => t.id)
+  const redMask =
+    view.aka === true && !view.sanma && live.some((t) => akaBit(t)) ? unseenFiveMask(view) : 0
   const outcomes = (declare: boolean, double: boolean) => {
     let ronP = 0,
       ronValue = 0,
       tsumoP = 0,
       tsumoValue = 0
     for (const tile of live) {
-      const concealed = [...view.concealed, { id: tile, red: false }]
-      for (const tsumo of [false, true]) {
-        if (!tsumo && furiten) continue
-        const score = scoreHand({
-          concealed,
-          melds,
-          doraIndicators: indicators,
-          uraIndicators: [],
-          kita: view.nuki,
-          rules: board.rules,
-          ctx: {
-            round: view.prevalentWind,
-            seat: view.seatWind,
-            winTile: tile,
-            tsumo,
-            riichi: declare && !double,
-            doubleRiichi: declare && double,
-            ippatsu: false,
-            rinshan: false,
-            chankan: false,
-            haitei: false,
-            houtei: false,
-          },
-        })
-        if (!score) continue
-        const p = (board.unseen[tile] / pool) * (tsumo ? 1 : share)
-        const gain = value(score.payments.total + pot) // own stick is recovered, not extra profit
-        if (tsumo) {
-          tsumoP += p
-          tsumoValue += p * gain
-        } else {
-          ronP += p
-          ronValue += p * gain
+      const possibleRed = (redMask & akaBit(tile)) !== 0
+      // Tsumo samples physical copies; the existing exchangeable ron proxy uses
+      // the same mix. Score each payment before applying placement utility.
+      for (const red of possibleRed ? [false, true] : [false]) {
+        const copies = red ? 1 : board.unseen[tile] - Number(possibleRed)
+        if (!copies) continue
+        const concealed = [...view.concealed, { id: tile, red }]
+        for (const tsumo of [false, true]) {
+          if (!tsumo && furiten) continue
+          const score = scoreHand({
+            concealed,
+            melds,
+            doraIndicators: indicators,
+            uraIndicators: [],
+            kita: view.nuki,
+            rules: board.rules,
+            ctx: {
+              round: view.prevalentWind,
+              seat: view.seatWind,
+              winTile: tile,
+              tsumo,
+              riichi: declare && !double,
+              doubleRiichi: declare && double,
+              ippatsu: false,
+              rinshan: false,
+              chankan: false,
+              haitei: false,
+              houtei: false,
+            },
+          })
+          if (!score) continue
+          const p = (copies / pool) * (tsumo ? 1 : share)
+          const gain = value(score.payments.total + pot) // own stick is recovered, not extra profit
+          if (tsumo) {
+            tsumoP += p
+            tsumoValue += p * gain
+          } else {
+            ronP += p
+            ronValue += p * gain
+          }
         }
       }
     }

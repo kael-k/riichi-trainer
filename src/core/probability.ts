@@ -63,8 +63,10 @@ export interface ScoringContext {
   /** The already-called melds, which must match `Hand.melds` in number. */
   melds?: Meld[]
   kita?: number
-  /** Known concealed red fives only; unseen draws are still modeled at kind level. */
+  /** Known concealed red fives carried through future discards. */
   knownAka?: number
+  /** Only for already-closed-tenpai roots: no untracked interim improving draws. */
+  readyUnseenAka?: () => number
 }
 
 /** The default highest shanten that uses the draw-by-draw search rather than the fallback. */
@@ -297,13 +299,25 @@ function solve(
       // shape, `scoreHand` returning null is "no yaku". Without a scoring context the model can
       // only see the shape, and says so by leaving `score` undefined
       if (points !== null) {
-        const value: Value = {
+        // A closed, already-tenpai hand wins on every structural completion, so
+        // its unchanged wait has the original physical mix even after earlier misses.
+        const bit = akaBit(drawn)
+        const red =
+          distance === 0 && bit !== 0 && ((opts.scoring?.readyUnseenAka?.() ?? 0) & bit) !== 0
+        const fraction = red ? 1 / (TILES_PER_KIND - seen[drawn]) : 0
+        const bonus = red
+          ? (priceWin(hand, drawn, opts.scoring, caches.scores, aka | bit) ?? points)
+          : points
+        return {
           win: 1,
           tenpai: 1,
-          score: points,
-          atLeast: thresholds.length > 0 ? thresholds.map((t) => (points >= t ? 1 : 0)) : null,
+          score: points + fraction * (bonus - points),
+          atLeast: thresholds.length
+            ? thresholds.map(
+                (t) => (1 - fraction) * Number(points >= t) + fraction * Number(bonus >= t),
+              )
+            : null,
         }
-        return value
       }
     }
     // only discards that keep the improvement: anything else is the sideways move this DP does not
