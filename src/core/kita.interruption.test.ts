@@ -7,9 +7,11 @@ import {
   callKita,
   canDeclareKyuushu,
   createRound,
+  reconsiderClaim,
   replayLog,
   type RoundOptions,
 } from './round'
+import { doraIndex } from './tenhouImport'
 import { parseTenhou } from './tiles'
 import { dealtIndices, fullWallSize, wallWithPinned } from './wall'
 
@@ -79,6 +81,40 @@ describe('sanma kita interrupts the turn', () => {
     expect(state.win?.score.yaku.map((yaku) => yaku.name)).toContain('rinshan')
     expect(state.win?.score.yaku.some((yaku) => yaku.name === 'ippatsu')).toBe(false)
   })
+
+  it.each(['efficiency', 'tsumogiri'] as const)(
+    'hands the same scored replacement to a new %s controller to accept or decline',
+    (algorithm) => {
+      const hand = parseTenhou('112288p113399s5z')
+      const pinned = new Map(dealtIndices(0, 3).map((slot, i) => [slot, hand[i]]))
+      pinned.set(39, parseTenhou('4z')[0])
+      pinned.set(fullWallSize(true) - 1, parseTenhou('5z')[0])
+      pinned.set(doraIndex(true, 0), parseTenhou('6z')[0])
+      const wall = wallWithPinned(pinned, true, false, 'kita-seven-pairs')
+      const state = createRound(wall, 3, options)
+      beginTurn(state, options)
+      callKita(state, options, 0)
+      const offer = state.claim
+      expect(offer?.kind).toBe('win')
+      if (offer?.kind !== 'win') throw new Error('expected a replacement tsumo offer')
+      expect(offer.win.score).toMatchObject({ han: 5, payments: { total: 8000 } })
+
+      state.players[0].algorithm = algorithm
+      const events = reconsiderClaim(state, options)
+      expect(state.claim).toBeUndefined()
+      if (algorithm === 'tsumogiri') {
+        expect(events).toEqual([])
+        expect(state.ended).toBeUndefined()
+        expect(state.players[0].drawn).toEqual(offer.tile)
+      } else {
+        expect(events).toEqual([{ kind: 'win', win: offer.win }])
+        expect(state.win).toEqual(offer.win)
+        const replay = createRound(wall, 3, options)
+        expect(replayLog(replay, options, state.log)).toBe(state.log.length)
+        expect(replay.win).toEqual(state.win)
+      }
+    },
+  )
 
   it('interrupts another seat’s otherwise legal nine-orphans opening offer', () => {
     const hand = parseTenhou('1199m19p19s12345z')

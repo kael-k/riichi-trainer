@@ -768,16 +768,7 @@ function tryWin(
   })
   if (!score) return null
 
-  // a human's own win is never an explicit choice here — riichi.wiki agrees a legal tsumo always
-  // ends the hand, and a manual seat's own ron only ever reaches this function because the reader
-  // already asked for it (`answerClaim`). Every other seat's algorithm gets to see the priced
-  // candidate and decline it — an algorithm that can't see what it declines can't price it.
-  if (player.algorithm !== 'manual') {
-    const candidate: WinCandidate = { tile, from, score }
-    if (!ALGORITHMS[player.algorithm].win(seatView(state, options, seat), candidate)) return null
-  }
-
-  return {
+  const win: WinRecord = {
     seat,
     from,
     ctx,
@@ -789,6 +780,21 @@ function tryWin(
     uraIndicators,
     kita: player.nuki.length,
   }
+  return acceptsWin(state, options, tile, win) ? win : null
+}
+
+/** The score belongs to the draw/discard that produced it; only the controller's decision can
+ *  change while that offer is pending. Never reconstruct a replacement as an ordinary draw. */
+function acceptsWin(
+  state: RoundState,
+  options: RoundOptions,
+  tile: ParsedTile,
+  win: WinRecord,
+): boolean {
+  const algorithm = state.players[win.seat].algorithm
+  if (algorithm === 'manual') return true // the board asks separately
+  const candidate: WinCandidate = { tile, from: win.from, score: win.score }
+  return ALGORITHMS[algorithm].win(seatView(state, options, win.seat), candidate)
 }
 
 function endWith(state: RoundState, win: WinRecord): RoundEvent[] {
@@ -808,8 +814,7 @@ function endWith(state: RoundState, win: WinRecord): RoundEvent[] {
  * ask the same question twice. An AI seat does not either — `tryWin` has already consulted
  * `Algorithm.win`, which is the same decision asked of something that can price it.
  *
- * `tile` is what completed the hand; the prompt draws it, and `reconsiderClaim` re-prices from it
- * if the seat stops being manual before it answers.
+ * The offer retains its physical winning tile and complete score even if the seat controller changes.
  */
 function offerOrEnd(
   state: RoundState,
@@ -1723,10 +1728,7 @@ export function reconsiderClaim(state: RoundState, options: RoundOptions): Round
     // still manual: the question is still theirs, so the offer stays on the table
     if (isManual(state, claim.seat)) return []
     state.claim = undefined
-    // re-priced rather than taken from the claim: `tryWin` skipped `Algorithm.win` while the seat
-    // was manual, and the algorithm it has just been given is entitled to decline
-    const win = tryWin(state, claim.seat, options, claim.tile, true)
-    return win ? endWith(state, win) : []
+    return acceptsWin(state, options, claim.tile, claim.win) ? endWith(state, claim.win) : []
   }
   if (claim.kind === 'abort') {
     // still manual: the question is still theirs, so the offer stays on the table
