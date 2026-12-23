@@ -1,5 +1,10 @@
 import { decodeLog, encodeLog } from '../../core/actionLog'
-import { STARTING_POINTS_SANMA, STARTING_POINTS_YONMA, type MatchState } from '../../core/match'
+import {
+  STARTING_POINTS_SANMA,
+  STARTING_POINTS_YONMA,
+  type MatchFormat,
+  type MatchState,
+} from '../../core/match'
 import type { LogEntry } from '../../core/round'
 import { HONOR, parseTenhou, serializeTenhouOrdered, type ParsedTile } from '../../core/tiles'
 import { validateWall, type WallError } from '../../core/wall'
@@ -47,6 +52,9 @@ export interface Situation {
   aka?: boolean
   /** Three-player rules: 108-tile wall (no 2m-8m), 3 seats. */
   sanma?: boolean
+  /** Native Match rules. Absent on legacy links: use local kiriage and hanchan on open. */
+  kiriageMangan?: boolean
+  format?: MatchFormat
   /** The match context a round starts from (`core/match.ts`) — carry-in only, nothing here steps
    *  it. Named apart from `round`/`seat` (the Wind letters above) since `MatchState.round` is a
    *  different thing (which kyoku within the prevalent wind), not a rename of either. Each is
@@ -89,6 +97,10 @@ export function decodeSituation(params: URLSearchParams): Situation {
     const v = params.get(flag.toLowerCase())
     if (v !== null) s[flag] = v !== '0'
   }
+  const kiriage = params.get('kiriage')
+  if (kiriage === '0' || kiriage === '1') s.kiriageMangan = kiriage === '1'
+  const format = params.get('format')
+  if (format === 'tonpuu' || format === 'hanchan') s.format = format
   for (const key of ['kyoku', 'honba', 'dealerRepeat', 'dealer', 'riichiSticks'] as const) {
     const v = params.get(key.toLowerCase())
     if (v === null) continue
@@ -127,6 +139,8 @@ export function encodeSituation(s: Situation): string {
   for (const flag of FLAGS) {
     if (s[flag] !== undefined) params.set(flag.toLowerCase(), s[flag] ? '1' : '0')
   }
+  if (s.kiriageMangan !== undefined) params.set('kiriage', s.kiriageMangan ? '1' : '0')
+  if (s.format) params.set('format', s.format)
   if (s.kyoku !== undefined && s.kyoku !== 1) params.set('kyoku', String(s.kyoku))
   if (s.honba) params.set('honba', String(s.honba))
   if (s.dealerRepeat) params.set('dealerrepeat', String(s.dealerRepeat))
