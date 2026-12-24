@@ -413,15 +413,15 @@ What the models compute and why is the docs site. What breaks quietly:
 - **Node values are never shared across the candidates of a ranking**: two candidates reach the same
   hand having drawn different things, so their pools differ. What is shared is everything depending
   on the hand alone.
-- **`soloWin` is not a win rate and must never be shown with a percent sign.**
+- **`soloWin` is a solo self-draw projection, never an actual round win rate.** A percentage in the comparison must name that scope and the own-draw horizon.
 - **`objective` is not a presentation detail**: win, tenpai and score name different discards, so
   whatever consumes this says which on screen.
 - **Ties are broken on the dora, then the id** (`ev.ts#byValue`) — at the end of a hand that cannot
   reach tenpai every term is identical across candidates, and `a.tile - b.tile` alone threw whatever
   sat nearest 1m.
-- **A deal-in term's per-threat probabilities are scaled to the union** (`ev.ts#dealInShares`), not
+- **In the live EV policy, a deal-in term's per-threat probabilities are scaled to the union** (`ev.ts#dealInShares`), not
   summed raw: a discard deals into one seat.
-- **The safe half of the candidate union is skipped entirely with no threats declared** — every
+- **The safe half of the candidate union is skipped entirely with no priced threats** — every
   `combined` entry is zero there, so the sort would fall through to its `a - b` tie-break.
 - **`EvModel.winValue` fires only where `Outlook.score` is undefined**, leaving the exact DP
   untouched wherever it ran. It takes a `HandShape`, never tiles, so a price never sees a hand.

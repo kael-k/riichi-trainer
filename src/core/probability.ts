@@ -23,22 +23,16 @@ import { TILES_PER_KIND } from './wall'
  * Everything hard about it is that the tree is large; everything useful about it is that each step
  * is a fraction you can read out loud.
  *
- * **What it is not.** `soloWin` is not the riichi win rate you read in a table. Two corrections
- * stand between them — a hazard curve (the hand can end before your draws run out) and a ron
- * uplift (this model counts only self-draws) — and neither exists yet. They are individually much
- * larger than their difference, and they happen to nearly cancel around turn 9, which is a
- * coincidence of magnitudes rather than an identity: the raw number runs ~11% below the published
- * rate at turn 3 and ~20% above it at turn 12. **Never show it with a percent sign on it.** It is
- * nonetheless the right ordering signal for a discard choice, because both corrections depend
- * almost entirely on the turn and the board rather than on which tile you throw.
+ * `soloWin` is a self-draw projection, not a round win rate. It excludes opponent wins,
+ * ron releases and calls. A review may display it as a percentage when it names that
+ * solo experiment and its own-draw horizon. The omissions can affect candidates differently;
+ * they do not guarantee the same ranking in a real game.
  *
- * Purity: same inputs, same output, no Monte Carlo — a hard rule of the decision seam, and one
- * that is
- * also what makes the model explainable.
+ * Purity: same inputs, same output; no Monte Carlo in this projection.
  */
 
 export interface Outlook {
-  /** P(the hand completes by self-draw within `draws`), exact under this model's assumptions. */
+  /** Modeled P(self-draw completion within `draws`); see `exact` for the search method. */
   soloWin: number
   /** P(the hand reaches tenpai at some point within `draws`). */
   soloTenpai: number

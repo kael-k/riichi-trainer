@@ -39,7 +39,7 @@ algorithm is `'manual'`.
 | `dealIn.ts`       | `dealInRisk` — deal-in probability by wait-hypothesis enumeration                                               |
 | `hououPrior.ts`   | **Generated** (`npm run build-ev-models`) — the measured tables `dealIn.ts` and `evModel.ts` read               |
 | `probability.ts`  | `handOutlook`, `discardOutlooks` — the one-player DP for win probability and expected score                     |
-| `evModel.ts`      | The swappable prices: `EV_MODELS`, derived and measured                                                         |
+| `evModel.ts`      | Public Heuristic prices and historical Statistical reference                                                    |
 | `ev.ts`           | The push/fold identity, and every decision an EV seat makes through it                                          |
 | `placement.ts`    | Rank odds and what a rank is worth — the placement objective's integral and ruleset                             |
 | `policy.ts`       | The pure maths algorithms are written in: `chooseDiscard`, `chooseFold`, `chooseCall`, `kanOptions`, `waits`, … |
@@ -66,23 +66,14 @@ write back through to caller-owned options.
 
 ### The EV chain
 
-`dealIn.ts` and `probability.ts` are the two probability halves; `evModel.ts` prices them and `ev.ts`
-decides with them, every decision point through the one identity. `placement.ts` hangs off `ev.ts`,
-holding the integral and the ruleset and no weights of its own, because the moments belong to each
-model.
+Keep two consumers of the public board separate:
 
-The chain is one-way and nothing in it reads back:
+- **Playing and legacy branch grading.** `dealIn.ts` builds wait-shape estimates, `probability.ts` projects own draws, `evModel.ts` supplies prices and `ev.ts` compares actions. The public Heuristic uses the generated yonma aggregates or independent provisional `sanmaPrior.ts` parameters; placement uses `placement.ts`. The live seat normally screens a shortlist. Existing push/fold grades instead price every legal **kind** under their original point bands.
+- **Per-discard evidence.** `table.ts#discardAnalysisSnapshotOf` captures the actor's hand and public information **before** the discard. It deliberately excludes the wall and other concealed hands. `discardAnalysis.ts` enumerates legal physical variants; `tenpaiSpeed.ts`, `discardLoss.ts` and `offenseScenario.ts` provide the short speed projection, candidate-conditioned payout, and initial interruption ranges. A worker reached through `features/analysis/discardAnalysisClient.ts` shares one job per captured snapshot. A late job must not grade a replacement turn.
 
-```
-dealIn / probability  →  evModel  →  ev  →  algorithm
-                                      ↓
-                                  placement
-```
+`trainerObjectives.ts` ranks the evidence for the user's opt-in question. `trainerComparison.ts` and `matchRows.ts` associate it with a released decision; `DiscardComparisonDialog.tsx` displays it without changing the original grade. Classic grading needs no worker to pick the answer. Internal model names (`houou`, `statistical`) in old fixtures do not expose a second public model.
 
-`evModel.ts` type-imports one name from `policy.ts`, and that is the only edge between them, in that
-direction alone.
-
-What these modules compute, and why, is [the model reference](../index.md).
+See the [evidence contract](../model/discard-analysis.md), [live policy](../model/push-fold.md) and [compatibility decision](../model/consolidation.md#compatibility).
 
 ### Determinism, and how a board travels
 

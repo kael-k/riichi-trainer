@@ -1,4 +1,4 @@
-# Heuristic in three-player games (draft)
+# Heuristic in three-player games (provisional)
 
 The three-player model uses a separate, **provisional, stated** parameter set. It is not a
 measured Houou three-player model. The existing four-player measured coefficients have not
@@ -56,13 +56,9 @@ single-wait kokushi and arbitrary complex waits remain outside this enumeration.
 The open readiness anchors are a preliminary progression curve for multiple calls, not
 evidence of a particular hidden hand or confirmed yaku.
 
-Conditional ron estimates evaluate a small discrete han scenario at 30 fu, scoring
-each branch before averaging. Visible dora and kita are added, unseen indicator dora
-use an exchangeable inventory approximation and hidden red/ura/yaku use stated
-uncertainty. This cannot distinguish every red/plain _discard_ payout yet, and a
-seat with unpriced dama or an unrecognized open threat remains unknown.
-A four-meld hand is structurally ready, but legal ron still requires yaku and no
-furiten. An inferred open threat is explicitly approximate.
+There are two payout paths. The playing policy's **threat-average reference** uses stated 30-fu scenarios, visible dora and kita, and assumptions about unseen dora, red and ura. That reference is not recalculated as a literal score for each candidate tile. The **discard inspector** separately tests candidate-conditioned completions with the native scorer, including the actual red/plain winning tile, known nuki and the sanma dora cycle. It can use a labeled threat-average fallback or leave the estimate unavailable; the two prices are never added. See [candidate-specific defense](./discard-analysis.md#candidate-specific-defense).
+
+Four fixed melds still do not guarantee a legal ron: the winning singleton must be physically possible, there must be yaku, and furiten still applies. An unrecognized open threat or silent closed hand may remain unpriced. Neither scoring a constructed hand exactly nor refining a threat-average price constitutes human calibration.
 
 The folded result combines modeled opponent tsumo exposure and a noten scenario
 in the native 2,000-point sanma draw pool. It is independent of the immediate deal-in

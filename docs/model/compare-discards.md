@@ -1,0 +1,96 @@
+# Compare discards: what would a different tile change?
+
+After you play a discard in Efficiency, Efficiency Solo or Folding, open the session log and choose
+**Compare discards** on that decision. On a phone, open **Show log** first if the log is closed. You
+don't need Advanced or Heuristic grading. In Folding, **Show answers only at the end of the hand**
+delays the comparison as well as the verdict.
+
+The comparison goes back to the moment you chose. It knows your hand and what the table had
+revealed, not the other hands or the next draw. Each row is a legal alternative from that moment.
+Three identical ordinary copies give you one choice; a red five and a plain five give you two. Undo
+can restore the board, but it doesn't rewrite the earlier review.
+
+## Read one decision
+
+1. **Start with the grade.** **Chosen** marks what you threw. **Best** or **Tied best** belongs to
+   the exercise you actually answered. In classic Efficiency those badges compare shanten and
+   ukeire; read the original verdict for shape or call hints. Legacy EV grades rank tile _kinds_, so
+   both fives can share a grade even when giving away the red five changes the points.
+2. **Compare the trade-off.** Use **Overview**, **Offense** or **Defense** and **Sort by** to change
+   the question. Sorting by deal-in risk does not regrade a speed drill. **Chosen and best only**
+   narrows a long table; switch it off to see every legal variant. On a narrow screen the sort also
+   selects which measure a compact row shows.
+3. **Inspect one tile.** Select its row for the improving tiles and unaccounted copies, the
+   projection horizon, or the opponent-by-opponent evidence. Ask what the board rules out before
+   looking at the percentage. A dash means _unavailable_, not zero.
+
+In Match, eligible completed manual discards and known acting hands in an imported replay can be
+inspected after the action. Forced or hidden native bot decisions are not a source of answers;
+unknown filler hands in imported records cannot be analyzed. Match records the choice but does not
+award a trainer grade.
+
+## Which question is the trainer grading?
+
+| Trainer            | Default (no Heuristic grading)            | Optional grading objectives                                                       |
+| ------------------ | ----------------------------------------- | --------------------------------------------------------------------------------- |
+| Efficiency Solo    | Shanten and ukeire, with shape feedback   | Speed to tenpai; offensive expected points                                        |
+| Efficiency (table) | Shanten and ukeire, with shape feedback   | Speed to tenpai; offensive expected points; legacy push EV                        |
+| Folding            | Ordinal safety against the riichi threats | Lowest immediate deal-in risk; lowest immediate expected loss; whole-hand fold EV |
+| Match              | No grade                                  | Review only                                                                       |
+
+The objectives are opt-in in Advanced settings; Solo has its own preference. Turning Advanced off
+restores the original grading without erasing the saved choices. The alternatives compare
+**discards**, not whether you should kan, call or extract North.
+
+**Speed** first minimizes shanten, then maximizes unaccounted improving copies. Only remaining ties
+use the modeled chance of reaching tenpai within **up to two own draws**. **Offensive expected
+points** instead maximizes gross self-draw payment over the remaining own-draw horizon. For example,
+in the two-own-draw fixture `11122245p345678s` with a 4s indicator, 1p and 2p tie for Speed with
+eight improving copies; the points objective prefers 5p with seven. That is a change of question,
+not a disagreement about the count.
+
+**Immediate risk** asks how often the candidate lets a declared riichi opponent ron _this discard_.
+**Immediate loss** also asks what you would pay if hit. For an illustrative single opponent, 4% ×
+12,000 points means 480 expected points lost; 8% × 3,900 means 312. The first choice is safer; the
+second is cheaper. The table displays these as defensive EV of **−480** and **−312**. These are
+illustrative inputs, not empirical odds for a class of tiles. **Whole-hand fold EV** also considers
+subsequent danger and the cost of giving up. **Push EV** also prices winning and continuing. Neither
+is the sum of the Offense and Defense columns.
+
+The four new objectives compare at displayed precision (0.01 point or percentage point). If an
+unknown could change the winner, the comparison can be ungraded rather than count a mistake. A fully
+priced zero immediate risk or loss can still establish a best choice at that lower bound. The older
+push/fold objectives instead retain their
+[configurable grading bands](./limits.md#the-grading-band).
+
+## What the columns mean
+
+| Column                     | Read it as                                                                                           | Don't read it as                                                  |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Shanten / Ukeire           | Distance to ready / number of publicly unaccounted improving copies                                  | Copies guaranteed to remain in the live wall                      |
+| Fast tenpai                | Chance to reach ready within the short, speed-first horizon                                          | Full-round win probability                                        |
+| Solo win / Points if won   | Modeled self-draw completion by the displayed horizon / gross payment conditional on that win        | A match win rate, or points you earn on every attempt             |
+| Offensive EV (pt)          | Gross average self-draw points, including misses at zero; includes honba, not existing riichi sticks | Net expected score against the table                              |
+| Deal-in / Cost if hit (pt) | Modeled immediate legal ron for the named opponents / expected payer loss conditional on that event  | A measured human frequency, or everyone else's average hand value |
+| Defensive EV (pt)          | Negative expected payer loss on **this discard**, for that same scope                                | The price of folding the rest of the hand                         |
+
+An unpriced distant win has no estimated payment; if a modeled win cannot occur, “points if won” is
+undefined, not zero. Solo has no opponents and no Defense tab. In Folding, the top-line defense
+compares the **declared riichi seats only**. At a full table, an unreadable opponent can leave the
+full-table result blank even when the inspector can price individual seats. If one winner is paid,
+the cost on a hit depends on _which_ seat would be paid; don't add per-seat raw percentages or
+average their prices equally.
+
+## How reliable are these numbers?
+
+A genbutsu rules out ron from the relevant opponent. Suji or a wall can eliminate a particular
+sequence without ruling out tanki or shanpon. There is no universal probability for “one-chance
+against riichi.” Inspect the surviving shapes, visible tiles, and candidate-specific payment
+evidence for this position. Yonma uses historical wait/score aggregates plus stated assumptions.
+Sanma uses independent **provisional** assumptions. Neither has established human calibration for
+each discard opportunity.
+
+For the mechanics, see [danger and conditional loss](./danger.md),
+[the solo projection](./win-probability.md), and the
+[discard evidence contract](./discard-analysis.md). For why one public quantitative model replaced
+two, see [the decision record](./consolidation.md).

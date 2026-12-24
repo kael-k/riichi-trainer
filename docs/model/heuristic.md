@@ -54,9 +54,7 @@ Of those, **137,567 hands had a wait the analyzer could enumerate** and **4,894 
 is not noise, it is a category: the analyzer buckets anything complicated as a complex wait and never
 breaks it down. Kokushi is one of them.
 
-Which is why kokushi's share is the **one stated constant** in the whole deal-in model. It cannot be
-read off this data, so it is chosen and labelled as chosen rather than being quietly derived from
-something that does not contain it.
+The thirteen-sided kokushi mass is a stated assumption: the aggregate does not give an independent frequency for it. Readiness, completion proposals and several contextual weights are also assumptions. None should be mistaken for an observed tile-specific ron rate.
 
 ## The indexing convention, and three caveats it carries
 
@@ -80,13 +78,12 @@ Confirmed against the analyzer source, along with three things that convention d
 
 The heuristic model compares passing with the hand _after_ each candidate call and obligatory discard. A
 spare honour does not disqualify open tanyao if that honour can be the discard. At tenpai,
-The heuristic model checks unseen completing tiles with the scorer, so an open ittsuu can qualify even
+the heuristic model checks unseen completing tiles with the scorer, so an open ittsuu can qualify even
 though there is no ittsuu column in the measured table. Dora alone cannot qualify a wait.
 This tests for an ordinary winning draw, not permission to ron: furiten and a yaku that only
 scores on tsumo still matter. Away from tenpai the yaku routes are estimates, but a chi
 can never count as a route to toitoi. These checks select offensive candidates; the live
-decision can still pass, or fold rather than push. The statistical model keeps its original
-screen.
+decision can still pass, or fold rather than push.
 
 For chi and pon, the heuristic model uses the same offensive discard candidates before and after the call.
 When passing and at least one yaku-bearing post-call discard are both within the exact
@@ -103,22 +100,16 @@ passing gives you draw 3, so there is no lost draw in that example. This assumes
 calls or early end. If any declared or inferred open threat is priced, the heuristic model keeps the old
 horizon on **both** branches: one more draw also means different exposure to the opponents.
 An available daiminkan also leaves the entire comparison unchanged: the replacement draw,
-dead-wall replenishment and exposure from opening the hand need separate treatment. The
-statistical model is unchanged.
+dead-wall replenishment and exposure from opening the hand need separate treatment.
 
 When a public discard is a red five, the heuristic model includes that known dora in the hypothetical meld, just
-as in the real call. This can change the exact scored outcomes for the call, not the pass. Statistical
-call prices still use only the tile kind for the offer.
+as in the real call. This can change the scored outcomes for the call, not the pass.
 
 A [closed ready hand waiting on a five](./heuristic-ready-five.md) also distinguishes unseen red and ordinary winning copies when pricing self-draws and riichi/dama. The number of outs does not change.
 
 ## What the numbers are checked against
 
-The strongest check is free, and it caught a real modelling error before anything shipped.
-
-Because a ryanmen waits on two kinds and a sanmenchan on three, summing the deal-in probability over
-every tile does not give 1 — it gives the **expected number of wait kinds**. The source file states
-its own answer for that: **1.7823**. The model has to reproduce it with nothing visible.
+One structural check uses the expected number of distinct wait kinds. A ryanmen waits on two kinds; a sanmenchan on three. Summing membership probabilities across tile kinds yields the model's mean wait width, not 1. The four-player source reports **1.7823** as its reference width. This checks the prior and its normalization, not the accuracy of a legal-ron probability in the inspector.
 
 An early build came out at 2.25, which is what exposed
 [the availability double-count](./danger.md#availability-enters-as-a-ratio-never-as-an-absolute). A
@@ -155,11 +146,11 @@ before the three-way split.
 right now", indexed by current rank and by which round it is. Read a row as: a second-place seat in
 East 2 finishes within about this much of where it stands.
 
-## Two stated ceilings
+<span id="two-stated-ceilings"></span>
 
-**The tables cannot follow this app's ruleset switches.** They were measured over Tenhou, which plays
-neither kiriage mangan nor conditions on kan dora. Threading those flags into the measured model
-would change nothing, so they are stated as limits rather than plumbed.
+## Ruleset limits
+
+The measured tables cannot be resampled by toggling a rule. For example, a candidate completion uses the actual kiriage setting in the native scorer, while a historical average describes its source games. Do not confuse a table that does not condition on kan dora with a statement that the source rules had no kan dora.
 
 ## Public reads on open hands
 
@@ -174,19 +165,19 @@ otherwise unpriced opponent reaches the threshold. It uses the opponent’s own 
 history and does not change a discard or call’s estimated value. An already-priced opponent can
 show the row threshold as additional evidence, without assigning it a new tenpai probability.
 
-The measured open wait prior is conditional on tenpai. The heuristic model multiplies it by the readiness
+The four-player measured open wait prior is conditional on tenpai. The heuristic model multiplies it by the readiness
 estimate, and favours suit-compatible wait shapes when the melds fit together and the opponent's
 river disproportionately sheds the other two suits. Honour melds rule out chinitsu, not honitsu;
 the non-flush explanation retains weight. An opponent's own discards, including called-away
 tiles, still rule out ron. Another player's earlier discard does not become permanent genbutsu
 against an open hand whose waits can change. No opponent concealed tiles are consulted.
 
-The heuristic model prices the loss with the measured open yaku columns, blending a baseline with plausible
+The four-player **playing policy** prices the loss with measured open yaku columns, blending a baseline with plausible
 flush values, and uses visible yaku and dora as a minimum rather than adding them again. It does
 not reuse the riichi-only betaori cost for an inferred open hand. These readiness and suit weights
 are heuristic starting points, not measured posterior probabilities. Validate them on held-out
 four-player logs; disagreement with a reviewer can identify positions to inspect, not calibrate
-a probability. The statistical model and its threat assumptions are unchanged.
+a probability. The [discard inspector](./discard-analysis.md#candidate-specific-defense) separately attempts candidate-conditioned legal completions; its result need not equal the live threat-average price.
 
 ## Declaring now, not just reaching tenpai
 
@@ -202,7 +193,7 @@ The declaration tile must survive first. The comparison prices the stick, ron el
 including discard furiten, seen tiles and locked future discards. A delayed declaration
 cannot collect double riichi. Points or placement use the same currency as the discard.
 All three branches hold the board fixed; this is not an estimate of a particular opponent's
-response to riichi. It does not force taking tenpai or change the statistical model.
+response to riichi. It does not force taking tenpai.
 
 ## Replay clue: feeding daisangen
 
@@ -227,7 +218,7 @@ to that case.
 Other yakuman are intentionally out of this diagnostic. Three visible wind sets are a separate
 daisuushii case; open honours, terminals or green tiles do not prove the rest of a matching
 yakuman. Early discards cannot reveal a concealed kokushi or a closed damaten hand. Live bot
-choices, both models' estimates, and scoring remain unchanged.
+choices, immediate risk estimates and scoring are unchanged by this replay note.
 
 ## Four matching opening winds
 
@@ -236,7 +227,7 @@ ron its normal priority. If nobody wins, the hand is redealt with the same
 dealer, one more honba and any existing riichi sticks carried forward. There
 is no tenpai transfer. There is no advantage in paying to declare riichi on
 this specific discard, so the Heuristic neither adds a declaration premium to
-the tile nor pays the stick. Manual and Statistical declarations are unchanged.
+the tile nor pays the stick. This does not prohibit a manual declaration.
 
 The opt-in replay diagnostic `heuristicFourWindsOf` compares ordinary
 non-triggering discards under Heuristic points and placement with the exact
