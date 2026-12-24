@@ -1,6 +1,6 @@
 # Discard evidence contract
 
-This evidence powers the opt-in training objectives below; it does not change the playing policy. The entry point analyzes every legal distinct physical discard from one
+This evidence powers both the opt-in grading objectives and the post-discard comparison; it does not change the playing policy. The entry point analyzes every legal distinct physical discard from one
 pre-discard decision, in both rulesets. Equivalent ordinary copies are grouped; a held red five
 has its own row. The playing Heuristic still uses its existing cheap shortlist.
 
@@ -163,8 +163,7 @@ Integrated cloud CPU (14 ordinary snapshots + 4 synthetic all-threat snapshots p
 yonma ordinary p50 27.3 ms / p95 184.8 ms; all-threat p50 50.3 ms / max 87.0 ms.
 Sanma ordinary p50 20.0 ms / p95 114.6 ms; all-threat p50 39.0 ms / max 72.0 ms.
 These are small warm CPU samples, not mobile or end-to-end worker measurements.
-Reuse results across consumers; assess latency and responsive presentation when the new
-UI is designed. Do not use these timings to increase the live bot's search shortlist.
+The trainer grade and review share the same worker result. Do not use these timings to increase the live bot's search shortlist.
 
 ## Optional trainer objectives
 
@@ -190,4 +189,35 @@ All best physical variants tie at the displayed precision (0.01 point or percent
 An unknown is not zero or an automatic mistake: if any missing price prevents a complete
 comparison, no score is awarded. A fully covered zero immediate risk/loss can still attain its
 known lower bound. The review shows the selected metric, best legal tiles and coverage after the
-choice, not prospective hints or an all-candidate dashboard. Sanma estimates remain provisional.
+choice, never as a prospective hint. Sanma estimates remain provisional.
+
+## Compare discards
+
+After a discard, open its **Compare discards** button in the session log. This is available
+with classic grading as well as the opt-in objectives. Equivalent copies share a row; a red
+five is a separate legal choice. **Chosen** is the played physical variant. **Best** and
+**Tied best** refer to the original grading objective. Sorting by a different measure
+explores a trade-off; it does not change the grade. Classic Efficiency badges compare immediate shanten and ukeire; separate shape and call hints remain in the original verdict. Old push/fold grading evaluates tile
+_kinds_, so the same legacy score can apply to a red and a plain five even when their
+conditional payouts differ. An ungraded turn has no best badge.
+
+The overview compares hand progress and point consequences side by side. The offense tab
+adds short-horizon speed, solo win probability, conditional points and gross expected gain.
+The defense tab compares immediate legal-ron risk, cost _if_ hit, and negative expected
+points on this discard. Those are not the whole-hand fold or placement objective. Select a
+tile to inspect improving copies, assumptions, public safety clues, priced seats and which
+wait hypotheses were ruled out. On a narrow screen, the same list becomes compact rows;
+changing the sort exposes the selected measure without horizontal scrolling.
+
+- Solo has no opponents and no defensive tab. On a full board, unknown odds or cost stay
+  unavailable; a priced subset is labeled separately. In Folding the top-line defense is
+  for **declared riichi opponents only**; other seats are not assumed safe.
+- Folding's end-only setting releases the comparison with the verdict, not before.
+  Undo retains the original decision as history rather than recalculating against the restored board.
+- Native Match exposes the review for completed, non-forced manual decisions, not live hidden
+  bot hands. On an imported record, review appears after the action in the replay and uses the
+  acting seat’s known hand and the public information available at that decision. A hidden
+  filler tile is not a basis for a comparison. Match reviews have no trainer grade.
+- Classic grading captures only an owned public snapshot, not a full-candidate worker job.
+  Opening its review starts the worker on demand. Opt-in objectives which already requested that
+  snapshot share their in-flight or settled result; reopening never re-prices a successful turn.

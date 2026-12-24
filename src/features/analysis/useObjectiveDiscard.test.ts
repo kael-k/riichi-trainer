@@ -72,6 +72,22 @@ it('plays the requested action with no grade when the worker faults', async () =
   })
   expect(commit).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ mode: 'offense', status: 'ungraded' }),
+    expect.objectContaining({ version: 1 }),
   )
   expect(result.current.busy).toBe(false)
+})
+
+it('passes the worker the exact snapshot later handed back with the grade', async () => {
+  const core = board(),
+    commit = vi.fn()
+  const request = vi.spyOn(client, 'requestDiscardAnalysis')
+  const { result } = renderHook(() => useObjectiveDiscard(core, 'speed', 'board', 0, () => true))
+  await act(async () => {
+    result.current.choose(0, core.round.players[0].drawn!, commit)
+  })
+  // Fallback is deliberately asynchronous in the unit test runtime.
+  await vi.waitFor(() => expect(commit).toHaveBeenCalledTimes(1))
+  expect(request).toHaveBeenCalledTimes(1)
+  expect(commit.mock.calls[0][1]).toBe(request.mock.calls[0][0])
+  expect(client.settledDiscardAnalysis(commit.mock.calls[0][1])).toBeDefined()
 })

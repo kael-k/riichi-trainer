@@ -6,6 +6,7 @@ import type { LogEntry, RoundState, WinRecord } from '../../core/round'
 import type { SeatAlgorithm } from '../../core/policy'
 import { parseTenhou, type ParsedTile } from '../../core/tiles'
 import { completeWall } from '../../core/wall'
+import * as client from '../analysis/discardAnalysisClient'
 import { useLog } from '../../store/log'
 import { FOLD_EV_BANDS } from '../table/evGrade'
 import {
@@ -213,6 +214,9 @@ describe('useFoldingRound', () => {
 
     const entry = useLog.getState().entries.find((e) => e.key === 'log.folding.discard')!
     const band = entry.detail!.find((d) => d.key === 'log.evBand')!
+    expect(entry.comparison?.mode).toBe('wholeHandFold')
+    expect(entry.comparison?.legacyScores?.length).toBeGreaterThan(1)
+    expect(entry.comparison?.bestTiles?.length).toBeGreaterThan(0)
     expect(band.params).toMatchObject({ model: 'statistical' })
     // every candidate priced, the reader's own tile marked, and the best entry marked as such —
     // the grading UI must show the band it graded against
@@ -231,6 +235,10 @@ describe('useFoldingRound', () => {
     expect(result.current.lastResult?.ev).toBeUndefined()
     const entry = useLog.getState().entries.find((e) => e.key === 'log.folding.discard')!
     expect(entry.detail!.some((d) => d.key === 'log.evBand')).toBe(false)
+    expect(entry.comparison?.mode).toBe('classicDefense')
+    expect(entry.comparison?.threats?.length).toBeGreaterThan(0)
+    expect(entry.comparison?.snapshot.view.concealed).toHaveLength(14)
+    expect(entry.comparison?.snapshot.view.players.every((p) => !('concealed' in p))).toBe(true)
   })
 
   it('plays the fold out: every turn to the end of the hand is graded', async () => {
@@ -266,9 +274,10 @@ describe('useFoldingRound', () => {
     }
     expect(result.current.finished).toBe(true)
     expect(result.current.results).toHaveLength(turns)
-    expect(useLog.getState().entries.filter((e) => e.key === 'log.folding.discard')).toHaveLength(
-      turns,
-    )
+    const rows = useLog.getState().entries.filter((e) => e.key === 'log.folding.discard')
+    expect(rows).toHaveLength(turns)
+    expect(new Set(rows.map((e) => e.comparison?.snapshot)).size).toBe(turns)
+    expect(rows.every((e) => e.comparison?.mode === 'classicDefense')).toBe(true)
   })
 
   it.each([false, true])(
@@ -304,6 +313,11 @@ describe('useFoldingRound', () => {
         correct: rows.filter((e) => e.key === 'objective.log.best').length,
       })
       expect(rows[0].detail?.some((d) => d.key === 'objective.help.loss')).toBe(true)
+      for (const row of rows) {
+        expect(row.comparison?.mode).toBe('loss')
+        expect(row.comparison?.snapshot).toBeDefined()
+        expect(client.settledDiscardAnalysis(row.comparison!.snapshot)).toBeDefined()
+      }
     },
   )
 

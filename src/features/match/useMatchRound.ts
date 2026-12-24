@@ -20,10 +20,11 @@ import {
   type Situation,
   type Wind,
 } from '../situation/urlCodec'
-import { splitDrawn } from '../../core/table'
+import { splitDrawn, type TableCore } from '../../core/table'
+import type { DiscardComparison } from '../analysis/comparison'
 import { type MatchResultParams } from '../i18n/formatLogEntry'
 import { useRound, type RoundEventContext } from '../table/useRound'
-import { actionRow, resultParams, resultRow, roundWinds } from './matchRows'
+import { actionRow, matchComparison, resultParams, resultRow, roundWinds } from './matchRows'
 
 /**
  * Sequences rounds into a match on top of `useRound` — the same layer every board trainer sits
@@ -161,6 +162,11 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
 
   const log = useLog((s) => s.log)
   const loggedWall = useRef<ParsedTile[] | undefined>(undefined)
+  // Match never publishes candidate tiles from hidden live bot hands. Only the user's own
+  // completed manual decision can release its pre-discard evidence.
+  const pendingComparison = useRef<
+    { core: TableCore; at: number; comparison: DiscardComparison } | undefined
+  >(undefined)
   // guards the settlement (and its log row) against StrictMode's double effect-invoke reporting
   // the same round's end twice, keyed on the `RoundState` object itself since a fresh one is what
   // a new wall identity builds
@@ -247,8 +253,21 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
     // place on the last bot turn forever during manual testing. Every other trainer sidesteps
     // this by only ever logging its own manual seat's actions at all; this one wants bot rows
     // visible too (a full transcript), just not as undo points.
-    const row = actionRow(event, core, (seat) =>
-      manualSeats.includes(seat) ? situationQuery(core.round.log.slice(0, logLength)) : undefined,
+    const pending = pendingComparison.current
+    const comparison =
+      event.kind === 'discard' &&
+      pending?.core === core &&
+      core.round.log.findLastIndex((e) => e.kind === 'discard' && e.seat === event.seat) ===
+        pending.at
+        ? pending.comparison
+        : undefined
+    if (event.kind === 'discard') pendingComparison.current = undefined
+    const row = actionRow(
+      event,
+      core,
+      (seat) =>
+        manualSeats.includes(seat) ? situationQuery(core.round.log.slice(0, logLength)) : undefined,
+      comparison,
     )
     if (row) log(row)
   }
@@ -333,7 +352,14 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
     discard: (index: number, declareRiichi?: boolean) => {
       const fromDrawn = index === hand.length
       const tile = fromDrawn ? drawn : hand[index]
-      if (tile) table.discard(tile, fromDrawn, declareRiichi)
+      if (tile) {
+        const core = table.core
+        const comparison =
+          core && manualSeats.includes(acting) && matchComparison(core, acting, tile)
+        pendingComparison.current =
+          core && comparison ? { core, at: core.round.log.length, comparison } : undefined
+        table.discard(tile, fromDrawn, declareRiichi)
+      }
     },
     answer: table.answer,
     riichiTiles: table.riichiTiles,

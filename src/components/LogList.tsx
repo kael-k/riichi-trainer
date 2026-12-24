@@ -9,6 +9,7 @@ import {
   formatStatsLines,
   splitTileCodes,
 } from '../features/i18n/formatLogEntry'
+import { CompareDiscardsButton } from '../features/analysis/DiscardComparisonDialog'
 import { requestStats, settledStats } from '../features/match/statsClient'
 import { useTermName } from '../features/i18n/useTermName'
 import { copyText } from '../lib/clipboard'
@@ -492,6 +493,7 @@ function LogRow({ entry, number }: { entry: LogEntry; number: number }) {
           )}
         </div>
       </div>
+      {entry.comparison && <CompareDiscardsButton comparison={entry.comparison} />}
       {entry.stats && <StatsLines job={entry.stats} />}
       {expanded && detail && (
         <div className="mt-1 flex flex-col gap-1">

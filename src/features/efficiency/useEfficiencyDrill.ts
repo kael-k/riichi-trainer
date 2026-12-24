@@ -1,3 +1,14 @@
+import type { DiscardComparison } from '../analysis/comparison'
+import {
+  bestEvKinds,
+  captureManualDiscard,
+  comparisonSnapshot,
+  legalKindVariants,
+  legacyScores,
+  selectedDiscard,
+  type TrainerDiscard,
+} from '../analysis/trainerComparison'
+import { isBestDiscard } from '../../core/efficiency'
 import { useObjectiveDiscard } from '../analysis/useObjectiveDiscard'
 import type { ObjectiveResult, EfficiencyObjective } from '../analysis/trainerObjectives'
 import { useEffect, useRef, useState } from 'react'
@@ -101,6 +112,7 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
   const selectedObjective = useRef<{ grade: ObjectiveResult; elapsed: number } | undefined>(
     undefined,
   )
+  const selectedComparison = useRef<TrainerDiscard | undefined>(undefined)
   const analysisMs = useRef(0)
   const evRanking = useRef<DiscardEv[] | null>(null)
 
@@ -122,9 +134,14 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
     drawn: ParsedTile | undefined,
     tile: ParsedTile,
     situationBefore: string,
+    comparison?: DiscardComparison,
   ) {
-    for (const row of efficiencyLogRows(result, drawn, tile)) {
-      log({ ...row, situation: situationBefore })
+    for (const [index, row] of efficiencyLogRows(result, drawn, tile).entries()) {
+      log({
+        ...row,
+        situation: situationBefore,
+        ...(index === 0 && comparison ? { comparison } : {}),
+      })
     }
   }
 
@@ -133,8 +150,9 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
     drawn: ParsedTile | undefined,
     tile: ParsedTile,
     situationBefore: string,
+    comparison?: DiscardComparison,
   ) {
-    writeRows(result, drawn, tile, situationBefore)
+    writeRows(result, drawn, tile, situationBefore, comparison)
     setCumulativeLost((n) => n + lostVs(result.yours, result.best))
     setCumulativeTotal((n) => n + result.best.ukeireCount)
     setLastResult(result)
@@ -242,7 +260,29 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
         missed: undefined,
         shape: undefined,
       }
-    settle(result, analysis.drawn, tile, situationBefore)
+    const publicSnapshot = comparisonSnapshot(selectedComparison.current, core, logLength, tile)
+    selectedComparison.current = undefined
+    const comparison: DiscardComparison | undefined = publicSnapshot
+      ? {
+          snapshot: publicSnapshot,
+          tile: { id: tile.id, red: tile.red },
+          mode:
+            selected?.grade.mode ?? (ranking && input.ev ? 'legacyOffense' : 'classicEfficiency'),
+          solo: players === 1,
+          ...(ranking && input.ev ? { legacyScores: legacyScores(publicSnapshot, ranking) } : {}),
+          bestTiles:
+            selected?.grade.bestTiles ??
+            legalKindVariants(
+              publicSnapshot,
+              ranking && input.ev
+                ? bestEvKinds(ranking)
+                : analysis.ranked
+                    .filter((o) => isBestDiscard(o, result.best))
+                    .map((o) => o.discard),
+            ),
+        }
+      : undefined
+    settle(result, analysis.drawn, tile, situationBefore, comparison)
     selectedObjective.current = undefined
 
     // a per-turn drill ends at the discard that reaches tenpai, leaving 13 tiles so it reads as
@@ -331,6 +371,7 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
     setLastResult(null)
     stats.startClock()
     selectedObjective.current = undefined
+    selectedComparison.current = undefined
     analysisMs.current = 0
     lastChoiceElapsed.current = 0
     roundActionCount.current = 0
@@ -422,11 +463,18 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
       // would be wasted work nothing reads
       if (input.objective && acting === seatIndex && table.core) {
         const elapsed = stats.elapsedNow()
-        objective.choose(acting, tile, (grade) => {
+        objective.choose(acting, tile, (grade, publicSnapshot) => {
+          selectedComparison.current = selectedDiscard(table.core!, tile, publicSnapshot)
           selectedObjective.current = { grade, elapsed }
           table.discard(tile, fromDrawn, declareRiichi)
         })
         return
+      }
+      if (acting === seatIndex && table.core) {
+        const publicSnapshot = captureManualDiscard(table.core, acting, tile)
+        selectedComparison.current = publicSnapshot
+          ? selectedDiscard(table.core, tile, publicSnapshot)
+          : undefined
       }
       if (input.ev && acting === seatIndex && table.core) {
         evRanking.current = pushRankingOf(table.core, seatIndex, {

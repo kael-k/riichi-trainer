@@ -7,9 +7,10 @@ import {
   type RoundOptions,
   type RoundState,
 } from '../../core/round'
-import type { ReplayRules, TableCore } from '../../core/table'
+import { discardAnalysisSnapshotOf, type ReplayRules, type TableCore } from '../../core/table'
 import type { ImportedGame, ImportNotice } from '../../core/tenhouImport'
-import { HONOR, tileCode } from '../../core/tiles'
+import { HONOR, tileCode, type ParsedTile } from '../../core/tiles'
+import type { DiscardComparison } from '../analysis/comparison'
 import type { LogEntry } from '../../store/log'
 import type { MatchResultParams } from '../i18n/formatLogEntry'
 import { scoreDetail } from '../scoring/useScoringRound'
@@ -95,6 +96,7 @@ export function actionRow(
   event: RoundEvent,
   core: TableCore,
   situationAt: (seat: number) => string | undefined = () => undefined,
+  comparison?: DiscardComparison,
 ): MatchRow | undefined {
   if (!('seat' in event) || event.kind === 'draw' || event.kind === 'abort') return undefined
   const { round, options } = core
@@ -129,7 +131,14 @@ export function actionRow(
       const forced =
         entry?.kind === 'discard' && !entry.riichi && round.players[seat].riichiAt !== undefined
       const params = { turn: round.turn, tile: tileCode(event.tile.id, event.tile.red) }
-      return forced ? row('log.match.discardForced', params) : row('log.match.discard', params, at)
+      if (forced) return row('log.match.discardForced', params)
+      return {
+        ...row('log.match.discard', params, at),
+        ...(comparison &&
+          comparison.snapshot.view.seat === seat &&
+          comparison.tile.id === event.tile.id &&
+          comparison.tile.red === event.tile.red && { comparison }),
+      }
     }
     case 'riichi':
       return row('log.match.riichi', {})
@@ -148,6 +157,24 @@ export function actionRow(
     case 'kakan':
       return row('log.match.kan', { tile: tileCode(event.tile) })
   }
+}
+
+/** Match comparison is review, not grading. Capture only a genuine free discard; in particular,
+ * a historical move accepted by permissive replay is not evidence that the candidate was legal. */
+export function matchComparison(
+  core: TableCore,
+  seat: number,
+  tile: ParsedTile,
+): DiscardComparison | undefined {
+  const snapshot = discardAnalysisSnapshotOf(core, seat)
+  if (
+    !snapshot ||
+    snapshot.view.riichi ||
+    snapshot.view.forbiddenDiscards?.includes(tile.id) ||
+    !snapshot.view.concealed.some((held) => held.id === tile.id && held.red === tile.red)
+  )
+    return undefined
+  return { snapshot, tile: { ...tile }, mode: 'match' }
 }
 
 /** A recorded game's row, tagged with where it sits in the recording: `round` indexes
@@ -200,13 +227,34 @@ export function replayRows(game: ImportedGame, rules: ReplayRules): ReplayRow[] 
       calledKan: true,
     }
     const state = createRound(recorded.wall, players, options)
-    const core: TableCore = { round: state, options }
+    // Replays may contain random filler tiles for slots an imported record did not reveal.
+    // createRound retains each full wall tile object, so identity distinguishes a known
+    // physical copy from a filler of the very same kind and redness.
+    const revealed = new Set(recorded.wall.filter((_, i) => recorded.revealed[i]))
+    const core: TableCore = { round: state, options: { ...options, noKuikae: true } }
+    let comparison: DiscardComparison | undefined
     push({ key: 'log.dealt' }, round, -1)
-    replayLog(state, options, recorded.log, (event) => {
-      const row = actionRow(event, core)
-      if (row?.stats) row.stats = { ...row.stats, importedReplay: true }
-      if (row) push(row, round, state.log.length - 1)
-    })
+    replayLog(
+      state,
+      options,
+      recorded.log,
+      (event) => {
+        const row = actionRow(event, core, undefined, comparison)
+        if (event.kind === 'discard') comparison = undefined
+        if (row?.stats) row.stats = { ...row.stats, importedReplay: true }
+        if (row) push(row, round, state.log.length - 1)
+      },
+      (entry) => {
+        const player = state.players[entry.seat]
+        // Use the actor's recorded hand and public indicators only. The replay's other
+        // concealed hands, wall and future draws are not inputs even though they are recorded.
+        comparison =
+          player.concealed.every((tile) => revealed.has(tile)) &&
+          state.doraIndicators.every((tile) => revealed.has(tile))
+            ? matchComparison(core, entry.seat, entry.tile)
+            : undefined
+      },
+    )
     const end = recorded.log.length - 1
     const rr = roundResult(state)
     if (rr) {
