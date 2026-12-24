@@ -298,7 +298,7 @@ function pricedDiscards(view: SeatView, opts: EvOptions, plannedCuts?: HououCuts
     view.riichiEnabled &&
     !view.riichi &&
     view.drawn &&
-    view.wallLeft >= 4 &&
+    view.wallLeft >= (view.sanma ? 3 : 4) &&
     view.match.points[view.seat] >= RIICHI_STICK &&
     isMenzen([...view.melds]) &&
     shanten(view.hand) <= 0
@@ -788,12 +788,26 @@ function collapsedWinValue(
  * Indicator dora are counted at kind level. The empirical Houou fallback already includes red
  * dora in its measured averages; a known red thrown now adjusts that estimate separately.
  */
-function handShape(view: SeatView): HandShape {
-  const dora = view.doraIndicators.map((indicator) => doraFromIndicator(indicator.id))
+function handShape(
+  view: SeatView,
+  sanmaHeuristic = false,
+  discard: TileId | null = null,
+  losesAka = false,
+): HandShape {
+  const dora = view.doraIndicators.map((indicator) =>
+    doraFromIndicator(indicator.id, sanmaHeuristic),
+  )
   let held = 0
   for (const id of dora) {
     held += view.hand.counts[id]
     for (const meld of view.melds) held += meld.tiles.filter((t) => t.id === id).length
+  }
+  // On sanma Heuristic fallback, count the actual public bonuses retained after the cut.
+  // Legacy Statistical and the measured yonma fallback preserve their existing contract.
+  if (sanmaHeuristic) {
+    held += [...view.concealed, ...view.melds.flatMap((m) => m.tiles)].filter((t) => t.red).length
+    held += view.nuki * dora.filter((id) => id === NORTH).length
+    if (discard !== null) held -= dora.filter((id) => id === discard).length + Number(losesAka)
   }
   // a pulled north is a dora of its own in sanma, whatever the indicators say
   return {
@@ -916,10 +930,11 @@ function evTerms(
   // it. Adding it again paid the repeat counter twice — invisible until a hand is played at
   // honba > 0, which no seeded test ever was. Riichi sticks are the other way round: nothing in
   // `score.ts` knows about them, so they are collected exactly once, here.
-  const shape = handShape(view)
+  const sanmaHeuristic = view.sanma && model.name === 'houou'
+  const shape = handShape(view, sanmaHeuristic, tile, losesAka)
   if (postCallRoute !== undefined) shape.route = postCallRoute
   const winValue = value(
-    conditionalWin(outlook, collapsedWinValue(shape, model, board, losesAka)) +
+    conditionalWin(outlook, collapsedWinValue(shape, model, board, losesAka && !sanmaHeuristic)) +
       view.match.riichiSticks * RIICHI_STICK,
   )
   if (outlook) {
@@ -988,7 +1003,7 @@ function evTerms(
       if (tile !== null) reachesDraw *= 1 - combined[tile].probability
       for (const risk of futureRisks) reachesDraw *= 1 - risk
     }
-    const swing = value(2 * NOTEN_PENALTY)
+    const swing = value(sanmaHeuristic ? 2000 : 2 * NOTEN_PENALTY)
     const probability = stillTenpai * reachesDraw
     terms.push({ kind: 'tenpai', probability, value: swing, points: probability * swing })
   }
@@ -1306,7 +1321,6 @@ export function foldEv(view: SeatView, opts: EvOptions = {}): DiscardEv {
   // as reviewed fold candidates. A 13-tile pass or declaration owes no discard now.
   if (
     model.name === 'houou' &&
-    !view.sanma &&
     board.drawsLeft === 0 &&
     threats.length > 0 &&
     tileCount(view.hand) % 3 === 2
@@ -1453,8 +1467,32 @@ function context(
     unseen[id] = inTileSet(id, view.sanma) ? Math.max(0, TILES_PER_KIND - view.seen[id]) : 0
     pool += unseen[id]
   }
+  const sanmaHeuristic = view.sanma && model.name === 'houou'
+  const dora = view.doraIndicators.map((indicator) =>
+    doraFromIndicator(indicator.id, sanmaHeuristic),
+  )
   const threats = threatCosts(view)
-  const risks = view.threats.map((threat) => dealInRisk(threat, view.seen, view.sanma, model.prior))
+  const prior = model.priorFor?.(view.sanma) ?? model.prior
+  const risks = view.threats.map((threat) => {
+    const fixed = sanmaHeuristic ? view.players[threat.seat].melds.length : 0
+    return dealInRisk(
+      threat,
+      view.seen,
+      view.sanma,
+      prior,
+      fixed > 0
+        ? {
+            readiness: 1,
+            weight: ({ shape }) =>
+              shape === 'kokushi' ||
+              (fixed >= 4 && shape !== 'tanki') ||
+              (fixed >= 3 && shape === 'sanmenchan')
+                ? 0
+                : 1,
+          }
+        : undefined,
+    )
+  })
   if (model.name === 'houou') {
     // The overlay was validated on aka yonma without kiriage, only for declared
     // riichi ron. Leave likelihoods, inferred-open payouts and future hazards alone.
@@ -1477,6 +1515,18 @@ function context(
       threats.push({ seat, dealer: seat === view.match.dealer, open: inferred.open })
       risks.push(hououOpenRisk(inferred, view.seen))
     }
+    if (sanmaHeuristic)
+      for (const threat of threats) {
+        const player = view.players[threat.seat]
+        threat.nuki = player.nuki
+        threat.fixedMelds = player.melds.length
+        threat.visibleDora = player.melds
+          .flatMap((m) => m.tiles)
+          .reduce(
+            (sum, tile) => sum + Number(tile.red) + dora.filter((id) => id === tile.id).length,
+            0,
+          )
+      }
   }
   return {
     board: {
@@ -1485,7 +1535,8 @@ function context(
       drawsLeft: Math.floor(view.wallLeft / players),
       rules: scoringRules(view),
       unseen,
-      dora: view.doraIndicators.map((indicator) => doraFromIndicator(indicator.id)),
+      dora,
+      ...(sanmaHeuristic && { aka: view.aka }),
       tsumoChance: tsumoChance(risks, unseen, pool),
     },
     threats,
@@ -1540,7 +1591,6 @@ function scoringContext(view: SeatView, aka: number, heuristic: boolean): Scorin
     ...(aka !== 0 && { knownAka: aka }),
     ...(heuristic &&
       view.aka === true &&
-      !view.sanma &&
       isMenzen([...view.melds]) && {
         readyUnseenAka: () => (mask ??= unseenFiveMask(view)),
       }),

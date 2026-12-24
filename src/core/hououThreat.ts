@@ -2,6 +2,7 @@ import type { SeatView } from './algorithm'
 import type { ThreatView } from './danger'
 import { dealInRisk, type DealInRisk } from './dealIn'
 import { HOUOU_OPEN_PRIOR } from './hououPrior'
+import { SANMA_OPEN_PRIOR, SANMA_OPEN_READINESS } from './sanmaPrior'
 import { doraFromIndicator, HONOR, isDragon, suitOf } from './tiles'
 
 type NumberedSuit = 'm' | 'p' | 's'
@@ -12,6 +13,9 @@ export interface HououOpenContext {
   openMelds: number
   yakuhaiHan: number
   visibleDora: number
+  /** Sanma-only: whether public groups guarantee a non-bonus yaku. An unconfirmed
+   * yaku is priced as a possible legal win, not proof that every live wait is legal. */
+  legalYaku?: 'guaranteed' | 'unconfirmed'
   flush?: {
     suit: NumberedSuit
     /** How strongly public evidence favours a flush, not proof of a particular hand. */
@@ -25,6 +29,7 @@ interface InferredThreat {
   view: ThreatView
   open: HououOpenContext
   fixedMelds: number
+  sanma?: boolean
 }
 
 // Uncalibrated starting assumptions, deliberately limited to multi-open hands. Turn increases
@@ -42,9 +47,8 @@ const OPEN_READINESS = [
  * It never reads a concealed opponent hand. An open player's wait is not locked, so tiles
  * others threw earlier do not become permanently safe as they do after riichi. */
 export function inferHououThreats(view: SeatView): InferredThreat[] {
-  if (view.sanma) return [] // No measured Houou open wait prior for three-player tables.
   const progress = Math.max(0, Math.min(1, (view.turn - 3) / 12))
-  const dora = view.doraIndicators.map((indicator) => doraFromIndicator(indicator.id))
+  const dora = view.doraIndicators.map((indicator) => doraFromIndicator(indicator.id, view.sanma))
   return view.players.flatMap((player, seat) => {
     if (seat === view.seat || player.riichi) return []
     const fixedMelds = player.melds.length
@@ -72,7 +76,8 @@ export function inferHououThreats(view: SeatView): InferredThreat[] {
             honoursMelded,
           }
         : undefined
-    const seatWind = HONOR + ((seat - view.match.dealer + 4) % 4)
+    const players = view.sanma ? 3 : 4
+    const seatWind = HONOR + ((seat - view.match.dealer + players) % players)
     const yakuhaiHan = player.melds.reduce((han, meld) => {
       if (meld.kind === 'chi') return han
       const id = meld.tiles[0].id
@@ -80,14 +85,15 @@ export function inferHououThreats(view: SeatView): InferredThreat[] {
         han + Number(isDragon(id)) + Number(id === view.prevalentWind) + Number(id === seatWind)
       )
     }, 0)
-    const visibleDora = tiles.reduce(
-      (sum, tile) => sum + Number(tile.red) + dora.filter((id) => id === tile.id).length,
-      0,
-    )
+    const visibleDora =
+      tiles.reduce(
+        (sum, tile) => sum + Number(tile.red) + dora.filter((id) => id === tile.id).length,
+        0,
+      ) + (view.sanma ? player.nuki * (1 + dora.filter((id) => id === HONOR + 3).length) : 0)
     // A single-suit hint may be confounded by ordinary efficiency. Let it raise readiness only
     // once there is enough discard evidence; a yakuhai already on the table is stronger evidence.
     if (fixedMelds === 2 && view.turn < (flush || yakuhaiHan > 0 ? 6 : 8)) return []
-    const { early, late } = OPEN_READINESS[fixedMelds]
+    const { early, late } = (view.sanma ? SANMA_OPEN_READINESS : OPEN_READINESS)[fixedMelds]
     return [
       {
         view: { seat, discards, passed: [] },
@@ -96,9 +102,13 @@ export function inferHououThreats(view: SeatView): InferredThreat[] {
           openMelds,
           yakuhaiHan,
           visibleDora,
+          ...(view.sanma
+            ? { legalYaku: yakuhaiHan > 0 || fixedMelds === 4 ? 'guaranteed' : 'unconfirmed' }
+            : {}),
           flush,
         },
         fixedMelds,
+        ...(view.sanma ? { sanma: true } : {}),
       },
     ]
   })
@@ -109,19 +119,29 @@ export function inferHououThreats(view: SeatView): InferredThreat[] {
  * whole wait shape (not isolated tiles) preserves suji, kabe, and multi-wait probabilities. */
 export function hououOpenRisk(threat: InferredThreat, seen: Uint8Array): DealInRisk[] {
   const { open, fixedMelds } = threat
-  return dealInRisk(threat.view, seen, false, HOUOU_OPEN_PRIOR, {
-    readiness: open.tenpai,
-    weight: ({ shape, holds, waits }) => {
-      if (shape === 'kokushi' || (fixedMelds === 4 && shape !== 'tanki')) return 0
-      const flush = open.flush
-      if (!flush) return 1
-      // Treat honours as plausible even when there isn't a meld revealing one: do not equate
-      // all same-suit observations with chinitsu. A non-flush fallback retains off-suit risk.
-      const tiles = [...holds, ...waits]
-      const fits = tiles.every((id) => suitOf(id) === flush.suit || id >= HONOR)
-      const usesHonours = tiles.some((id) => id >= HONOR)
-      const boost = fits ? (usesHonours && !flush.honoursMelded ? 3 : 6) : 0
-      return 1 - flush.confidence + flush.confidence * boost
+  return dealInRisk(
+    threat.view,
+    seen,
+    threat.sanma ?? false,
+    threat.sanma ? SANMA_OPEN_PRIOR : HOUOU_OPEN_PRIOR,
+    {
+      readiness: open.tenpai,
+      weight: ({ shape, holds, waits }) => {
+        if (shape === 'kokushi' || (fixedMelds === 4 && shape !== 'tanki')) return 0
+        // Three fixed groups leave four concealed tiles; a modeled sanmenchan
+        // would require two remaining sequences without a pair. Keep this
+        // restriction on the new sanma branch (legacy yonma fingerprint unchanged).
+        if (threat.sanma && fixedMelds >= 3 && shape === 'sanmenchan') return 0
+        const flush = open.flush
+        if (!flush) return 1
+        // Treat honours as plausible even when there isn't a meld revealing one: do not equate
+        // all same-suit observations with chinitsu. A non-flush fallback retains off-suit risk.
+        const tiles = [...holds, ...waits]
+        const fits = tiles.every((id) => suitOf(id) === flush.suit || id >= HONOR)
+        const usesHonours = tiles.some((id) => id >= HONOR)
+        const boost = fits ? (usesHonours && !flush.honoursMelded ? 3 : 6) : 0
+        return 1 - flush.confidence + flush.confidence * boost
+      },
     },
-  })
+  )
 }

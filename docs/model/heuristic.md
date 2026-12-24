@@ -7,6 +7,9 @@ and where the estimates are too thin to rely on.
 
 ## The source
 
+The measurements below are four-player data. The [provisional sanma draft](./sanma-draft)
+uses independent stated parameters, not these measurements.
+
 Five CSV files from [`chienshyong/houou-statistics`](https://github.com/chienshyong/houou-statistics),
 pinned at commit `80dc535dc7eab1a0faf18a2fbcfe72db2067976a` (2023-11-25), itself forked from
 [`Euophrys/houou-analysis`](https://github.com/Euophrys/houou-analysis) (MIT).

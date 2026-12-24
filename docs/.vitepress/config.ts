@@ -32,6 +32,8 @@ export default defineConfig({
           { text: 'Win probability', link: '/model/win-probability' },
           { text: 'Push and fold', link: '/model/push-fold' },
           { text: 'The heuristic model', link: '/model/heuristic' },
+          { text: 'Sanma draft', link: '/model/sanma-draft' },
+          { text: 'Decision: one teaching model', link: '/model/consolidation' },
           { text: 'Limits', link: '/model/limits' },
         ],
       },

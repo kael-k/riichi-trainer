@@ -94,6 +94,72 @@ describe('Houou open threats', () => {
     ).toEqual([])
   })
 
+  it('uses sanma readiness, three-seat wind arithmetic, and exposed kita bonuses', () => {
+    const base = fixture([meld('222z', 'pon'), meld('555p', 'pon')], '19m19s', 10, '19m449p236s')
+    const view: SeatView = {
+      ...base,
+      sanma: true,
+      seat: 1,
+      match: createMatch(true, { dealer: 2 }),
+      players: [{ ...base.players[0], nuki: 1 }, base.players[1], base.players[2]],
+      doraIndicators: parseTenhou('3z'),
+    }
+    const inferred = inferHououThreats(view)[0]
+    expect(inferred.sanma).toBe(true)
+    expect(inferred.open.legalYaku).toBe('guaranteed')
+    expect(inferred.open.yakuhaiHan).toBe(1) // seat 0 is South relative to dealer seat 2
+    expect(inferred.open.visibleDora).toBe(2) // nuki plus indicator on North
+    const risks = hououOpenRisk(inferred, view.seen)
+    expect(risks[id('2m')].probability).toBe(0)
+    expect(risks[id('1p')].probability).toBeGreaterThan(0)
+    expect(
+      inferHououThreats({
+        ...view,
+        players: [{ ...view.players[0], melds: [] }, view.players[1], view.players[2]],
+      }),
+    ).toEqual([])
+  })
+
+  it('sanma four fixed pons guarantee structural tenpai and toitoi, but three pons need an assumed yaku', () => {
+    const base = fixture(
+      [meld('111m', 'pon'), meld('333p', 'pon'), meld('777s', 'pon')],
+      '4p',
+      10,
+      '99m449p236s',
+    )
+    const view: SeatView = {
+      ...base,
+      sanma: true,
+      match: createMatch(true),
+      players: base.players.slice(0, 3),
+    }
+    const three = inferHououThreats(view)[0]
+    expect(three.open.legalYaku).toBe('unconfirmed')
+    expect(three.open.tenpai).toBeLessThan(1)
+    expect(
+      hououOpenRisk(three, view.seen)
+        .flatMap((r) => r.terms)
+        .filter((t) => t.shape === 'sanmenchan')
+        .every((t) => t.probability === 0),
+    ).toBe(true)
+    const four = inferHououThreats({
+      ...view,
+      players: [
+        { ...view.players[0], melds: [...view.players[0].melds, meld('888p', 'pon')] },
+        view.players[1],
+        view.players[2],
+      ],
+    })[0]
+    expect(four.open.legalYaku).toBe('guaranteed')
+    expect(four.open.tenpai).toBe(1)
+    expect(
+      hououOpenRisk(four, view.seen)
+        .flatMap((r) => r.terms)
+        .filter((t) => t.probability > 0)
+        .every((t) => t.shape === 'tanki'),
+    ).toBe(true)
+  })
+
   it('drops the flush read when public melds conflict or the river sheds that same suit', () => {
     const mixed = fixture([meld('123p', 'chi'), meld('456s', 'chi'), meld('777p', 'pon')])
     expect(inferHououThreats(mixed)[0].open.flush).toBeUndefined()
