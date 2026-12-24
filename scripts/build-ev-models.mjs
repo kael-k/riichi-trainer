@@ -27,7 +27,6 @@ const COMMIT = '80dc535dc7eab1a0faf18a2fbcfe72db2067976a'
 const COMMIT_DATE = '2023-11-25'
 const UPSTREAM = 'Euophrys/houou-analysis'
 const CSV = 'results/WaitDistribution.csv'
-const CALIBRATION_CSV = 'results/DorasobaDanger.csv'
 const FOLD_CSV = 'results/BetaoirCost.csv'
 const SCORE_CSV = 'results/HandScore.csv'
 const VARIANCE_CSV = 'results/Variance.csv'
@@ -252,45 +251,6 @@ function buildPrior(simple, shanpon) {
   return { weights, shanpon: pairs }
 }
 
-/**
- * How often a riichi waits on SOME tile of each rank, 1-9, from a different analyzer over the same
- * database — `dora_danger.py` classifies every rank against every riichi wait, and its `none` row
- * is the complement. Denominator is one riichi hand, and the three numbered suits are collapsed by
- * "any", so a specific tile of that rank is very nearly a third of it (two suits waited at one rank
- * is rare).
- *
- * This is the calibration target `dealIn.test.ts` checks the model against, and it is worth having
- * because it is INDEPENDENT: the model's prior comes from wait *shape* counts, and this is a direct
- * per-tile measurement. The two agreeing is evidence the enumeration and the per-bucket division
- * are right, in a way that no self-consistency check could be.
- *
- * The honour columns (`honor fresh` / `honor 1 out` / `honor 2 out` / `z`) overlap in a way the
- * analyzer does not document, so only the numbered ranks are extracted.
- */
-function waitByRank(text) {
-  const lines = text.split(/\r?\n/)
-  const start = lines.findIndex((line) => line.startsWith('Riichi wait,'))
-  if (start < 0) throw new Error('no "Riichi wait" block')
-  const columns = lines[start].split(',').slice(1)
-  const rows = []
-  for (let i = start + 1; i < lines.length; i++) {
-    if (!lines[i].trim() || lines[i].startsWith('Open wait,')) break
-    rows.push(lines[i].split(','))
-  }
-  return Array.from({ length: 10 }, (_, rank) => {
-    if (rank === 0) return 0
-    const column = columns.indexOf(String(rank)) + 1
-    if (column === 0) throw new Error(`no column ${rank}`)
-    let waits = 0
-    let none = 0
-    for (const row of rows) {
-      if (row[0] === 'none') none += Number(row[column])
-      else waits += Number(row[column])
-    }
-    return waits / (waits + none)
-  })
-}
-
 /** Hands counted and wait kinds counted; their ratio is the expected wait width in kinds, which
  *  `dealIn.test.ts` reproduces from the model side. That check is what catches the
  *  double-counting error. */
@@ -358,7 +318,6 @@ function variance(text) {
 const swing = variance(await read(VARIANCE_CSV))
 
 const text = await read(CSV)
-const byRank = waitByRank(await read(CALIBRATION_CSV))
 
 const foldFrames = parseIndexedFrames(await read(FOLD_CSV))
 // four frames: the calls case and its counts, then the riichi case and its counts
@@ -576,10 +535,6 @@ export const HOUOU_PRIOR_META = {
    *  copies per kind. */
   reportedWidthInTiles: ${scalars['Riichi width avg']},
   width: ${riichiTotals.width},
-  /** P(a riichi waits on SOME tile of this rank), index 1-9, measured by a different analyzer over
-   *  the same database (\`${CALIBRATION_CSV}\`). Index 0 is unused: the honour buckets there overlap
-   *  in a way the analyzer does not document. Divide by three for one specific tile. */
-  waitByRank: [${byRank.map((v) => v.toFixed(6)).join(', ')}],
 } as const
 `,
 )

@@ -164,8 +164,8 @@ precisely what the tier model cannot express and this one can.
 
 ## The two priors
 
-The deal-in model takes its shape frequencies from one of two priors, and which one is in play is
-always stated.
+Heuristic uses the measured yonma prior or the separate provisional sanma prior. The original
+Statistical prior is now an internal historical reference, documented below to preserve its rationale.
 
 **`HOUOU_PRIOR` is measured** — extracted from Tenhou houou logs. Where those numbers come from,
 what the sample is, and what it does not cover is [its own page](./heuristic.md).
@@ -193,8 +193,8 @@ So the class split is **stated**, on ordinary riichi reasoning, in one table:
 | sanmenchan |  0.5 | needs four connected tiles to survive to tenpai           |
 
 These were checked against the measured prior for **ordering only** — risk rises from the terminals
-toward the middle of a suit, honours sit well below either — and never fitted to it. Fitting would
-be borrowing, which [the two models may not do](../index.md#the-models-may-not-borrow-from-each-other).
+toward the middle of a suit, honours sit well below either — and never fitted to it. This preserves the old reference experiment rather than treating it as
+independent empirical evidence.
 The residual disagreement is known and one-directional: the derived prior prices an honour at about
 1.7% against the measured 1.2%, so `statistical` is the model that folds honours slightly too
 readily.

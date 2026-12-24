@@ -519,6 +519,20 @@ describe('replayTo', () => {
 })
 
 describe('actionStats', () => {
+  it('uses Heuristic as the default EV seat in both rulesets', () => {
+    for (const [players, options] of [
+      [4, YONMA],
+      [3, SANMA],
+    ] as const) {
+      const state = createRound(
+        [],
+        players,
+        { ...options, algorithms: ['ev'] },
+        'new-default-model',
+      )
+      expect(state.players[0].ev).toEqual({ model: 'houou', objective: 'placement' })
+    }
+  })
   const { rules, rounds } = fixture
   const job = (round: number, at: number) => ({ round: rounds[round], rules, at })
 
@@ -554,7 +568,7 @@ describe('actionStats', () => {
           },
         },
       })
-      expect(stats?.models.map((p) => p.objective)).toEqual(['points', 'points'])
+      expect(stats?.models.map((p) => p.objective)).toEqual(['points'])
       expect(actionStats({ round, rules, at: 0 })?.policy).toMatchObject({
         source: 'reference',
         objective: 'placement',
@@ -686,7 +700,10 @@ describe('actionStats', () => {
     expect(stats.efficiency?.recorded).toEqual({ tile: PIN + 8, shanten: 1, unseen: 19 })
     expect(dealer!.recorded!.risk).toBeGreaterThan(0)
     expect(dealer!.lossIfRon).toBeGreaterThan(0)
-    expect(stats.models.find((m) => m.model === 'statistical')).toMatchObject({
+    expect(stats.models.map((m) => m.model)).toEqual(['houou'])
+    expect(stats.models[0]).toMatchObject({ chosen: { dealIn: expect.any(Number) } })
+    const legacy = actionStats({ round, rules, at, includeLegacyReference: true })
+    expect(legacy?.models.find((m) => m.model === 'statistical')).toMatchObject({
       chosen: { dealIn: 0 },
     })
   })
@@ -721,13 +738,16 @@ describe('actionStats', () => {
     expect(stats?.policy?.openWatches).toBeUndefined()
   })
 
-  it('prices a discard under both models, with no deal-in and no tier on a quiet board', () => {
+  it('prices a public discard under one model, with no modeled deal-in and no tier on a quiet board', () => {
     const thrown = rounds[0].log[0]
     const stats = actionStats(job(0, 0))
     if (thrown.kind !== 'discard' || stats?.kind !== 'discard')
       throw new Error('expected a discard')
     expect(stats.danger).toBeUndefined()
-    expect(stats.models.map((m) => m.model)).toEqual(['statistical', 'houou'])
+    expect(stats.models.map((m) => m.model)).toEqual(['houou'])
+    expect(
+      actionStats({ ...job(0, 0), includeLegacyReference: true })?.models.map((m) => m.model),
+    ).toEqual(['statistical', 'houou'])
     for (const m of stats.models) {
       expect(m).toMatchObject({ objective: 'points', unsupported: false })
       if (m.unsupported) continue
@@ -764,7 +784,9 @@ describe('actionStats', () => {
 
     const chi = actionStats(job(1, 34))
     if (chi?.kind !== 'call') throw new Error('expected call stats')
-    expect(chi.models.find((m) => m.model === 'statistical')).toMatchObject({
+    expect(chi.models.map((m) => m.model)).toEqual(['houou'])
+    const reference = actionStats({ ...job(1, 34), includeLegacyReference: true })
+    expect(reference?.models.find((m) => m.model === 'statistical')).toMatchObject({
       unsupported: false,
       call: null,
     })
@@ -793,13 +815,19 @@ describe('actionStats', () => {
     })
   })
 
-  it('marks houou unsupported in sanma instead of borrowing the statistical model', () => {
+  it('prices sanma with the independent Heuristic and labels the reference policy', () => {
     const { state } = playRound('action-stats-sanma', 3, SANMA)
     const at = state.log.findIndex((e) => e.kind === 'discard')
     const round = { match: SANMA.match, wall: state.wall, log: state.log }
-    expect(actionStats({ round, rules: SANMA, at })?.models).toEqual([
-      expect.objectContaining({ model: 'statistical', unsupported: false }),
-      { model: 'houou', objective: 'points', unsupported: true },
+    const stats = actionStats({ round, rules: SANMA, at })
+    expect(stats?.models).toEqual([
+      expect.objectContaining({ model: 'houou', objective: 'points', unsupported: false }),
     ])
+    expect(stats?.policy).toMatchObject({ source: 'reference', objective: 'placement' })
+    expect(
+      actionStats({ round, rules: SANMA, at, includeLegacyReference: true })?.models.map(
+        (m) => m.model,
+      ),
+    ).toEqual(['statistical', 'houou'])
   })
 })

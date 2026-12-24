@@ -3,6 +3,7 @@ import {
   resolveSeatConfig,
   resolveTableSettings,
   TABLE_DEFAULTS,
+  withSeatEv,
   type SeatConfig,
   type TableApp,
 } from './tableSettings'
@@ -57,6 +58,27 @@ describe('resolveTableSettings', () => {
 })
 
 describe('resolveSeatConfig', () => {
+  it('resolves old EV seat selections to Heuristic while retaining configured objectives', () => {
+    const config: SeatConfig = {
+      modes: ['manual', 'ev', 'ev'],
+      ev: [
+        undefined,
+        { model: 'statistical', objective: 'points' },
+        { model: 'houou', objective: 'placement' },
+      ],
+    }
+    expect(resolveSeatConfig(config, 3, 0).ev).toEqual([
+      { model: 'houou', objective: 'placement' },
+      { model: 'houou', objective: 'points' },
+      { model: 'houou', objective: 'placement' },
+    ])
+    expect(config.ev?.[1]?.model).toBe('statistical')
+    expect(withSeatEv(config.ev, 1, { objective: 'placement' })[1]).toEqual({
+      model: 'houou',
+      objective: 'placement',
+    })
+  })
+
   it('puts every seat on efficiency but the default seat, with no configuration at all', () => {
     expect(resolveSeatConfig(null, 4, 2).modes).toEqual([
       'efficiency',

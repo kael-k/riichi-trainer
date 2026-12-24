@@ -37,8 +37,8 @@ principles by a reader with a pencil, and it depends on nothing but the board.
 readers can tell when it rests on very few examples.
 [Where the heuristic model gets its data](./model/heuristic.md).
 
-**Stated** means somebody chose it. There are very few, each is labelled as chosen in the code that
-holds it, and each says what argument it rests on. A stated constant is not a failure — some
+**Stated** means somebody chose it. The code records the stated assumptions and what they rest on;
+this includes the independent provisional sanma parameter set. A stated constant is not a failure — some
 quantities genuinely cannot be derived, and pretending otherwise produces a number that looks
 objective and is not.
 
@@ -50,18 +50,14 @@ is worth.
 
 ## The models may not borrow from each other
 
-The statistical model derives its prices from combinatorics. The heuristic model combines measured
-data with rules of thumb for reading the table. Each supplies a wait prior, deal-in and fold costs,
-a riichi uplift, a win value, and a declaration of which rulesets it supports.
+Heuristic is the single public quantitative model. Statistical is preserved internally as
+a historical reference with its original assumptions. See [the decision record](./model/consolidation).
 
-**Neither may take a number from the other.** A measured fold price against a derived deal-in cost
-would be a third model that nobody chose, whose terms no longer decompose and whose disagreements
-with reality could not be attributed to anything. Where a model cannot answer — the measured one has
-no three-player data — it says so, and says why, rather than silently substituting the other one's
-number.
-
-It is also why the derived model's numbers are checked against the measured ones for **ordering
-only**, and never fitted to them.
+Heuristic combines visible facts, arithmetic, historical four-player measurements and explicitly
+stated heuristics. Those are different sources of evidence, not interchangeable observations.
+In sanma, the quantitative estimates use a [separate provisional parameter set](./model/sanma-draft);
+they do not reuse four-player population statistics. A computation that cannot price a situation
+must say so rather than silently claiming it is safe or using the reference model as a substitute.
 
 ## Two descriptions of danger, on purpose
 

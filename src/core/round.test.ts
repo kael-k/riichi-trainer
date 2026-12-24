@@ -2407,7 +2407,12 @@ describe('kyuushu kyuuhai', () => {
   }
 
   it('lets an EV seat abort the hand, and logs it', () => {
-    const options: RoundOptions = { ...YONMA, algorithms: ['ev'] }
+    // The reference policy takes this offer: this tests the engine's abort seam, not the new default model.
+    const options: RoundOptions = {
+      ...YONMA,
+      algorithms: ['ev'],
+      ev: [{ model: 'statistical', objective: 'placement' }],
+    }
     const state = kyuushuRound('kyuushu-ev', options)
     const events = beginTurn(state, options)
 
@@ -2470,7 +2475,11 @@ describe('kyuushu kyuuhai', () => {
   })
 
   it('reconsiders when the seat being asked stops being manual mid-offer', () => {
-    const options: RoundOptions = { ...YONMA, algorithms: manual(0) }
+    const options: RoundOptions = {
+      ...YONMA,
+      algorithms: manual(0),
+      ev: [{ model: 'statistical', objective: 'placement' }],
+    }
     const state = kyuushuRound('kyuushu-flip', options)
     beginTurn(state, options)
     expect(state.claim?.kind).toBe('abort')

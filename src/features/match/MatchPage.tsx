@@ -11,7 +11,6 @@ import {
 } from '../../components/TrainerControls'
 import { Table, type SeatView } from '../../components/tiles/Table'
 import { HandDisplay, Tile, WallDetails } from '../../components/tiles/Tile'
-import { EV_MODELS } from '../../core/evModel'
 import { ranks } from '../../core/placement'
 import { DetailLine } from '../../components/LogList'
 import { finalResultPoints, type MatchFormat, type MatchState } from '../../core/match'
@@ -118,15 +117,7 @@ function MatchSetup({
   // the reader opts into choosing. `resolved` still resolves seat-by-seat position 0..n-1 either
   // way — only the row's label, and whether Start shuffles the result, differ.
   const [chooseSeats, setChooseSeats] = useState(false)
-  const configured = resolveSeatConfig(seatConfig, players, 0, matchDefaultModes(players), false)
-  // Use the same supported assignment in the picker and at Start, even when shuffling.
-  // Leave the stored selection alone so switching back to four players restores the heuristic selection.
-  const resolved = {
-    ...configured,
-    ev: configured.ev.map((ev) =>
-      ev && EV_MODELS[ev.model].unsupported(sanma) ? { ...ev, model: 'statistical' as const } : ev,
-    ),
-  }
+  const resolved = resolveSeatConfig(seatConfig, players, 0, matchDefaultModes(players), false)
 
   function start() {
     let seats = resolved
@@ -182,6 +173,11 @@ function MatchSetup({
             {t('match.setup.chooseSeats')}
           </label>
         </div>
+        {sanma && resolved.modes.includes('ev') && (
+          <p className="text-sm text-amber-700 dark:text-amber-400">
+            {t('seats.evSanmaProvisional')}
+          </p>
+        )}
         {Array.from({ length: players }, (_, seat) => {
           const label = chooseSeats
             ? t(`wind.${WINDS[seat]}`)
@@ -197,7 +193,7 @@ function MatchSetup({
                 })}
                 onChange={(e) => {
                   const choice = SEAT_CHOICES.find((c) => choiceValue(c) === e.target.value)
-                  if (!choice || (choice.model && EV_MODELS[choice.model].unsupported(sanma))) {
+                  if (!choice) {
                     return
                   }
                   setSeatConfig({
@@ -210,13 +206,8 @@ function MatchSetup({
                 className={SELECT_CLASS}
               >
                 {SEAT_CHOICES.map((choice) => {
-                  const unsupported = choice.model && EV_MODELS[choice.model].unsupported(sanma)
                   return (
-                    <option
-                      key={choiceValue(choice)}
-                      value={choiceValue(choice)}
-                      disabled={Boolean(unsupported)}
-                    >
+                    <option key={choiceValue(choice)} value={choiceValue(choice)}>
                       {choice.model
                         ? `${t(`seats.evChoice.${choice.model}`)} (${t('common.alpha')})`
                         : t(`seats.mode.${choice.mode}`)}

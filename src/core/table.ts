@@ -333,7 +333,7 @@ export function foldRankingOf(core: TableCore, seat: number, opts?: EvOptions): 
   const player = core.round.players[seat]
   if (tileCount(player.hand) % 3 !== 2) return null
   const view = seatView(core.round, core.options, seat)
-  return foldRanking(view, opts)
+  return foldRanking(view, { model: EV_MODELS.houou, ...opts })
 }
 
 /**
@@ -351,7 +351,7 @@ export function pushRankingOf(core: TableCore, seat: number, opts?: EvOptions): 
   const player = core.round.players[seat]
   if (tileCount(player.hand) % 3 !== 2) return null
   const view = seatView(core.round, core.options, seat)
-  return rankDiscards(view, { ...opts, exhaustive: true })
+  return rankDiscards(view, { model: EV_MODELS.houou, ...opts, exhaustive: true })
 }
 
 export function analysisOf(core: TableCore, seat: number): TableAnalysis {
@@ -465,6 +465,8 @@ export interface StatsJob {
   hououObjective?: EvObjective
   /** Only imported playback asks for the public yakuman diagnostic. */
   importedReplay?: true
+  /** Research fixtures only. Normal review produces one public Heuristic row. */
+  includeLegacyReference?: true
 }
 
 /** One discard as a model priced it. `dealIn` is this turn's union across threats; `ev` is
@@ -481,8 +483,8 @@ interface ModelHead {
   objective: EvObjective
 }
 
-/** The model may not speak about this ruleset (`EvModel.unsupported` — houou in sanma): no
- *  numbers at all, never the other model's in their place. */
+/** The model may not speak about this ruleset (`EvModel.unsupported`): no
+ *  numbers at all, never an unannounced reference-model substitute. */
 export interface UnsupportedPrice extends ModelHead {
   unsupported: true
 }
@@ -550,10 +552,11 @@ export type ActionStats =
       efficiency?: CallShape
     }
 
-const STATS_MODELS: readonly EvModelName[] = ['statistical', 'houou']
+const PUBLIC_STATS_MODELS: readonly EvModelName[] = ['houou']
+const REFERENCE_STATS_MODELS: readonly EvModelName[] = ['statistical', 'houou']
 
 /**
- * Prices `log[at]` under both EV models, on demand — `evOf`'s rule, and heavier: an exhaustive
+ * Prices `log[at]` under Heuristic (optionally the historical reference for diagnostics), on demand — `evOf`'s rule, and heavier: an exhaustive
  * ranking per model, so it belongs off the main thread and never in a getter.
  *
  * `null` for anything that is not a decision with a price: a kita, a kan, a win, an abort, a pass,
@@ -585,7 +588,8 @@ export function actionStats(job: StatsJob): ActionStats | null {
   }) as typeof view
 
   if (supported) {
-    const wind = (opponent: number) => (opponent - view.match.dealer + 4) % 4
+    const n = view.players.length
+    const wind = (opponent: number) => (opponent - view.match.dealer + n) % n
     const reads: ReviewOpenRead[] = inferHououThreats(policyView).map(
       ({ view: opponent, open }) => ({
         seat: opponent.seat,
@@ -610,17 +614,19 @@ export function actionStats(job: StatsJob): ActionStats | null {
   }
 
   const price = <T>(rank: (opts: EvOptions) => T) =>
-    STATS_MODELS.map((model): (T & ModelHead & { unsupported: false }) | UnsupportedPrice => {
-      const head = { model, objective: 'points' as const }
-      if (EV_MODELS[model].unsupported(job.rules.sanma) !== null) {
-        return { ...head, unsupported: true }
-      }
-      return {
-        ...head,
-        unsupported: false,
-        ...rank({ model: EV_MODELS[model], objective: 'points' }),
-      }
-    })
+    (job.includeLegacyReference ? REFERENCE_STATS_MODELS : PUBLIC_STATS_MODELS).map(
+      (model): (T & ModelHead & { unsupported: false }) | UnsupportedPrice => {
+        const head = { model, objective: 'points' as const }
+        if (EV_MODELS[model].unsupported(job.rules.sanma) !== null) {
+          return { ...head, unsupported: true }
+        }
+        return {
+          ...head,
+          unsupported: false,
+          ...rank({ model: EV_MODELS[model], objective: 'points' }),
+        }
+      },
+    )
 
   if (entry.kind === 'discard') {
     // A historical house-rules/legacy kuikae is replayable, but has no legal price today.

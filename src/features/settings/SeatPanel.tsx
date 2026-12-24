@@ -5,11 +5,11 @@ import { useTranslation } from 'react-i18next'
 import { seatWind } from '../situation/urlCodec'
 import { resolveSeatConfig, withSeatEv, withSeatMode, type SeatConfig } from './tableSettings'
 import { DEFAULT_EV_SEAT, type EvObjective } from '../../core/ev'
-import { EV_MODELS, type EvModelName } from '../../core/evModel'
+import { type EvModelName } from '../../core/evModel'
 import type { SeatAlgorithm } from '../../core/policy'
 
-/** One flat list of choices: the four plain algorithms, the two EV models named as their own
- *  entries (the model is a seat field, not an algorithm — this is presentation only, so
+/** One flat list of choices: the four plain algorithms, the single public EV model as its own
+ *  entry (the model is a seat field, not an algorithm — this is presentation only, so
  *  picking one still writes `mode: 'ev'` plus `EvSeat.model`), and manual. Exported for the match
  *  drill's setup screen (`MatchPage.tsx`), which offers the same choices before any board exists
  *  to hang a corner button off. */
@@ -19,7 +19,6 @@ export const SEAT_CHOICES: SeatChoice[] = [
   { mode: 'efficiency' },
   { mode: 'defense' },
   { mode: 'tsumogiri' },
-  { mode: 'ev', model: 'statistical' },
   { mode: 'ev', model: 'houou' },
   { mode: 'manual' },
 ]
@@ -195,8 +194,6 @@ export function SeatButton({
                     {SEAT_CHOICES.filter(
                       (choice) => choice.mode !== 'manual' || !ownSeatOnlyManual || yours,
                     ).map((choice) => {
-                      const hououReason =
-                        choice.model === 'houou' ? EV_MODELS.houou.unsupported(players === 3) : null
                       return (
                         <option
                           key={choiceValue(choice)}
@@ -204,8 +201,7 @@ export function SeatButton({
                           // the last manual seat may not be given away: with none, no seat ever
                           // stops the go-round loop and the hand would play itself out
                           disabled={
-                            (mode === 'manual' && choice.mode !== 'manual' && manualCount === 1) ||
-                            hououReason !== null
+                            mode === 'manual' && choice.mode !== 'manual' && manualCount === 1
                           }
                         >
                           {choice.model
@@ -220,13 +216,11 @@ export function SeatButton({
                       ? `${t(`seats.evModelHint.${ev.model}`)} ${t('common.alphaNote')}`
                       : t(`seats.modeHint.${mode}`)}
                   </p>
-                  {mode === 'ev' &&
-                    ev.model === 'houou' &&
-                    EV_MODELS.houou.unsupported(players === 3) && (
-                      <p className="text-sm text-amber-700 dark:text-amber-400">
-                        {t('seats.evFourPlayerOnly')}
-                      </p>
-                    )}
+                  {mode === 'ev' && players === 3 && (
+                    <p className="text-sm text-amber-700 dark:text-amber-400">
+                      {t('seats.evSanmaProvisional')}
+                    </p>
+                  )}
                 </div>
                 {/* only an EV seat has anything to price with, so this row appears with it rather
                     than sitting greyed out under every other algorithm */}

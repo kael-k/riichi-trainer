@@ -6,7 +6,6 @@ import { BoardStage } from '../../components/tiles/BoardStage'
 import { Table, type SeatView } from '../../components/tiles/Table'
 import { splitDrawn } from '../../core/table'
 import { Timer, TrainerToggles } from '../../components/TrainerControls'
-import { EV_MODELS, type EvModelName } from '../../core/evModel'
 import { HandDisplay, WallDetails } from '../../components/tiles/Tile'
 import { formatElapsedMs } from '../../lib/formatElapsed'
 import { useLogBack } from '../../lib/useLogBack'
@@ -78,7 +77,6 @@ export function EfficiencyPage() {
   )
 
   const round = useEfficiencyRound(situation, options)
-  const players = options.sanma ? 3 : 4
 
   // alpha: tiers/ukeire stay the permanent
   // default; this switches what a plain discard is graded *against*, table-only. All four rows
@@ -104,21 +102,11 @@ export function EfficiencyPage() {
         <>
           <p className="text-xs text-neutral-500">{t('common.alphaNote')}</p>
           <SettingRow label={t('evGrading.model')}>
-            <select
-              value={efficiencySettings.evModel}
-              onChange={(e) => update('efficiency', { evModel: e.target.value as EvModelName })}
-              className="min-h-11 rounded border border-neutral-300 px-2 dark:border-neutral-700 dark:bg-neutral-900"
-            >
-              {(Object.keys(EV_MODELS) as EvModelName[]).map((model) => (
-                <option key={model} value={model}>
-                  {t(`seats.evModel.${model}`)}
-                </option>
-              ))}
-            </select>
+            <span>{t('seats.evModel.houou')}</span>
           </SettingRow>
-          {EV_MODELS[efficiencySettings.evModel].unsupported(players === 3) && (
+          {options.sanma && (
             <p className="text-sm text-amber-700 dark:text-amber-400">
-              {t('seats.evFourPlayerOnly')}
+              {t('seats.evSanmaProvisional')}
             </p>
           )}
           <SettingRow label={t('evGrading.near')}>

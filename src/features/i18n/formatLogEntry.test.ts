@@ -191,6 +191,32 @@ describe('formatStatsLines', () => {
     ])
   })
 
+  it('labels recorded sanma Heuristic estimates as provisional in all locales', () => {
+    const stats = {
+      kind: 'discard' as const,
+      models: [
+        {
+          model: 'houou' as const,
+          objective: 'points' as const,
+          unsupported: false as const,
+          chosen: priced(PIN + 6, 90, 0.071),
+          best: priced(PIN + 6, 90, 0.071),
+        },
+      ],
+    }
+    expect(formatStatsLines(stats, discard, t, 'en', true)).toEqual([
+      'Three-player estimates are provisional and have not been calibrated against real games.',
+      'Heuristic (Points, what-if): EV +90 · deal-in 7.1%',
+    ])
+    expect(formatStatsLines(stats, discard, t, 'en', false)).toHaveLength(1)
+    for (const locale of ['it', 'ja', 'zh']) {
+      const translate = i18n.getFixedT(locale)
+      expect(formatStatsLines(stats, discard, translate, locale, true)[0]).toBe(
+        translate('seats.evSanmaProvisional'),
+      )
+    }
+  })
+
   it('distinguishes a potential daisangen feed from a ron prediction or a payment', () => {
     const lines = formatStatsLines(
       {

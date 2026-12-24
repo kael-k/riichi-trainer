@@ -112,9 +112,9 @@
     },
     "evModelHint": {
       "statistical": "Derives its estimates from unseen tiles. It often pushes in spots where the heuristic model folds.",
-      "houou": "Uses visible clues and measurements from real games to assess threats and decide when to push or fold. Four-player games only."
+      "houou": "Uses visible clues and statistical estimates to assess threats and decide when to push or fold."
     },
-    "evFourPlayerOnly": "The heuristic model is available for four-player games only.",
+    "evSanmaProvisional": "Three-player estimates are provisional and have not been calibrated against real games.",
     "evObjectiveLabel": "Playing for",
     "evObjective": {
       "points": "Points",

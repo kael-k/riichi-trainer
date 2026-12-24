@@ -159,14 +159,13 @@ Changing either candidate count changes which discards an EV seat makes.
 ## Sanma
 
 The Heuristic now has a separate [provisional sanma parameter set](./sanma-draft).
-It remains gated from public selection pending the provisional labeling and migration.
 Its sanity checks are not human probability calibration. The measured four-player wait,
 score, fold and placement tables remain four-player data; they are not rescaled and reused as
 sanma data. Some specialist four-player overlays remain explicitly scoped to yonma until
 separate validation is available.
 
-The Statistical baseline still supports sanma through its original assumptions. Its role as a
-public alternative is being retired as recorded in [the consolidation decision](./consolidation).
+The Statistical baseline still supports sanma through its original assumptions, but is now an
+internal reference as recorded in [the consolidation decision](./consolidation).
 
 Neither measured table can infer a different kiriage mangan or kan dora distribution merely
 from a rules flag. Exact scoring follows the native rule set; measurements describe the
@@ -190,8 +189,8 @@ already show:
 | `ε₁ < Δ ≤ ε₂`           | nearly — partial credit |
 | `Δ > ε₂`                | wrong                   |
 
-Both thresholds are Advanced-configurable and stored **per EV model**, because the two models answer
-on different scales and one pair cannot serve both. Switching models keeps each one's own calibration.
+The two Heuristic thresholds remain Advanced-configurable. Legacy per-model settings are
+accepted without reusing the retired Statistical thresholds as Heuristic thresholds.
 
 **The grading interface must show the band it graded against.** A verdict from a threshold the reader
 cannot see is not feedback.
@@ -200,11 +199,11 @@ cannot see is not feedback.
 
 The shipped defaults are **provisional**, and deliberately so:
 
-|                             | ε₁ (correct) | ε₂ (partial) |
-| --------------------------- | -----------: | -----------: |
-| fold branch, derived model  |          150 |          550 |
-| fold branch, measured model |          200 |          800 |
-| push branch, both models    |          250 |         1000 |
+|                               | ε₁ (correct) | ε₂ (partial) |
+| ----------------------------- | -----------: | -----------: |
+| fold branch, legacy reference |          150 |          550 |
+| fold branch, measured model   |          200 |          800 |
+| push branch, Heuristic        |          250 |         1000 |
 
 They were measured off real fold and push turns rather than guessed, but measuring the _spread of the
 model's own answers_ is not the same as knowing what a reader should be marked wrong for. They are

@@ -11,7 +11,7 @@
 //   commit   80dc535dc7eab1a0faf18a2fbcfe72db2067976a (2023-11-25)
 //   upstream forked from https://github.com/Euophrys/houou-analysis (MIT). No code is copied here, only
 //            aggregate counts, which are measured facts rather than expression.
-//   fetched  2026-08-31
+//   fetched  2026-12-24
 //
 // The sample is 142,461 riichi tenpai hands (182,490 open), NOT the full
 // 893,440-game database: upstream's `rowcount` caps how many logs an analyzer reads.
@@ -354,10 +354,4 @@ export const HOUOU_PRIOR_META = {
    *  copies per kind. */
   reportedWidthInTiles: 6.409887618,
   width: 1.7823169800897019,
-  /** P(a riichi waits on SOME tile of this rank), index 1-9, measured by a different analyzer over
-   *  the same database (`results/DorasobaDanger.csv`). Index 0 is unused: the honour buckets there overlap
-   *  in a way the analyzer does not document. Divide by three for one specific tile. */
-  waitByRank: [
-    0.0, 0.123013, 0.176435, 0.214472, 0.236693, 0.259276, 0.242748, 0.213208, 0.165195, 0.109451,
-  ],
 } as const
