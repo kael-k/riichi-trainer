@@ -278,7 +278,7 @@
     "nukiPile": "Nuki",
     "kanPile": "Kan",
     "settings": {
-      "evGrading": "Grade on EV instead of ukeire"
+      "evGrading": "Use Heuristic grading (instead of ukeire)"
     }
   },
   "discardFeedback": {
@@ -568,7 +568,7 @@
       "opponentWins": "Opponents can win",
       "feedbackAtEnd": "Show answers only at the end of the hand",
       "threats": "Riichi to fold against",
-      "evGrading": "Grade on EV instead of tiers"
+      "evGrading": "Use Heuristic grading (instead of tiers)"
     }
   },
   "match": {
@@ -765,5 +765,45 @@
     "model": "EV model",
     "near": "Correct within (points)",
     "wrong": "Wrong beyond (points)"
+  },
+  "objective": {
+    "label": "Grading objective",
+    "judging": "Evaluating your discard…",
+    "score": "Best choices: {{correct}}/{{total}}",
+    "bestTiles": "Best legal discards",
+    "name": {
+      "classic": "Classic: shanten and ukeire",
+      "push": "Push EV (legacy)",
+      "fold": "Whole-hand fold EV",
+      "speed": "Speed to tenpai",
+      "offense": "Offensive expected points",
+      "risk": "Lowest immediate deal-in risk",
+      "loss": "Lowest immediate expected loss"
+    },
+    "help": {
+      "classic": "Original shanten and ukeire grading, including shape hints.",
+      "push": "Existing push-branch EV, including table context. Its point bands are unchanged.",
+      "fold": "Existing fold EV includes future danger and noten settlement. Its point bands are unchanged.",
+      "speed": "First minimize shanten, then maximize live ukeire. Break remaining ties by the chance of tenpai within the next two available own draws, keeping only advancing draws.",
+      "offense": "Maximize gross expected self-draw points over the remaining own draws in the advance-only model. Not net push/fold EV. If a candidate cannot be priced, the turn may be ungraded.",
+      "risk": "Minimize estimated immediate ron probability against the declared riichi opponents together. Other seats are outside this drill, not necessarily safe.",
+      "loss": "Minimize estimated points paid on this discard to the declared riichi opponents, including both probability and cost. Other seats and later turns are outside this estimate."
+    },
+    "verdict": {
+      "best": "Best for this objective",
+      "better": "A better discard was available",
+      "ungraded": "Not graded: insufficient evidence"
+    },
+    "log": {
+      "best": "Turn {{turn}}: {{tile}} was best for the selected objective.",
+      "better": "Turn {{turn}}: a better discard than {{tile}} was available for this objective.",
+      "ungraded": "Turn {{turn}}: {{tile}} was not graded; the estimate does not support a comparison."
+    },
+    "metric": {
+      "speed": "Your discard: {{shanten}} shanten, {{ukeire}} improving copies, {{yours}}% tenpai within {{draws}} own draws. Best: {{bestShanten}} shanten, {{bestUkeire}} copies, {{best}}%.",
+      "offense": "Expected self-draw points over {{draws}} own draws: yours {{yours}}, best {{best}}.",
+      "risk": "Immediate estimated ron risk against {{threats}} riichi opponent(s): yours {{yours}}%, best {{best}}%.",
+      "loss": "Immediate expected points lost against {{threats}} riichi opponent(s): yours {{yours}}, best {{best}}."
+    }
   }
 }

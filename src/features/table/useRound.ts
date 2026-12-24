@@ -706,6 +706,7 @@ export function useRound(input: UseRoundInput) {
   return {
     snapshot,
     core: core.current,
+    isCurrentCore: (candidate: TableCore) => core.current === candidate,
     /** The tile a seat is currently mid-throw with, and whose — the slot a page holds open in
      *  that seat's hand until it reaches the river (`SeatView.tedashi`). Never set for a
      *  tsumogiri, which left no hole, and only ever while the board is paced. */

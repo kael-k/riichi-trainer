@@ -128,6 +128,7 @@ describe('settingsStore table section', () => {
     const { useSettings } = await import('./settingsStore')
     const { FOLD_EV_BANDS } = await import('../table/evGrade')
     const folding = useSettings.getState().folding
+    expect(folding.objective).toBe('fold')
     expect(folding.feedbackAtEnd).toBe(true)
     expect(folding.evGrading).toBe(false)
     expect(folding.evModel).toBe('houou')
@@ -147,6 +148,8 @@ describe('settingsStore table section', () => {
     const { useSettings } = await import('./settingsStore')
     const { PUSH_EV_BANDS } = await import('../table/evGrade')
     const efficiency = useSettings.getState().efficiency
+    expect(efficiency.soloObjective).toBe('classic')
+    expect(efficiency.objective).toBe('push')
     expect(efficiency.evGrading).toBe(false)
     expect(efficiency.evModel).toBe('houou')
     expect(efficiency.evBands).toEqual(PUSH_EV_BANDS)

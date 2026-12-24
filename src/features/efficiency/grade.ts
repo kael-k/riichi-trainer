@@ -1,3 +1,4 @@
+import { objectiveLog, type ObjectiveResult } from '../analysis/trainerObjectives'
 import type { TFunction } from 'i18next'
 import { evaluateKan, isBestDiscard, type DiscardOption } from '../../core/efficiency'
 import type { DiscardEv } from '../../core/ev'
@@ -19,6 +20,7 @@ import { findShapeWarning, type ShapeWarning } from './shapeWarning'
  */
 
 export interface TurnResult {
+  objective?: ObjectiveResult
   turn: number
   yours: DiscardOption
   best: DiscardOption
@@ -85,6 +87,12 @@ export function applyEvGrade(
  *  `ev.quality` is the finer signal `gradeEv` already computed for exactly this, so it takes over
  *  the red/yellow split — the same banding folding's own `foldingVerdictSeverity` uses. */
 export function efficiencyVerdictSeverity(result: TurnResult): VerdictSeverity {
+  if (result.objective)
+    return result.objective.status === 'ungraded'
+      ? 'warning'
+      : result.objective.status === 'best'
+        ? 'ok'
+        : 'error'
   if (result.grade === 'ok') return 'ok'
   if (result.ev) return result.ev.quality < 0.5 ? 'error' : 'warning'
   return result.yours.shanten > result.best.shanten ? 'error' : 'warning'
@@ -98,6 +106,7 @@ const EFFICIENCY_VERDICT_TEXT_KEY: Record<VerdictSeverity, string> = {
 }
 
 export function efficiencyVerdictText(result: TurnResult, t: TFunction): string {
+  if (result.objective) return t('objective.verdict.' + result.objective.status)
   if (!result.shape) return t(EFFICIENCY_VERDICT_TEXT_KEY[efficiencyVerdictSeverity(result)])
   return t(
     result.shape.tradeoff
@@ -274,6 +283,19 @@ export function efficiencyLogRows(
   tile: ParsedTile,
 ): LogRow[] {
   const { turn, yours, best, kind, grade, missed, shape } = result
+  if (result.objective)
+    return [
+      objectiveLog(result.objective, turn, tile),
+      ...(yours.shanten <= 0
+        ? [
+            {
+              key: 'log.efficiency.tenpai',
+              params: { turn },
+              tiles: yours.ukeireTiles.map((t) => ({ id: t.tile, red: false })),
+            },
+          ]
+        : []),
+    ]
   const rows: LogRow[] = []
   const severity = efficiencyVerdictSeverity(result)
   const detail = discardDetail(result)

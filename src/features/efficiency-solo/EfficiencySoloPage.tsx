@@ -1,3 +1,4 @@
+import { ObjectivePicker } from '../analysis/ObjectivePicker'
 import { useMemo, type CSSProperties } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { GlossaryTerm } from '../../components/GlossaryTerm'
@@ -25,6 +26,9 @@ export function EfficiencySoloPage() {
   const { t } = useTranslation()
   const situation = useUrlData(decodeSituation)
   const sanma = useSettings((s) => s.sanma)
+  const advanced = useSettings((s) => s.advanced)
+  const selected = useSettings((s) => s.efficiency.soloObjective) ?? 'classic'
+  const update = useSettings((s) => s.update)
   const { aka } = useAdvancedSettings()
 
   // situation overrides pin round behavior so shared links reproduce exactly
@@ -32,8 +36,9 @@ export function EfficiencySoloPage() {
     () => ({
       aka: situation.aka ?? aka,
       sanma: situation.sanma ?? sanma,
+      objective: advanced && selected !== 'classic' ? selected : undefined,
     }),
-    [situation, aka, sanma],
+    [situation, aka, sanma, advanced, selected],
   )
 
   const round = useEfficiencySoloRound(situation, options)
@@ -64,17 +69,22 @@ export function EfficiencySoloPage() {
   // how the session is going — passed to BoardStage's `status`, which floats it as a HUD over the board
   const scoreLines = (
     <>
-      <span>
-        <Trans
-          i18nKey="efficiency.ukeireLost"
-          values={{
-            lost: round.cumulativeLost,
-            total: round.cumulativeTotal,
-            accuracy: accuracy(round.cumulativeLost, round.cumulativeTotal),
-          }}
-          components={{ term: <GlossaryTerm id="ukeire" /> }}
-        />
-      </span>
+      {round.judging && <span role="status">{t('objective.judging')}</span>}
+      {round.objectiveScore ? (
+        <span>{t('objective.score', round.objectiveScore)}</span>
+      ) : (
+        <span>
+          <Trans
+            i18nKey="efficiency.ukeireLost"
+            values={{
+              lost: round.cumulativeLost,
+              total: round.cumulativeTotal,
+              accuracy: accuracy(round.cumulativeLost, round.cumulativeTotal),
+            }}
+            components={{ term: <GlossaryTerm id="ukeire" /> }}
+          />
+        </span>
+      )}
       <span>{t('efficiency.avgTime', { time: formatElapsedMs(round.averageTime) })}</span>
     </>
   )
@@ -83,6 +93,18 @@ export function EfficiencySoloPage() {
     <BoardStage
       title={t('trainer.efficiencySolo.title')}
       app="efficiencySolo"
+      settings={
+        advanced && (
+          <>
+            <ObjectivePicker
+              choices={['classic', 'speed', 'offense'] as const}
+              value={selected}
+              change={(soloObjective) => update('efficiency', { soloObjective })}
+            />
+            {selected !== 'classic' && options.sanma && <p>{t('seats.evSanmaProvisional')}</p>}
+          </>
+        )
+      }
       onLogOpen={round.setLogPaused}
       intro={{ text: t('trainer.efficiencySolo.intro'), wikiUrl: TRAINER_WIKI.efficiencySolo }}
       status={
@@ -103,7 +125,7 @@ export function EfficiencySoloPage() {
         <HandDisplay
           tiles={round.hand}
           drawn={round.drawn}
-          onTileClick={round.finished ? undefined : (i) => round.discard(i)}
+          onTileClick={round.finished || round.judging ? undefined : (i) => round.discard(i)}
         />
       }
       noticeKey={round.lastResult ? round.cumulativeTotal : undefined}
@@ -124,13 +146,15 @@ export function EfficiencySoloPage() {
               {t(round.tenpai ? 'efficiency.tenpaiReached' : 'efficiency.roundComplete')}
             </p>
             <p className="text-sm text-neutral-600 dark:text-neutral-400">
-              {t('efficiency.totalLost', {
-                count: round.turn,
-                turns: round.turn,
-                lost: round.cumulativeLost,
-                total: round.cumulativeTotal,
-                accuracy: accuracy(round.cumulativeLost, round.cumulativeTotal),
-              })}
+              {round.objectiveScore
+                ? t('objective.score', round.objectiveScore)
+                : t('efficiency.totalLost', {
+                    count: round.turn,
+                    turns: round.turn,
+                    lost: round.cumulativeLost,
+                    total: round.cumulativeTotal,
+                    accuracy: accuracy(round.cumulativeLost, round.cumulativeTotal),
+                  })}
             </p>
             <p className="text-sm text-neutral-600 dark:text-neutral-400">
               {t('efficiency.avgTime', { time: formatElapsedMs(round.roundAverageTime) })}

@@ -271,6 +271,42 @@ describe('useFoldingRound', () => {
     )
   })
 
+  it.each([false, true])(
+    'releases objective feedback only at the end, including its scope and the correct score (sanma=%s)',
+    async (sanma) => {
+      const result = await deal(
+        { wall: wall('held-obj', sanma) },
+        {
+          ...OPTIONS,
+          sanma,
+          feedbackAtEnd: true,
+          evGrading: true,
+          evModel: 'houou',
+          objective: 'loss',
+        },
+      )
+      act(() => useLog.getState().clear())
+      let turns = 0
+      while (!result.current.finished && turns++ < 40) {
+        const prior = result.current.results.length
+        act(() => result.current.discard(result.current.hand.length))
+        await waitFor(() => expect(result.current.results).toHaveLength(prior + 1))
+        expect(result.current.lastResult?.objective?.mode).toBe('loss')
+        if (!result.current.finished) expect(useLog.getState().entries).toHaveLength(0)
+      }
+      expect(result.current.finished).toBe(true)
+      const rows = useLog.getState().entries.filter((e) => e.key.startsWith('objective.log.'))
+      expect(rows).toHaveLength(turns)
+      const scored = rows.filter((e) => e.key !== 'objective.log.ungraded')
+      expect(scored.length).toBeGreaterThan(0)
+      expect(result.current.objectiveScore).toMatchObject({
+        total: scored.length,
+        correct: rows.filter((e) => e.key === 'objective.log.best').length,
+      })
+      expect(rows[0].detail?.some((d) => d.key === 'objective.help.loss')).toBe(true)
+    },
+  )
+
   it('with opponent wins off, the hand plays to the wall instead of ending on a win', async () => {
     const result = await deal({ wall: wall('nowin-seed') }, { ...OPTIONS, opponentWins: false })
     // deliberately the most dangerous tile every turn: with wins off nobody can collect

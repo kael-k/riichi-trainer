@@ -1,3 +1,4 @@
+import type { EfficiencyObjective } from '../analysis/trainerObjectives'
 import type { EvModelName } from '../../core/evModel'
 import { createMatch } from '../../core/match'
 import { NORTH, type RoundOptions } from '../../core/round'
@@ -28,10 +29,9 @@ export interface EfficiencyOptions {
   showOpponentHands: boolean
   /** How long a seat nobody plays holds before its action is committed (`useRound`'s `pace`). */
   pace: number
-  /** Grade plain discards on the EV model's push branch instead of ukeire — Advanced-gated, alpha,
-   *  table-only, alpha. `null`/`undefined` with the
-   *  setting off, which is what makes the mode structurally unreachable from solo: only this
-   *  hook's own page ever builds one. */
+  /** New plain-discard objectives. Omitted for the original grading mode. */
+  objective?: EfficiencyObjective
+  /** Historical table-only push EV with the learner's saved point bands. */
   ev?: { model: EvModelName; bands: EvBands } | null
 }
 
@@ -83,6 +83,7 @@ export function useEfficiencyRound(situation: Situation, options: EfficiencyOpti
     showReads: options.showSeatWaits || options.showOpponentHands,
     pace: options.pace,
     ev: options.ev,
+    objective: options.objective,
   })
   const { table, snapshot } = drill
 

@@ -1,3 +1,4 @@
+import type { EfficiencyObjective } from '../analysis/trainerObjectives'
 import { createMatch } from '../../core/match'
 import { NORTH, type RoundOptions } from '../../core/round'
 import { matchOverrides, type Situation } from '../situation/urlCodec'
@@ -12,6 +13,7 @@ export interface SoloOptions {
   aka: boolean
   /** Three-player rules: 108-tile wall (no 2m-8m), nukidora. Solo is always one seat regardless. */
   sanma: boolean
+  objective?: EfficiencyObjective
 }
 
 /** Drives one solitaire efficiency round on `useEfficiencyDrill` — the table app's own thin hook
@@ -36,7 +38,13 @@ export function useEfficiencySoloRound(situation: Situation, options: SoloOption
     algorithms: ['manual'],
   }
 
-  const drill = useEfficiencyDrill({ situation, players, seatIndex, options: roundOptions })
+  const drill = useEfficiencyDrill({
+    situation,
+    players,
+    seatIndex,
+    options: roundOptions,
+    objective: options.objective,
+  })
 
   return {
     ...drill,

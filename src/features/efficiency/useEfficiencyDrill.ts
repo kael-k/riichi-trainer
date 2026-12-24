@@ -1,3 +1,5 @@
+import { useObjectiveDiscard } from '../analysis/useObjectiveDiscard'
+import type { ObjectiveResult, EfficiencyObjective } from '../analysis/trainerObjectives'
 import { useEffect, useRef, useState } from 'react'
 import type { DiscardEv } from '../../core/ev'
 import { EV_MODELS, type EvModelName } from '../../core/evModel'
@@ -40,10 +42,9 @@ export interface EfficiencyDrillInput {
   /** `useRound`'s pacing beat, in milliseconds. Solo never passes it: one seat, no opponents,
    *  nothing to wait for. */
   pace?: number
-  /** Grade plain discards on the EV model's push branch instead of ukeire — the table app's own
-   *  Advanced setting, alpha. `undefined`/`null`
-   *  for solo (which never passes this at all) and for the table app with the setting off, so EV
-   *  grading is structurally table-only rather than gated by a flag solo also carries. */
+  /** New plain-discard objectives. Omitted for the original grading mode. */
+  objective?: EfficiencyObjective
+  /** Historical table-only push EV with the learner's saved point bands. */
   ev?: { model: EvModelName; bands: EvBands } | null
 }
 
@@ -58,6 +59,8 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
   const log = useLog((s) => s.log)
   const stats = useSessionStats()
 
+  const emptyCounts = () => ({ speed: { correct: 0, total: 0 }, offense: { correct: 0, total: 0 } })
+  const [objectiveCounts, setObjectiveCounts] = useState(emptyCounts)
   const [cumulativeLost, setCumulativeLost] = useState(0)
   const [cumulativeTotal, setCumulativeTotal] = useState(0)
   const [lastResult, setLastResult] = useState<TurnResult | null>(null)
@@ -95,10 +98,20 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
   // discard is reported. `null` whenever `input.ev` is unset (solo, or the table setting off) or
   // the discard belongs to a seat this drill never asked (a replay, or a seat the reader isn't
   // playing through this hook's own `discard`)
+  const selectedObjective = useRef<{ grade: ObjectiveResult; elapsed: number } | undefined>(
+    undefined,
+  )
+  const analysisMs = useRef(0)
   const evRanking = useRef<DiscardEv[] | null>(null)
 
-  function recordChoice(result: TurnResult) {
-    const elapsed = stats.elapsedNow()
+  function recordChoice(result: TurnResult, selectedAt?: number) {
+    const now = stats.elapsedNow()
+    if (selectedAt !== undefined) analysisMs.current += Math.max(0, now - selectedAt)
+    const elapsed = now - analysisMs.current
+    if (result.objective?.status === 'ungraded') {
+      lastChoiceElapsed.current = elapsed
+      return
+    }
     stats.record(result.grade !== 'error', elapsed - lastChoiceElapsed.current, result.ev?.quality)
     lastChoiceElapsed.current = elapsed
     roundActionCount.current++
@@ -125,7 +138,18 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
     setCumulativeLost((n) => n + lostVs(result.yours, result.best))
     setCumulativeTotal((n) => n + result.best.ukeireCount)
     setLastResult(result)
-    recordChoice(result)
+    const g = result.objective
+    if (g && (g.mode === 'offense' || g.mode === 'speed') && g.status !== 'ungraded') {
+      const mode = g.mode
+      setObjectiveCounts((n) => ({
+        ...n,
+        [mode]: {
+          correct: n[mode].correct + Number(g.status === 'best'),
+          total: n[mode].total + 1,
+        },
+      }))
+    }
+    recordChoice(result, result.objective ? selectedObjective.current?.elapsed : undefined)
   }
 
   /** Grades this trainer's own seat and nothing else. Another manual seat's turns still reach
@@ -164,6 +188,15 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
     if (replaying || !analysis) return
     if (event.kind !== 'discard' && event.kind !== 'kita' && event.kind !== 'ankan') return
     if (event.seat !== seatIndex) return
+    // A bot taking over the graded seat did not make a learner's objective choice.
+    // Respect the ordinary tenpai stop, but never substitute a classic grade for its action.
+    if (input.objective && event.kind === 'discard' && !selectedObjective.current) {
+      if (shanten(core.round.players[seatIndex].hand) <= 0) {
+        drillOverLatched.current = true
+        return { stop: true }
+      }
+      return
+    }
 
     const kind = event.kind === 'discard' ? 'discard' : event.kind === 'kita' ? 'kita' : 'kan'
     const tile: ParsedTile =
@@ -181,7 +214,7 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
       actionStats(analysis, kind, tile.id, sanma),
       core.round.turn,
       sanma,
-      input.ev ? 'ev' : 'ukeire',
+      input.ev || input.objective ? 'ev' : 'ukeire',
     )
 
     if (kind !== 'discard') {
@@ -195,7 +228,22 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
     evRanking.current = null
     if (ranking && input.ev) result = applyEvGrade(result, ranking, input.ev.model, input.ev.bands)
 
+    const selected = selectedObjective.current
+    if (selected)
+      result = {
+        ...result,
+        objective: selected.grade,
+        grade:
+          selected.grade.status === 'best'
+            ? 'ok'
+            : selected.grade.status === 'better'
+              ? 'error'
+              : 'warning',
+        missed: undefined,
+        shape: undefined,
+      }
     settle(result, analysis.drawn, tile, situationBefore)
+    selectedObjective.current = undefined
 
     // a per-turn drill ends at the discard that reaches tenpai, leaving 13 tiles so it reads as
     // finished. Only this seat's own tenpai: an AI seat reaching tenpai plays on
@@ -215,6 +263,13 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
     onEvent,
   })
 
+  const objective = useObjectiveDiscard(
+    table.core,
+    input.objective,
+    situation,
+    table.restartCount,
+    table.isCurrentCore,
+  )
   const snapshot = table.snapshot
   const acting = snapshot?.seat ?? seatIndex
   const seatMelds = snapshot?.melds[seatIndex] ?? []
@@ -270,10 +325,13 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
   }
 
   useEffect(() => {
+    setObjectiveCounts(emptyCounts())
     setCumulativeLost(0)
     setCumulativeTotal(0)
     setLastResult(null)
     stats.startClock()
+    selectedObjective.current = undefined
+    analysisMs.current = 0
     lastChoiceElapsed.current = 0
     roundActionCount.current = 0
     pending.current = undefined
@@ -314,6 +372,8 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
 
   return {
     table,
+    judging: objective.busy,
+    objectiveScore: input.objective ? objectiveCounts[input.objective] : undefined,
     snapshot,
     seatIndex,
     callBanner: table.callBanner,
@@ -360,6 +420,14 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
       // and only for this drill's own graded seat: `onEvent`'s `event.seat === seatIndex` gate is
       // what actually decides whether this turn is graded, so pricing any other acting seat here
       // would be wasted work nothing reads
+      if (input.objective && acting === seatIndex && table.core) {
+        const elapsed = stats.elapsedNow()
+        objective.choose(acting, tile, (grade) => {
+          selectedObjective.current = { grade, elapsed }
+          table.discard(tile, fromDrawn, declareRiichi)
+        })
+        return
+      }
       if (input.ev && acting === seatIndex && table.core) {
         evRanking.current = pushRankingOf(table.core, seatIndex, {
           model: EV_MODELS[input.ev.model],

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import type { EfficiencyObjective, DefenseObjective } from '../analysis/trainerObjectives'
 import type { EvModelName } from '../../core/evModel'
 import type { FlushHands, FlushSuit } from '../../core/flush'
 import { FOLD_EV_BANDS, PUSH_EV_BANDS, type EvBands } from '../table/evGrade'
@@ -37,6 +38,7 @@ export interface Settings {
      *  off returns the drill to tiers rather than leaving an invisible mode running. **Alpha**:
      *  alpha; tiers stay the permanent default. */
     evGrading: boolean
+    objective?: 'fold' | DefenseObjective
     /** Which `EvModel` prices the fold branch it grades against. */
     evModel: EvModelName
     /** ε₁/ε₂ per model — kept per-model so switching `evModel` back and forth
@@ -50,6 +52,9 @@ export interface Settings {
      *  `advanced && evGrading` (`useAdvancedSettings.ts`), the same rule folding's own flag
      *  follows. **Alpha.** */
     evGrading: boolean
+    objective?: 'push' | EfficiencyObjective
+    /** The solo route never had push EV. Keep its opt-in separate. */
+    soloObjective?: 'classic' | EfficiencyObjective
     /** Which `EvModel` prices the push branch it grades against. */
     evModel: EvModelName
     /** ε₁/ε₂ per model — kept per-model for the same reason folding's own
@@ -271,12 +276,24 @@ export const useSettings = create<SettingsState>()(
           folding: {
             ...current.folding,
             ...p.folding,
+            objective:
+              p.folding?.objective === 'risk' || p.folding?.objective === 'loss'
+                ? p.folding.objective
+                : 'fold',
             evModel: 'houou',
             evBands: { ...current.folding.evBands, ...p.folding?.evBands },
           },
           efficiency: {
             ...current.efficiency,
             ...p.efficiency,
+            objective:
+              p.efficiency?.objective === 'speed' || p.efficiency?.objective === 'offense'
+                ? p.efficiency.objective
+                : 'push',
+            soloObjective:
+              p.efficiency?.soloObjective === 'speed' || p.efficiency?.soloObjective === 'offense'
+                ? p.efficiency.soloObjective
+                : 'classic',
             evModel: 'houou',
             evBands: { ...current.efficiency.evBands, ...p.efficiency?.evBands },
           },
