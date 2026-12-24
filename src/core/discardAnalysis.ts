@@ -16,6 +16,7 @@ import {
   type InitialDiscardScenario,
 } from './offenseScenario'
 import { discardOutlooks, handOutlook, type Outlook, type OutlookOptions } from './probability'
+import { tenpaiSpeed } from './tenpaiSpeed'
 import { shanten } from './shanten'
 import { doraFromIndicator, inTileSet, type ParsedTile, type TileId } from './tiles'
 import { totalRemaining, ukeire, type UkeireTile } from './ukeire'
@@ -113,6 +114,8 @@ export interface DiscardEvidence {
   shanten: number
   ukeire: UkeireTile[]
   ukeireCount: number
+  /** Speed-first advance-only projection, independent of score-oriented offense. */
+  speed: { ownDraws: number; tenpai: number }
   offense: OffensiveEvidence
   opponents: OpponentDefenseEvidence[]
   defense: AggregateDefenseEvidence
@@ -234,10 +237,21 @@ export function analyzeDiscards(view: SeatView): DiscardAnalysis {
   const geometry = new Map(
     assessDiscards(hand, threats, seen, view.sanma).map((entry) => [entry.tile, entry.against]),
   )
+  const speedDraws = Math.min(2, draws)
+  const pool = seen.reduce(
+    (n, count, id) => n + (inTileSet(id, view.sanma) ? Math.max(0, 4 - count) : 0),
+    0,
+  )
+  const speedByKind = new Map<TileId, number>()
   for (const { tile, equivalentCopies } of variants) {
     hand.counts[tile.id]--
     const improving = ukeire(hand, seen, view.sanma)
     const distance = shanten(hand)
+    const width = totalRemaining(improving)
+    const speed =
+      speedByKind.get(tile.id) ??
+      tenpaiSpeed(hand, seen, view.sanma, speedDraws, distance, width, pool)
+    speedByKind.set(tile.id, speed)
     let outlook = outlooks.get(tile.id)
     if (!view.riichi && tile.red && hand.counts[tile.id] > 0) {
       outlook = handOutlook(hand, seen, view.sanma, draws, {
@@ -392,6 +406,7 @@ export function analyzeDiscards(view: SeatView): DiscardAnalysis {
           : provisional(evaluated.reduce((sum, row) => sum + row.immediateExpectedLoss.value!, 0))
         : unknown()
     result.candidates.push({
+      speed: { ownDraws: speedDraws, tenpai: speed },
       tile,
       equivalentCopies,
       winningTileBonusHan: Number(tile.red) + displayedDora.filter((id) => id === tile.id).length,

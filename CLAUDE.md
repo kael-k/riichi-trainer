@@ -395,7 +395,8 @@ What the models compute and why is the docs site. What breaks quietly:
 - **`discardAnalysisSnapshotOf` captures public evidence; `requestDiscardAnalysis` computes it in
   a dedicated worker on demand.** A snapshot belongs to a pre-discard decision, not the next board.
   Do not pass a live round or wall to the worker, and do not turn its exhaustive candidates into
-  a live bot shortlist. Unknown estimates are null, not safety. See
+  a live bot shortlist. Trainer objectives are opt-in: keep ordinal tiers and shanten/ukeire as
+  the defaults, and distinguish immediate ron/loss against the declared threats from full-hand EV. Unknown estimates are null, not safety. See
   [the evidence contract](docs/model/discard-analysis.md).
 - **`rankDiscards` needs the hand mid-turn and throws otherwise.** `Algorithm.riichi` is asked
   _after_ the discard, so its view holds thirteen tiles and ranking from it would leave a

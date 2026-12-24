@@ -278,7 +278,7 @@
     "nukiPile": "Nuki",
     "kanPile": "Kan",
     "settings": {
-      "evGrading": "Valuta su EV invece che sulla ukeire"
+      "evGrading": "Valuta con il modello euristico invece che con l’ukeire"
     }
   },
   "discardFeedback": {
@@ -568,7 +568,7 @@
       "opponentWins": "Gli avversari possono vincere",
       "feedbackAtEnd": "Mostra le risposte solo a fine mano",
       "threats": "Riichi contro cui difendersi",
-      "evGrading": "Valuta su EV invece che sui livelli"
+      "evGrading": "Valuta con il modello euristico invece che con i livelli"
     }
   },
   "match": {
@@ -765,5 +765,45 @@
     "model": "Modello EV",
     "near": "Corretto entro (punti)",
     "wrong": "Sbagliato oltre (punti)"
+  },
+  "objective": {
+    "label": "Obiettivo della valutazione",
+    "judging": "Valutazione dello scarto…",
+    "score": "Scelte migliori: {{correct}}/{{total}}",
+    "bestTiles": "Scarti migliori consentiti",
+    "name": {
+      "classic": "Classico: shanten e ukeire",
+      "push": "EV di attacco (precedente)",
+      "fold": "EV difensivo sull’intera mano",
+      "speed": "Rapidità nel raggiungere il tenpai",
+      "offense": "Punti attesi in attacco",
+      "risk": "Minimo rischio immediato di deal-in",
+      "loss": "Minima perdita immediata attesa"
+    },
+    "help": {
+      "classic": "Valutazione originale su shanten e ukeire, con suggerimenti sulla forma.",
+      "push": "EV di attacco precedente, incluso il contesto del tavolo. Le soglie in punti restano invariate.",
+      "fold": "L’EV difensivo precedente include il rischio futuro e il pagamento noten. Le soglie in punti restano invariate.",
+      "speed": "Minimizza lo shanten, poi massimizza l’ukeire disponibile. A parità, preferisci la probabilità maggiore di tenpai entro le prossime due pescate proprie disponibili; il modello conserva solo le pescate che fanno avanzare la mano.",
+      "offense": "Massimizza i punti lordi attesi da tsumo nelle pescate proprie rimanenti, considerando solo gli avanzamenti. Non è un EV netto di attacco/difesa. Se manca una stima, il turno può restare senza voto.",
+      "risk": "Minimizza la probabilità stimata di subire ron da almeno un avversario in riichi con questo scarto. Gli altri giocatori sono esclusi dal confronto, non necessariamente sicuri.",
+      "loss": "Minimizza i punti attesi persi con questo scarto contro gli avversari in riichi, combinando probabilità e costo. Gli altri giocatori e i turni futuri non rientrano nella stima."
+    },
+    "verdict": {
+      "best": "Ottimo per questo obiettivo",
+      "better": "C’era uno scarto migliore",
+      "ungraded": "Senza voto: dati insufficienti"
+    },
+    "log": {
+      "best": "Turno {{turn}}: {{tile}} era tra gli scarti migliori per l’obiettivo scelto.",
+      "better": "Turno {{turn}}: per questo obiettivo c’era uno scarto migliore di {{tile}}.",
+      "ungraded": "Turno {{turn}}: nessun voto per {{tile}}; la stima non consente il confronto."
+    },
+    "metric": {
+      "speed": "Il tuo scarto: {{shanten}} shanten, {{ukeire}} copie utili, {{yours}}% di tenpai entro {{draws}} pescate proprie. Migliore: {{bestShanten}} shanten, {{bestUkeire}} copie, {{best}}%.",
+      "offense": "Punti attesi da tsumo entro {{draws}} pescate proprie: {{yours}} per lo scarto scelto, {{best}} per il migliore.",
+      "risk": "Rischio immediato stimato di ron contro {{threats}} avversari in riichi: {{yours}}% per il tuo scarto, {{best}}% per il migliore.",
+      "loss": "Punti attesi persi subito contro {{threats}} avversari in riichi: {{yours}} per il tuo scarto, {{best}} per il migliore."
+    }
   }
 }

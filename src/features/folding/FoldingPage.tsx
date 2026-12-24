@@ -1,3 +1,4 @@
+import { ObjectivePicker } from '../analysis/ObjectivePicker'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alpha } from '../../components/Alpha'
@@ -205,44 +206,53 @@ export function FoldingPage() {
                   {t('seats.evSanmaProvisional')}
                 </p>
               )}
-              <SettingRow label={t('evGrading.near')}>
-                <input
-                  type="number"
-                  min={0}
-                  value={settings.evBands[settings.evModel].near}
-                  onChange={(e) =>
-                    update('folding', {
-                      evBands: {
-                        ...settings.evBands,
-                        [settings.evModel]: {
-                          ...settings.evBands[settings.evModel],
-                          near: Number(e.target.value),
-                        },
-                      },
-                    })
-                  }
-                  className="min-h-11 w-24 rounded border border-neutral-300 px-2 dark:border-neutral-700 dark:bg-neutral-900"
-                />
-              </SettingRow>
-              <SettingRow label={t('evGrading.wrong')}>
-                <input
-                  type="number"
-                  min={0}
-                  value={settings.evBands[settings.evModel].wrong}
-                  onChange={(e) =>
-                    update('folding', {
-                      evBands: {
-                        ...settings.evBands,
-                        [settings.evModel]: {
-                          ...settings.evBands[settings.evModel],
-                          wrong: Number(e.target.value),
-                        },
-                      },
-                    })
-                  }
-                  className="min-h-11 w-24 rounded border border-neutral-300 px-2 dark:border-neutral-700 dark:bg-neutral-900"
-                />
-              </SettingRow>
+              <ObjectivePicker
+                choices={['fold', 'risk', 'loss'] as const}
+                value={settings.objective ?? 'fold'}
+                change={(objective) => update('folding', { objective })}
+              />
+              {(!settings.objective || settings.objective === 'fold') && (
+                <>
+                  <SettingRow label={t('evGrading.near')}>
+                    <input
+                      type="number"
+                      min={0}
+                      value={settings.evBands[settings.evModel].near}
+                      onChange={(e) =>
+                        update('folding', {
+                          evBands: {
+                            ...settings.evBands,
+                            [settings.evModel]: {
+                              ...settings.evBands[settings.evModel],
+                              near: Number(e.target.value),
+                            },
+                          },
+                        })
+                      }
+                      className="min-h-11 w-24 rounded border border-neutral-300 px-2 dark:border-neutral-700 dark:bg-neutral-900"
+                    />
+                  </SettingRow>
+                  <SettingRow label={t('evGrading.wrong')}>
+                    <input
+                      type="number"
+                      min={0}
+                      value={settings.evBands[settings.evModel].wrong}
+                      onChange={(e) =>
+                        update('folding', {
+                          evBands: {
+                            ...settings.evBands,
+                            [settings.evModel]: {
+                              ...settings.evBands[settings.evModel],
+                              wrong: Number(e.target.value),
+                            },
+                          },
+                        })
+                      }
+                      className="min-h-11 w-24 rounded border border-neutral-300 px-2 dark:border-neutral-700 dark:bg-neutral-900"
+                    />
+                  </SettingRow>
+                </>
+              )}
             </>
           )}
         </>
@@ -355,16 +365,19 @@ export function FoldingPage() {
   // how the session is going — passed to BoardStage's `status`, which floats it as a HUD over the board
   const scoreLines = (
     <>
+      {round.judging && <span role="status">{t('objective.judging')}</span>}
       {/* the running score says "that last one was wrong" as loudly as the panel does, so it
           waits with it — the clock is not an answer and keeps running either way */}
       {!answersHeld && (
         <>
           <span>
-            {t('folding.score', { correct: round.correctCount, total: round.totalCount })}
+            {round.objectiveScore
+              ? t('objective.score', round.objectiveScore)
+              : t('folding.score', { correct: round.correctCount, total: round.totalCount })}
           </span>
           {/* safest-or-not is pass/fail; this says how close the rest were, measured against
               the most dangerous tile each hand actually held */}
-          {round.totalCount > 0 && (
+          {!round.objectiveScore && round.totalCount > 0 && (
             <span>{t('folding.accuracy', { percent: Math.round(round.accuracy * 100) })}</span>
           )}
         </>
@@ -444,7 +457,7 @@ export function FoldingPage() {
             concealed={bottomConcealed}
             melds={round.melds[perspective]}
             nuki={round.nuki[perspective]}
-            onTileClick={canAct ? (i) => round.discard(i) : undefined}
+            onTileClick={canAct && !round.judging ? (i) => round.discard(i) : undefined}
             lockedToDrawn={round.riichi[round.acting]}
           />
         </div>
@@ -457,7 +470,11 @@ export function FoldingPage() {
         round.lastResult && (
           <Verdict
             severity={foldingVerdictSeverity(round.lastResult)}
-            text={t(FOLDING_VERDICT_TEXT_KEY[foldingVerdictSeverity(round.lastResult)])}
+            text={t(
+              round.lastResult.objective
+                ? 'objective.verdict.' + round.lastResult.objective.status
+                : FOLDING_VERDICT_TEXT_KEY[foldingVerdictSeverity(round.lastResult)],
+            )}
           />
         )
       }
@@ -475,10 +492,12 @@ export function FoldingPage() {
                 })}
               </p>
               <p className="text-sm text-neutral-600 dark:text-neutral-400">
-                {t('folding.sessionLine', {
-                  correct: round.correctCount,
-                  total: round.totalCount,
-                })}
+                {round.objectiveScore
+                  ? t('objective.score', round.objectiveScore)
+                  : t('folding.sessionLine', {
+                      correct: round.correctCount,
+                      total: round.totalCount,
+                    })}
               </p>
               <p className="text-sm text-neutral-600 dark:text-neutral-400">
                 {t('folding.avgTime', { time: formatElapsedMs(round.roundAverageTime) })}
@@ -489,9 +508,10 @@ export function FoldingPage() {
             ))}
             {/* the whole point of grading on public information: a safest-tier pick that
                     landed in the wait was still the right call */}
-            {round.end.threats.some((threat) => threat.hits.length > 0) && (
-              <p className="text-sm text-neutral-500">{t('folding.hindsight')}</p>
-            )}
+            {!round.objectiveScore &&
+              round.end.threats.some((threat) => threat.hits.length > 0) && (
+                <p className="text-sm text-neutral-500">{t('folding.hindsight')}</p>
+              )}
             <button
               type="button"
               onClick={nextHand}

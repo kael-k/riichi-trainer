@@ -1,3 +1,5 @@
+import { useObjectiveDiscard } from '../analysis/useObjectiveDiscard'
+import { objectiveLog, type ObjectiveResult } from '../analysis/trainerObjectives'
 import { useEffect, useRef, useState } from 'react'
 import { decodeLog, encodeLog } from '../../core/actionLog'
 import { dangerScore, type TileDanger } from '../../core/danger'
@@ -99,6 +101,7 @@ export interface FoldingUrl {
 }
 
 export interface TurnResult {
+  objective?: ObjectiveResult
   turn: number
   yours: TileDanger
   /** Every tile tied for safest (rank 0) — ties are genuinely equivalent choices. */
@@ -122,6 +125,7 @@ export interface TurnResult {
  *  already averages — red for the bottom half (a real mistake), yellow above it (a tile that
  *  tied a worse tier than the safest but was still a defensible push away from the worst option). */
 export function foldingVerdictSeverity(result: TurnResult): VerdictSeverity {
+  if (result.objective?.status === 'ungraded') return 'warning'
   if (result.correct) return 'ok'
   return result.quality < 0.5 ? 'error' : 'warning'
 }
@@ -582,6 +586,21 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
   // `foldRankingOf` refuses anything else — and read (then cleared) by `onEvent` once the same
   // discard is reported. Alpha: `null` whenever EV grading is off, or the
   // discard belongs to a seat this hook never asked (a replay, or a seat the reader isn't playing)
+  const [objectiveScores, setObjectiveScores] = useState({
+    risk: { correct: 0, total: 0, time: 0 },
+    loss: { correct: 0, total: 0, time: 0 },
+  })
+  const hasLog = useLog((s) => s.entries.length > 0)
+  useEffect(() => {
+    if (!hasLog)
+      setObjectiveScores({
+        risk: { correct: 0, total: 0, time: 0 },
+        loss: { correct: 0, total: 0, time: 0 },
+      })
+  }, [hasLog])
+  const selectedObjective = useRef<{ grade: ObjectiveResult; elapsed: number } | undefined>(
+    undefined,
+  )
   const evRanking = useRef<DiscardEv[] | null>(null)
 
   // `options.seats` is read below only as the *initial* algorithm seed for a freshly generated
@@ -594,6 +613,7 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
     setSearching(true)
     setLastResult(null)
     setResults([])
+    selectedObjective.current = undefined
     // a hand left behind (rewind, new deal) takes its held rows with it: they belong to a board
     // nobody is looking at any more
     held.current = []
@@ -655,6 +675,12 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
       return
     }
     if (event.kind !== 'discard' || event.seat !== seatIndex || !analysis) return
+    if (
+      options.evGrading &&
+      (options.objective === 'risk' || options.objective === 'loss') &&
+      !selectedObjective.current
+    )
+      return
 
     const situationBefore = encodeFoldingUrl(
       round.wall,
@@ -665,7 +691,9 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
     const ranked = analysis.danger
     const yours = ranked.find((entry) => entry.tile === tile.id)!
     const safest = ranked.filter((entry) => entry.rank === 0)
-    const elapsed = stats.elapsedNow()
+    const selected = selectedObjective.current
+    selectedObjective.current = undefined
+    const elapsed = selected?.elapsed ?? stats.elapsedNow()
 
     // set by `discard()` just before this turn's tile left the fourteen — `null` under tier
     // grading (the permanent default), for a replayed/non-reader turn, or with EV grading off
@@ -676,7 +704,10 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
     let quality: number
     let evDetail: LogDetail | undefined
     let ev: TurnResult['ev']
-    if (ranking) {
+    if (selected) {
+      correct = selected.grade.status === 'best'
+      quality = correct ? 1 : 0
+    } else if (ranking) {
       const model = options.evModel
       const bands = options.evBands[model]
       const grade = gradeEv(ranking, tile.id, bands)
@@ -692,30 +723,56 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
       const worst = Math.max(...ranked.map(dangerScore))
       quality = worst > 0 ? (worst - dangerScore(yours)) / worst : 1
     }
-    const result: TurnResult = { turn: core.round.turn, yours, safest, correct, quality, ev }
+    const result: TurnResult = {
+      turn: core.round.turn,
+      yours,
+      safest,
+      correct,
+      quality,
+      ev,
+      objective: selected?.grade,
+    }
 
-    writeLog({
-      key: 'log.folding.discard',
-      params: {
-        turn: core.round.turn,
-        tile: tileCode(tile.id, tile.red),
-        tier: yours.tier,
-        best: tileCode(safest[0].tile),
-        bestTier: safest[0].tier,
-        correct,
-      },
-      situation: situationBefore,
-      severity: foldingVerdictSeverity(result),
-      // EV decides the verdict in this mode; the tier lines stay underneath as the human-readable
-      // why — evidence, not a second grading
-      detail: [
-        ...(evDetail ? [evDetail, { key: 'log.detail.evLegend' }] : []),
-        ...foldingDetail(result, riichiSeats(core.round)),
-      ],
-    })
-    stats.record(correct, elapsed, quality)
-    roundActionCount.current++
-    roundTotalMs.current += elapsed
+    if (selected)
+      writeLog({
+        ...objectiveLog(selected.grade, core.round.turn, tile),
+        situation: situationBefore,
+      })
+    else
+      writeLog({
+        key: 'log.folding.discard',
+        params: {
+          turn: core.round.turn,
+          tile: tileCode(tile.id, tile.red),
+          tier: yours.tier,
+          best: tileCode(safest[0].tile),
+          bestTier: safest[0].tier,
+          correct,
+        },
+        situation: situationBefore,
+        severity: foldingVerdictSeverity(result),
+        // EV decides the verdict in this mode; the tier lines stay underneath as the human-readable
+        // why — evidence, not a second grading
+        detail: [
+          ...(evDetail ? [evDetail, { key: 'log.detail.evLegend' }] : []),
+          ...foldingDetail(result, riichiSeats(core.round)),
+        ],
+      })
+    if (selected?.grade.status !== 'ungraded') {
+      const objective = selected?.grade.mode
+      if (objective === 'risk' || objective === 'loss') {
+        setObjectiveScores((n) => ({
+          ...n,
+          [objective]: {
+            correct: n[objective].correct + Number(correct),
+            total: n[objective].total + 1,
+            time: n[objective].time + elapsed,
+          },
+        }))
+      } else stats.record(correct, elapsed, quality)
+      roundActionCount.current++
+      roundTotalMs.current += elapsed
+    }
 
     const end = endOf(core.round, seatIndex, options.sanma, core.options.wins)
     if (end?.kind === 'dealIn') {
@@ -757,6 +814,11 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
     onEvent,
   })
 
+  const mode =
+    options.evGrading && (options.objective === 'risk' || options.objective === 'loss')
+      ? options.objective
+      : undefined
+  const objective = useObjectiveDiscard(table.core, mode, urlData, handIndex, table.isCurrentCore)
   const snapshot = round ? table.snapshot : undefined
   const live = round ? table.core : undefined
   const match = live?.round
@@ -854,6 +916,8 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
     /** Every graded turn of this hand, oldest first — what the end-of-hand review reads when
      *  feedback is held back until then. */
     results,
+    judging: objective.busy,
+    objectiveScore: mode ? objectiveScores[mode] : undefined,
     finished,
     end,
     loading,
@@ -874,7 +938,9 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
     running: !!snapshot && !finished && !loading && !stats.paused,
     correctCount: stats.correctCount,
     totalCount: stats.totalCount,
-    averageTime: stats.averageTime,
+    averageTime: mode
+      ? objectiveScores[mode].time / Math.max(1, objectiveScores[mode].total)
+      : stats.averageTime,
     /** Mean time per graded discard in *this* hand alone, ms — what the end-of-hand panel shows,
      *  as opposed to `averageTime`'s running session mean. */
     roundAverageTime:
@@ -894,6 +960,14 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
       // and only for the drill's own graded seat: onEvent's own `event.seat === seatIndex` gate is
       // what actually decides whether this turn is graded at all, so pricing any other acting seat
       // here would be wasted work nothing reads
+      if (mode && acting === seatIndex && table.core) {
+        const elapsed = stats.elapsedNow()
+        objective.choose(acting, tile, (grade) => {
+          selectedObjective.current = { grade, elapsed }
+          table.discard(tile, fromDrawn, declareRiichi)
+        })
+        return
+      }
       if (options.evGrading && acting === seatIndex && table.core) {
         evRanking.current = foldRankingOf(table.core, seatIndex, {
           model: EV_MODELS[options.evModel],
