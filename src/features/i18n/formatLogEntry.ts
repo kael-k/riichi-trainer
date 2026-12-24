@@ -427,6 +427,7 @@ export function formatStatsLines(
               fold: value(comparison.fold),
             }),
           )
+        if (comparison?.pushRoute === 'ordinary') facts.push(t('log.stats.policyOrdinaryRoute'))
         if (comparison?.riichiOpportunity !== undefined)
           facts.push(
             t('log.stats.riichiOpportunity', { value: value(comparison.riichiOpportunity) }),

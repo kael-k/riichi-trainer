@@ -45,6 +45,8 @@ export interface Outlook {
   winAtLeast?: number[]
   /** False when the collapsed chain ran instead of the DP — see `OutlookOptions.maxShanten`. */
   exact: boolean
+  /** A collapsed continuation dedicated to the ordinary four-meld route. */
+  route?: 'ordinary'
 }
 
 /** Everything the leaf scorer needs to price a completed hand. Without it the DP still ranks by

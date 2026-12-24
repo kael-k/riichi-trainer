@@ -68,7 +68,7 @@ backtracking.
 
 ## The cheap path
 
-The Heuristic seat normally screens for fast and safe **kinds**, then prices a shortlist and compares the best push with folding. The safe branch of the shortlist is meaningful only with a priced threat. The [post-discard worker](./discard-analysis.md) instead enumerates **all legal physical variants**, including red versus ordinary fives, for one captured decision. An inspector or legacy exhaustive points what-if is not an oracle for the bot's move.
+The Heuristic seat normally screens for fast and safe **kinds**, then prices a shortlist and compares the best push with folding. Deep closed yonma roots where seven pairs competes may also shortlist and price a separate [ordinary route](./heuristic-closed-routes.md). The safe branch of the shortlist is meaningful only with a priced threat. The [post-discard worker](./discard-analysis.md) instead enumerates **all legal physical variants**, including red versus ordinary fives, for one captured decision. An inspector or legacy exhaustive points what-if is not an oracle for the bot's move.
 
 ## Sanma
 

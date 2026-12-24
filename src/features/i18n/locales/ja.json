@@ -592,6 +592,7 @@
       "policyPush": "押し：打 {{tile}}",
       "policyFold": "オリ：打 {{tile}}",
       "riichiOpportunity": "今すぐリーチする利点（見送りとの比較）：{{value}}",
+      "policyOrdinaryRoute": "最善の押しは一般形を目指す",
       "policyPushVsFold": "候補内の最善の押し {{push}} ／ オリ {{fold}}",
       "policyKan": "打牌の前に {{tile}} をカン",
       "policyKita": "打牌の前に北を抜く",

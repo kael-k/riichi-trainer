@@ -1,5 +1,6 @@
 import type { SeatView } from './algorithm'
 import { akaBit, knownAka, unseenFiveMask } from './aka'
+import { competingClosedRoutes, ordinaryRouteOutlook } from './closedRoutes'
 import { assessDiscards, type ThreatDanger, type ThreatView } from './danger'
 import type { DealInTerm } from './dealIn'
 import {
@@ -15,9 +16,15 @@ import {
   readyDrawDistribution,
   type InitialDiscardScenario,
 } from './offenseScenario'
-import { discardOutlooks, handOutlook, type Outlook, type OutlookOptions } from './probability'
+import {
+  DEFAULT_EXACT_MAX_SHANTEN,
+  discardOutlooks,
+  handOutlook,
+  type Outlook,
+  type OutlookOptions,
+} from './probability'
 import { tenpaiSpeed } from './tenpaiSpeed'
-import { shanten } from './shanten'
+import { shanten, standardShanten } from './shanten'
 import { doraFromIndicator, inTileSet, type ParsedTile, type TileId } from './tiles'
 import { totalRemaining, ukeire, type UkeireTile } from './ukeire'
 
@@ -45,6 +52,13 @@ export interface OffensiveEvidence {
   /** Conditional-model treatment of the immediate competing event; not a
    * calibrated round-winning probability or joint forecast. */
   initialDiscardScenario: InitialDiscardScenario
+  /** Independent ordinary-hand-only continuation. Its probabilities are not
+   * added to the minimum-shanten estimate; no winning leaf is priced. */
+  ordinaryAlternative?: {
+    shanten: number
+    tenpaiByHorizon: EvidenceNumber
+    selfDrawWinByHorizon: EvidenceNumber
+  }
 }
 
 export interface OpponentDefenseEvidence {
@@ -243,6 +257,9 @@ export function analyzeDiscards(view: SeatView): DiscardAnalysis {
     0,
   )
   const speedByKind = new Map<TileId, number>()
+  const ordinaryByKind = new Map<TileId, NonNullable<OffensiveEvidence['ordinaryAlternative']>>()
+  const routeCompetition =
+    !view.riichi && competingClosedRoutes(hand, view.sanma, draws, DEFAULT_EXACT_MAX_SHANTEN)
   for (const { tile, equivalentCopies } of variants) {
     hand.counts[tile.id]--
     const improving = ukeire(hand, seen, view.sanma)
@@ -257,6 +274,14 @@ export function analyzeDiscards(view: SeatView): DiscardAnalysis {
       outlook = handOutlook(hand, seen, view.sanma, draws, {
         ...opts,
         scoring: { ...opts.scoring!, knownAka: aka & ~akaBit(tile.id) },
+      })
+    }
+    if (routeCompetition && !ordinaryByKind.has(tile.id)) {
+      const ordinary = ordinaryRouteOutlook(hand, seen, draws)
+      ordinaryByKind.set(tile.id, {
+        shanten: standardShanten(hand),
+        tenpaiByHorizon: derived(ordinary.soloTenpai),
+        selfDrawWinByHorizon: derived(ordinary.soloWin),
       })
     }
     hand.counts[tile.id]++
@@ -413,24 +438,29 @@ export function analyzeDiscards(view: SeatView): DiscardAnalysis {
       shanten: distance,
       ukeire: improving,
       ukeireCount: totalRemaining(improving),
-      offense: offense(
-        outlook,
-        draws,
-        initialDiscardScenario({
-          scope:
-            scope === 'all-opponents'
-              ? 'all-opponents-modeled'
-              : scope === 'partial'
-                ? 'priced-opponents-only'
-                : 'unavailable',
+      offense: {
+        ...offense(
+          outlook,
           draws,
-          dealIn: union.value,
-          soloWin: outlook?.soloWin ?? null,
-          soloGain: outlook?.score ?? null,
-          soloExact: outlook?.exact ?? false,
-          ready: distance === 0 ? readyDrawDistribution(view, tile, improving, draws) : null,
-        }),
-      ),
+          initialDiscardScenario({
+            scope:
+              scope === 'all-opponents'
+                ? 'all-opponents-modeled'
+                : scope === 'partial'
+                  ? 'priced-opponents-only'
+                  : 'unavailable',
+            draws,
+            dealIn: union.value,
+            soloWin: outlook?.soloWin ?? null,
+            soloGain: outlook?.score ?? null,
+            soloExact: outlook?.exact ?? false,
+            ready: distance === 0 ? readyDrawDistribution(view, tile, improving, draws) : null,
+          }),
+        ),
+        ...(ordinaryByKind.has(tile.id)
+          ? { ordinaryAlternative: ordinaryByKind.get(tile.id)! }
+          : {}),
+      },
       opponents,
       defense: {
         scope,
