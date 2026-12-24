@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { analyzeDiscardSnapshot, captureDiscardAnalysis } from './discardAnalysis'
+import {
+  analyzeDiscardSnapshot,
+  captureDiscardAnalysis,
+  type DiscardAnalysisSnapshot,
+} from './discardAnalysis'
 import { beginTurn, createRound, seatView, type RoundOptions } from './round'
 import { createMatch } from './match'
 import { handFromTenhou } from './hand'
@@ -44,18 +48,37 @@ describe.runIf(process.env.DISCARD_ANALYSIS_BENCH)('complete discard analysis CP
         state.liveWall.length = players * 8
         jobs.push(captureDiscardAnalysis(seatView(state, options, 0)))
       }
-      for (const job of jobs) analyzeDiscardSnapshot(job)
-      const times = jobs
-        .map((job) => {
-          const started = performance.now()
-          expect(analyzeDiscardSnapshot(job).candidates.length).toBeGreaterThan(0)
-          return performance.now() - started
-        })
-        .sort((a, b) => a - b)
-      const p = (fraction: number) => times[Math.ceil(times.length * fraction) - 1].toFixed(1)
-      console.log(
-        `${sanma ? 'sanma' : 'yonma'} n=${times.length}, CPU p50=${p(0.5)}ms p95=${p(0.95)}ms`,
-      )
+      // Also price the complete candidate list with every opposing seat in
+      // a declared-riichi state. Same public inventory, no hidden hands accessed.
+      const threatened = jobs.slice(-4).map((job) => ({
+        ...job,
+        view: {
+          ...job.view,
+          turn: 12,
+          threats: job.view.players.flatMap((_, seat) =>
+            seat === job.view.seat ? [] : [{ seat, discards: [], passed: [], riichiTurn: 6 }],
+          ),
+          players: job.view.players.map((p, seat) => ({ ...p, riichi: seat !== job.view.seat })),
+        },
+      }))
+      for (const job of [...jobs, ...threatened]) analyzeDiscardSnapshot(job)
+      const measure = (jobs: DiscardAnalysisSnapshot[]) =>
+        jobs
+          .map((job) => {
+            const started = performance.now()
+            expect(analyzeDiscardSnapshot(job).candidates.length).toBeGreaterThan(0)
+            return performance.now() - started
+          })
+          .sort((a, b) => a - b)
+      for (const [label, times] of [
+        ['ordinary', measure(jobs)],
+        ['all threats', measure(threatened)],
+      ] as const) {
+        const p = (fraction: number) => times[Math.ceil(times.length * fraction) - 1].toFixed(1)
+        console.log(
+          `${sanma ? 'sanma' : 'yonma'} ${label} n=${times.length}, CPU p50=${p(0.5)}ms p95=${p(0.95)}ms`,
+        )
+      }
     }
   }, 30_000)
 })

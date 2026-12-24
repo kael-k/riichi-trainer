@@ -77,6 +77,11 @@ export interface SeatView {
     readonly melds: readonly Meld[]
     readonly riichi: boolean
     readonly nuki: number
+    /** Public declaration context. Legacy/synthetic views may omit it. */
+    readonly doubleRiichi?: boolean
+    readonly ippatsu?: boolean
+    /** Null means the public call chronology establishes no liability. */
+    readonly paoLiability?: import('./pao').PaoLiability | null
   }[]
 
   /** Full public discard history, including tiles later claimed into melds. */

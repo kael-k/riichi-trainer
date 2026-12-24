@@ -242,7 +242,7 @@ describe('discard analysis contract', () => {
     expect(row.defense.scope).toBe('unavailable')
   })
 
-  it('counts visible indicator multiplicity and the physical red winning tile without fabricating payout premiums', () => {
+  it('conditions physical red winning-tile severity and preserves the old baseline separately', () => {
     const { view } = snapshot()
     const doraIndicators = parseTenhou('44p')
     const seen = view.seen.slice()
@@ -250,8 +250,15 @@ describe('discard analysis contract', () => {
     const analyzed = analyzeDiscards(withThreats({ ...view, doraIndicators, seen }, 1))
     const fives = analyzed.candidates.filter((row) => row.tile.id === tileId('5p'))
     expect(fives.map((row) => row.winningTileBonusHan)).toEqual([2, 3])
-    expect(fives[0].opponents[0].conditionalPointsLost).toEqual(
-      fives[1].opponents[0].conditionalPointsLost,
+    expect(fives[0].opponents[0].threatAveragePointsLost).toEqual(
+      fives[1].opponents[0].threatAveragePointsLost,
+    )
+    expect(fives[0].opponents[0].payoutBasis).toBe('candidate-conditioned-completions')
+    expect(fives[1].opponents[0].conditionalPointsLost.value!).toBeGreaterThan(
+      fives[0].opponents[0].conditionalPointsLost.value!,
+    )
+    expect(fives[0].opponents[0].modeledLegalRonRisk).toEqual(
+      fives[1].opponents[0].modeledLegalRonRisk,
     )
   })
 
@@ -293,10 +300,26 @@ describe('discard analysis contract', () => {
     const opponent = row.opponents[0]
     expect(opponent.yakuEvidence).toBe('unconfirmed')
     expect(opponent.riskBasis).toBe('sanma-provisional-shape-prior')
-    expect(opponent.payoutBasis).toBe('sanma-provisional-threat-average')
+    // The rare legal completions in this synthetic open case can have sparse support.
+    expect(opponent.completionScenario).not.toBeNull()
+    expect(opponent.threatAveragePointsLost.value).not.toBeNull()
+    if (opponent.completionScenario!.meanPoints === null)
+      expect(opponent.payoutBasis).toBe('sanma-provisional-threat-average')
+    else expect(opponent.payoutBasis).toBe('candidate-conditioned-completions')
     expect(opponent.ronRiskIfTenpai.value! * opponent.readiness.value!).toBeCloseTo(
       opponent.rawRonRisk.value!,
     )
+  })
+
+  it('conditional threat pricing is invariant to the actual hidden hand and ura stack', () => {
+    const { state, options } = snapshot()
+    state.players[1].riichiAt = 1
+    const before = analyzeDiscards(seatView(state, options, 0))
+    expect(before.candidates.some((row) => row.opponents[0].completionScenario !== null)).toBe(true)
+    state.players[1].hand = handFromTenhou('1112223334445p')
+    state.players[1].concealed = parseTenhou('1112223334445p')
+    state.uraStack = parseTenhou('44p')
+    expect(analyzeDiscards(seatView(state, options, 0))).toEqual(before)
   })
 
   it('does not read hidden round state or return references into the public snapshot', () => {

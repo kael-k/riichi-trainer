@@ -2,9 +2,19 @@ import type { SeatView } from './algorithm'
 import { akaBit, knownAka, unseenFiveMask } from './aka'
 import { assessDiscards, type ThreatDanger, type ThreatView } from './danger'
 import type { DealInTerm } from './dealIn'
+import {
+  conditionalDiscardLoss,
+  priorityRonShares,
+  type ConditionalLossScenario,
+} from './discardLoss'
 import { heuristicDefenseEvidence } from './ev'
 import { tileCount, type Hand } from './hand'
 import type { HououOpenContext } from './hououThreat'
+import {
+  initialDiscardScenario,
+  readyDrawDistribution,
+  type InitialDiscardScenario,
+} from './offenseScenario'
 import { discardOutlooks, handOutlook, type Outlook, type OutlookOptions } from './probability'
 import { shanten } from './shanten'
 import { doraFromIndicator, inTileSet, type ParsedTile, type TileId } from './tiles'
@@ -31,6 +41,9 @@ export interface OffensiveEvidence {
   pointsIfWin: EvidenceNumber
   /** Gross modeled payment including honba, excluding existing riichi sticks. */
   expectedGain: EvidenceNumber
+  /** Conditional-model treatment of the immediate competing event; not a
+   * calibrated round-winning probability or joint forecast. */
+  initialDiscardScenario: InitialDiscardScenario
 }
 
 export interface OpponentDefenseEvidence {
@@ -40,7 +53,11 @@ export interface OpponentDefenseEvidence {
    * every hidden completion is legal (furiten, context and claim still matter). */
   yakuEvidence: 'riichi' | 'visible-guaranteed' | 'unconfirmed' | 'unknown'
   riskBasis: 'yonma-empirical-shape-prior' | 'sanma-provisional-shape-prior' | 'unpriced'
-  payoutBasis: 'yonma-empirical-threat-average' | 'sanma-provisional-threat-average' | 'unpriced'
+  payoutBasis:
+    | 'yonma-empirical-threat-average'
+    | 'sanma-provisional-threat-average'
+    | 'candidate-conditioned-completions'
+    | 'unpriced'
   /** Model wait mass conditional on tenpai, not an empirical legal-ron frequency. */
   ronRiskIfTenpai: EvidenceNumber
   geometry: ThreatDanger
@@ -49,11 +66,20 @@ export interface OpponentDefenseEvidence {
   /** Unconditional on readiness, before single-winner attribution. Model sees wait shapes
    * rather than complete hidden hands and cannot guarantee legal yaku or actual claim behavior. */
   rawRonRisk: EvidenceNumber
+  /** Shape prior adjusted by legal-yaku eligibility in the completion scenario.
+   * Still uncalibrated, not an observed claim frequency. */
+  modeledLegalRonRisk: EvidenceNumber
+  legalRiskBasis: 'public-zero' | 'completion-scenario' | 'wait-prior-fallback' | 'unpriced'
+  /** With missing opponents, attribution conditions on the priced subset. */
+  attributionScope: 'all-opponents-modeled' | 'priced-opponents-only' | 'unpriced'
   attributedRonRisk: EvidenceNumber
-  /** Existing heuristic severity prices a threat, not the particular discarded physical copy.
-   * The estimator doesn't price a premium for the candidate being red or dora. */
+  /** Candidate-specific, conditional on legal priced completions; explicitly
+   * falls back to the old threat price only when there is insufficient support. */
   conditionalPointsLost: EvidenceNumber
   immediateExpectedLoss: EvidenceNumber
+  /** Independent reference, not added to the candidate-specific score. */
+  threatAveragePointsLost: EvidenceNumber
+  completionScenario: ConditionalLossScenario | null
   waitHypotheses: readonly DealInTerm[] | null
 }
 
@@ -62,8 +88,13 @@ export interface AggregateDefenseEvidence {
   scope: 'all-opponents' | 'partial' | 'unavailable'
   evaluatedSeats: number[]
   unpricedSeats: number[]
-  settlement: 'independent-union-proportional-single-winner'
-  payoutScope: 'threat-average-not-tile-specific'
+  settlement:
+    | 'independent-union-proportional-single-winner' // historical Stage 3
+    | 'independent-seat-order-first-ron'
+  payoutScope:
+    | 'threat-average-not-tile-specific'
+    | 'candidate-conditioned-completions'
+    | 'mixed-candidate-and-threat-average'
   modeledUnionRisk: EvidenceNumber
   modeledExpectedLoss: EvidenceNumber
   /** Full-table estimates unavailable if an opponent with nonzero possible risk is unpriced. */
@@ -76,8 +107,8 @@ export interface DiscardEvidence {
   /** Equivalent copies group together; a red five remains a separate candidate. */
   equivalentCopies: number
   /** Exact bonus han this physical tile contributes if used to win now: currently
-   * exposed indicators (including kan dora) and aka. Not an additive premium in
-   * the threat-average payout model, which already includes bonus distributions. */
+   * exposed indicators (including kan dora) and aka. Included by the scorer in
+   * the candidate scenario; never add it to an already-priced payout. */
   winningTileBonusHan: number
   shanten: number
   ukeire: UkeireTile[]
@@ -115,7 +146,11 @@ function legalVariants(view: SeatView): { tile: ParsedTile; equivalentCopies: nu
   )
 }
 
-function offense(outlook: Outlook | undefined, draws: number): OffensiveEvidence {
+function offense(
+  outlook: Outlook | undefined,
+  draws: number,
+  scenario: InitialDiscardScenario,
+): OffensiveEvidence {
   return {
     scope: 'solo-self-draw',
     horizonOwnDraws: draws,
@@ -136,6 +171,7 @@ function offense(outlook: Outlook | undefined, draws: number): OffensiveEvidence
         ? derived(outlook.score / outlook.soloWin)
         : unknown(),
     expectedGain: outlook?.score !== undefined ? derived(outlook.score) : unknown(),
+    initialDiscardScenario: scenario,
   }
 }
 
@@ -215,32 +251,55 @@ export function analyzeDiscards(view: SeatView): DiscardAnalysis {
       const estimate = priced.find((row) => row.seat === threat.seat)
       const safety = geometry.get(tile.id)![i]
       const safe = safety.tier === 'genbutsu'
-      const ready = view.players[threat.seat].riichi
+      const player = view.players[threat.seat]
+      const ready = player.riichi
       const raw = safe
         ? rule(0)
         : estimate?.modelAvailable
           ? provisional(estimate.risk.probability)
           : unknown()
-      const attributed = safe
-        ? rule(0)
-        : estimate?.modelAvailable
-          ? provisional(estimate.attributedProbability)
-          : unknown()
-      const payout =
+      const reference =
         estimate &&
         estimate.risk.probability > 0 &&
         estimate.conditionalPoints !== undefined &&
         estimate.conditionalPoints > 0
           ? provisional(estimate.conditionalPoints)
           : unknown()
-      const expected =
-        attributed.value === 0
-          ? safe
-            ? rule(0)
-            : provisional(0)
-          : attributed.value !== null && payout.value !== null
-            ? provisional(attributed.value * payout.value)
-            : unknown()
+      const scenario =
+        !safe &&
+        (player.melds.length === 4 || (estimate?.modelAvailable && estimate.risk.probability > 0))
+          ? conditionalDiscardLoss(
+              view,
+              threat.seat,
+              tile,
+              estimate?.risk.terms ?? [],
+              estimate?.inferredOpen,
+            )
+          : null
+      const scenarioShare = scenario?.legalShare
+      const legalRisk =
+        scenario?.method === 'exact-four-fixed-melds' && scenarioShare === 0
+          ? rule(0)
+          : raw.value === null || raw.value === 0
+            ? raw
+            : scenarioShare !== null && scenarioShare !== undefined
+              ? provisional(raw.value * scenarioShare)
+              : ready ||
+                  estimate?.inferredOpen?.legalYaku === 'guaranteed' ||
+                  (estimate?.inferredOpen?.yakuhaiHan ?? 0) > 0
+                ? raw
+                : unknown()
+      const candidatePayout =
+        scenario?.meanPoints !== null && scenario?.meanPoints !== undefined
+          ? provisional(scenario.meanPoints)
+          : null
+      // A legal outcome with unresolved liability cannot safely use a full-payer
+      // threat average. Otherwise sparse evidence may explicitly retain the
+      // existing point reference instead of inventing a candidate premium.
+      const payout =
+        candidatePayout ?? (scenario && scenario.legal > scenario.priced ? unknown() : reference)
+      const attributed = unknown()
+      const expected = unknown()
       return {
         seat: threat.seat,
         readiness: ready ? rule(1) : estimate ? provisional(estimate.readiness) : unknown(),
@@ -258,11 +317,13 @@ export function analyzeDiscards(view: SeatView): DiscardAnalysis {
             ? 'sanma-provisional-shape-prior'
             : 'yonma-empirical-shape-prior',
         payoutBasis:
-          payout.value === null
+          payout.value === null || legalRisk.value === 0
             ? 'unpriced'
-            : view.sanma
-              ? 'sanma-provisional-threat-average'
-              : 'yonma-empirical-threat-average',
+            : candidatePayout
+              ? 'candidate-conditioned-completions'
+              : view.sanma
+                ? 'sanma-provisional-threat-average'
+                : 'yonma-empirical-threat-average',
         ronRiskIfTenpai: safe
           ? rule(0)
           : estimate?.modelAvailable && estimate.readiness > 0
@@ -272,19 +333,54 @@ export function analyzeDiscards(view: SeatView): DiscardAnalysis {
         visibleCandidateCopies: seen[tile.id],
         ...(estimate?.inferredOpen ? { openRead: structuredClone(estimate.inferredOpen) } : {}),
         rawRonRisk: raw,
+        modeledLegalRonRisk: legalRisk,
+        legalRiskBasis:
+          legalRisk.value === null
+            ? 'unpriced'
+            : legalRisk.origin === 'rule'
+              ? 'public-zero'
+              : scenarioShare !== null && scenarioShare !== undefined
+                ? 'completion-scenario'
+                : 'wait-prior-fallback',
+        attributionScope: 'unpriced',
         attributedRonRisk: attributed,
-        conditionalPointsLost: payout,
+        conditionalPointsLost: legalRisk.value === 0 ? unknown() : payout,
         immediateExpectedLoss: expected,
+        threatAveragePointsLost: reference,
+        completionScenario: scenario,
         waitHypotheses: estimate ? structuredClone(estimate.risk.terms) : null,
       }
     })
+    // The native engine settles the first accepted ron in seat order. We
+    // assume eligible wins are claimed and seats independent; neither is learned.
+    const shares = priorityRonShares(
+      view.seat,
+      view.players.length,
+      opponents.map((row) => ({ seat: row.seat, risk: row.modeledLegalRonRisk.value })),
+    )
+    const allPriced = opponents.every((row) => row.modeledLegalRonRisk.value !== null)
+    for (const row of opponents) {
+      const share = shares.get(row.seat)
+      if (share === undefined) continue
+      row.attributionScope = allPriced ? 'all-opponents-modeled' : 'priced-opponents-only'
+      row.attributedRonRisk =
+        row.modeledLegalRonRisk.origin === 'rule' ? rule(share) : provisional(share)
+      row.immediateExpectedLoss =
+        row.attributedRonRisk.value === 0
+          ? row.attributedRonRisk.origin === 'rule'
+            ? rule(0)
+            : provisional(0)
+          : row.conditionalPointsLost.value === null
+            ? unknown()
+            : provisional(share * row.conditionalPointsLost.value)
+    }
     const evaluated = opponents.filter((row) => row.attributedRonRisk.value !== null)
     const unpriced = opponents.filter((row) => row.attributedRonRisk.value === null)
     const scope = !unpriced.length ? 'all-opponents' : evaluated.length ? 'partial' : 'unavailable'
     const union = !opponents.length
       ? rule(0)
       : evaluated.length
-        ? evaluated.every((row) => row.rawRonRisk.origin === 'rule')
+        ? evaluated.every((row) => row.modeledLegalRonRisk.origin === 'rule')
           ? rule(0)
           : provisional(evaluated.reduce((sum, row) => sum + row.attributedRonRisk.value!, 0))
         : unknown()
@@ -302,14 +398,37 @@ export function analyzeDiscards(view: SeatView): DiscardAnalysis {
       shanten: distance,
       ukeire: improving,
       ukeireCount: totalRemaining(improving),
-      offense: offense(outlook, draws),
+      offense: offense(
+        outlook,
+        draws,
+        initialDiscardScenario({
+          scope:
+            scope === 'all-opponents'
+              ? 'all-opponents-modeled'
+              : scope === 'partial'
+                ? 'priced-opponents-only'
+                : 'unavailable',
+          draws,
+          dealIn: union.value,
+          soloWin: outlook?.soloWin ?? null,
+          soloGain: outlook?.score ?? null,
+          soloExact: outlook?.exact ?? false,
+          ready: distance === 0 ? readyDrawDistribution(view, tile, improving, draws) : null,
+        }),
+      ),
       opponents,
       defense: {
         scope,
         evaluatedSeats: evaluated.map((row) => row.seat),
         unpricedSeats: unpriced.map((row) => row.seat),
-        settlement: 'independent-union-proportional-single-winner',
-        payoutScope: 'threat-average-not-tile-specific',
+        settlement: 'independent-seat-order-first-ron',
+        payoutScope: opponents.some(
+          (row) => row.payoutBasis === 'candidate-conditioned-completions',
+        )
+          ? opponents.some((row) => row.payoutBasis.endsWith('threat-average'))
+            ? 'mixed-candidate-and-threat-average'
+            : 'candidate-conditioned-completions'
+          : 'threat-average-not-tile-specific',
         modeledUnionRisk: union,
         modeledExpectedLoss: loss,
         anyRonRisk: scope === 'all-opponents' ? union : unknown(),
@@ -363,6 +482,9 @@ export function captureDiscardAnalysis(view: SeatView): DiscardAnalysisSnapshot 
         melds: p.melds.map(meld),
         riichi: p.riichi,
         nuki: p.nuki,
+        doubleRiichi: p.doubleRiichi,
+        ippatsu: p.ippatsu,
+        paoLiability: p.paoLiability ? { ...p.paoLiability } : p.paoLiability,
       })),
       discardHistory: view.discardHistory?.map(({ seat, tile }) => ({
         seat,

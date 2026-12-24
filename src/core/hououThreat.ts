@@ -117,7 +117,11 @@ export function inferHououThreats(view: SeatView): InferredThreat[] {
 /** The prior is conditional on open tenpai. Multiply it by the readiness estimate; reweight the
  * wait shapes toward the inferred suit while keeping a non-flush component. Conditioning a
  * whole wait shape (not isolated tiles) preserves suji, kabe, and multi-wait probabilities. */
-export function hououOpenRisk(threat: InferredThreat, seen: Uint8Array): DealInRisk[] {
+export function hououOpenRisk(
+  threat: InferredThreat,
+  seen: Uint8Array,
+  analysisGeometry = false,
+): DealInRisk[] {
   const { open, fixedMelds } = threat
   return dealInRisk(
     threat.view,
@@ -126,12 +130,14 @@ export function hououOpenRisk(threat: InferredThreat, seen: Uint8Array): DealInR
     threat.sanma ? SANMA_OPEN_PRIOR : HOUOU_OPEN_PRIOR,
     {
       readiness: open.tenpai,
+      completeSanmenchan: analysisGeometry,
       weight: ({ shape, holds, waits }) => {
         if (shape === 'kokushi' || (fixedMelds === 4 && shape !== 'tanki')) return 0
         // Three fixed groups leave four concealed tiles; a modeled sanmenchan
         // would require two remaining sequences without a pair. Keep this
         // restriction on the new sanma branch (legacy yonma fingerprint unchanged).
-        if (threat.sanma && fixedMelds >= 3 && shape === 'sanmenchan') return 0
+        if ((threat.sanma || analysisGeometry) && fixedMelds >= 3 && shape === 'sanmenchan')
+          return 0
         const flush = open.flush
         if (!flush) return 1
         // Treat honours as plausible even when there isn't a meld revealing one: do not equate
