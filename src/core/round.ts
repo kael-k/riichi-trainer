@@ -568,8 +568,9 @@ export function seatView(
   state: RoundState,
   options: RoundOptions,
   seat: number,
-  declarationDiscard?: TileId,
+  declaration?: TileId | ParsedTile,
 ): SeatView {
+  const declarationDiscard = typeof declaration === 'number' ? declaration : declaration?.id
   const player = state.players[seat]
   let seenCache: Uint8Array | undefined
   let threatsCache: ThreatView[] | undefined
@@ -584,6 +585,7 @@ export function seatView(
     riichi: player.riichiAt !== undefined,
     riichiEnabled: Boolean(options.riichi),
     declarationDiscard,
+    pendingRedFive: typeof declaration === 'object' && declaration.red ? declaration.id : undefined,
     get fourWindsDiscard() {
       return fourWindsDiscard(state, options, seat)
     },
@@ -1365,7 +1367,7 @@ export function finishTurn(
             state,
             options,
             seat,
-            player.algorithm === 'ev' && player.ev.model === 'houou' ? tile.id : undefined,
+            player.algorithm === 'ev' && player.ev.model === 'houou' ? tile : undefined,
           ),
         )
     : false

@@ -35,9 +35,23 @@ const sixSou = 23
 describe('Houou prices the opportunity to declare on this discard', () => {
   it('takes the 5m/8m wait in the live finishTurn path and the same replay policy', () => {
     const { round: state, options, view } = fixture()
+    // This replay's unaccounted red 5m now makes the wider wait worthwhile
+    // even in dama. Keep the original declaration-only contrast by showing the
+    // red in the existing public 567m chi (same shape, outs and risk).
+    const players = view.players.map((p) => ({
+      ...p,
+      melds: p.melds.map((m) => ({
+        ...m,
+        tiles: m.tiles.map((t) => (t.id === 4 ? { ...t, red: true } : t)),
+      })),
+    }))
     expect(evTurnDecision({ ...view, riichiEnabled: false }, opts).action).toMatchObject({
+      tile: sixSou,
+    })
+    expect(evTurnDecision({ ...view, players, riichiEnabled: false }, opts).action).toMatchObject({
       tile: 6,
     })
+    expect(evTurnDecision({ ...view, players }, opts).action).toMatchObject({ tile: sixSou })
     const parsed = actionStats({ round, rules, at, hououObjective: 'placement' })
     expect(parsed?.policy).toMatchObject({
       kind: 'turn',

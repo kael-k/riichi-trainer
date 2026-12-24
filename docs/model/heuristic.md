@@ -106,6 +106,8 @@ When a public discard is a red five, the heuristic model includes that known dor
 as in the real call. This can change the exact scored outcomes for the call, not the pass. Statistical
 call prices still use only the tile kind for the offer.
 
+A [closed ready hand waiting on a five](./heuristic-ready-five.md) also distinguishes unseen red and ordinary winning copies when pricing self-draws and riichi/dama. The number of outs does not change.
+
 ## What the numbers are checked against
 
 The strongest check is free, and it caught a real modelling error before anything shipped.

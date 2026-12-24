@@ -65,6 +65,8 @@ export interface SeatView {
   readonly riichiEnabled?: boolean
   /** Tile just removed, before the discarded tile can appear in the river. */
   readonly declarationDiscard?: TileId
+  /** A red discard removed from the hand but not yet recorded in the river. */
+  readonly pendingRedFive?: TileId
   /** If this kind is the next discard, a four-winds abort follows only if no ron is taken. */
   readonly fourWindsDiscard?: TileId
   readonly nuki: number
