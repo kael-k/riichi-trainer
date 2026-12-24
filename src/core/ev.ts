@@ -2,6 +2,7 @@ import { hououDeclarationEdge } from './hououRiichi'
 import type { Meld } from './agari'
 import { akaLostOnDiscard, knownAka, unseenFiveMask } from './aka'
 import type { SeatView, WinCandidate } from './algorithm'
+import { competingClosedRoutes, ordinaryCandidates, ordinaryRouteOutlook } from './closedRoutes'
 import { combineThreats, dealInRisk, type DealInRisk } from './dealIn'
 import { evaluateDiscards } from './efficiency'
 import { tileCount } from './hand'
@@ -261,12 +262,28 @@ function pricedDiscards(view: SeatView, opts: EvOptions, plannedCuts?: HououCuts
     (model.name === 'houou' && afterChiPon
       ? hououCallCuts(view, discardableTiles(view))
       : undefined)
-  const candidates =
+  const routeCompetition =
+    model.name === 'houou' &&
+    competingClosedRoutes(
+      view.hand,
+      view.sanma,
+      board.drawsLeft,
+      opts.maxShanten ?? DEFAULT_EXACT_MAX_SHANTEN,
+    )
+  let candidates =
     cuts?.size && (plannedCuts || !opts.exhaustive)
       ? comparableHououCuts(cuts, opts.maxShanten ?? DEFAULT_EXACT_MAX_SHANTEN, view.preCallShanten)
       : opts.exhaustive
         ? discardableTiles(view)
         : candidateUnion(view, combined, threats.length)
+  if (routeCompetition && !opts.exhaustive) {
+    candidates = [
+      ...new Set([
+        ...candidates,
+        ...ordinaryCandidates(view.hand, view.seen, discardableTiles(view), EV_FAST_CANDIDATES),
+      ]),
+    ]
+  }
 
   const aka = model.name === 'houou' ? knownAka(view.concealed) : 0
   const outlooks = discardOutlooks(view.hand, view.seen, view.sanma, board.drawsLeft, {
@@ -291,6 +308,7 @@ function pricedDiscards(view: SeatView, opts: EvOptions, plannedCuts?: HououCuts
       notWinning,
       cuts?.get(tile)?.route,
       akaLostOnDiscard(view.hand, aka, tile),
+      routeCompetition,
     ),
   )
   // The leaf DP values self-draws without a declaration. Discard selection must also
@@ -1027,24 +1045,38 @@ function price(
   notWinning: number,
   postCallRoute: HandShape['route'] | undefined,
   losesAka: boolean,
+  routeCompetition: boolean,
 ): DiscardEv {
-  const terms = evTerms(
-    tile,
-    view,
-    model,
-    value,
-    board,
-    threats,
-    risks,
-    combined,
-    outlook,
-    notWinning,
-    postCallRoute,
-    losesAka,
-  )
+  const priced = (alternative: Outlook | undefined) =>
+    evTerms(
+      tile,
+      view,
+      model,
+      value,
+      board,
+      threats,
+      risks,
+      combined,
+      alternative,
+      notWinning,
+      postCallRoute,
+      losesAka,
+    )
+  let terms = priced(outlook)
+  const sum = (items: readonly EvTerm[]) => items.reduce((total, term) => total + term.points, 0)
+  if (routeCompetition && outlook && !outlook.exact) {
+    const counts = view.hand.counts.slice()
+    counts[tile]--
+    const ordinary = ordinaryRouteOutlook({ ...view.hand, counts }, view.seen, board.drawsLeft)
+    const alternate = priced(ordinary)
+    if (sum(alternate) > sum(terms)) {
+      terms = alternate
+      outlook = ordinary
+    }
+  }
   return {
     tile,
-    ev: terms.reduce((sum, term) => sum + term.points, 0),
+    ev: sum(terms),
     dealIn: combined[tile].probability,
     outlook,
     terms,
@@ -1070,20 +1102,41 @@ function passEv(
   // On a quiet board the partial orbit buys a self-draw with no modeled danger. On a
   // threatened board it also changes the sequence of opponent actions and forced discards;
   // don't add a free draw or charge an arbitrary whole orbit for that partial orbit.
-  const outlook = holdOutlook(view, board, opts, threats.length === 0 ? passDraws : undefined)
-  const terms = evTerms(
-    null,
-    view,
-    model,
-    value,
-    board,
-    threats,
-    risks,
-    combined,
-    outlook,
-    model.giveUpCost(threats, board),
-  )
-  return { ev: terms.reduce((sum, term) => sum + term.points, 0), terms, outlook }
+  const ownDraws = threats.length === 0 ? (passDraws ?? board.drawsLeft) : board.drawsLeft
+  let outlook = holdOutlook(view, board, opts, ownDraws)
+  const priced = (alternative: Outlook) =>
+    evTerms(
+      null,
+      view,
+      model,
+      value,
+      board,
+      threats,
+      risks,
+      combined,
+      alternative,
+      model.giveUpCost(threats, board),
+    )
+  let terms = priced(outlook)
+  const sum = (items: readonly EvTerm[]) => items.reduce((total, term) => total + term.points, 0)
+  if (
+    model.name === 'houou' &&
+    !outlook.exact &&
+    competingClosedRoutes(
+      view.hand,
+      view.sanma,
+      ownDraws,
+      opts.maxShanten ?? DEFAULT_EXACT_MAX_SHANTEN,
+    )
+  ) {
+    const ordinary = ordinaryRouteOutlook(view.hand, view.seen, ownDraws)
+    const alternate = priced(ordinary)
+    if (sum(alternate) > sum(terms)) {
+      terms = alternate
+      outlook = ordinary
+    }
+  }
+  return { ev: sum(terms), terms, outlook }
 }
 
 /** The outlook for the thirteen-tile hand as it now stands. One call, shared by everything that

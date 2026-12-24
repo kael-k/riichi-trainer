@@ -301,6 +301,8 @@ export type EvTurnDecision = {
     push: number | null
     fold: number
     riichiOpportunity?: number
+    /** Continuation selected for the best shortlisted push, even if folding wins. */
+    pushRoute?: 'ordinary'
   }
 }
 
@@ -330,6 +332,7 @@ export function evTurnDecision(view: SeatView, opts = evOptions(view)): EvTurnDe
       branch: pushing ? 'push' : 'fold',
       push: push?.ev ?? null,
       fold: fold.ev,
+      ...(push?.outlook?.route === 'ordinary' && { pushRoute: 'ordinary' as const }),
       ...(riichiOpportunity !== undefined && { riichiOpportunity }),
     },
   }

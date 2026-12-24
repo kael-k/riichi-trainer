@@ -393,6 +393,26 @@ export function CandidateEvidence({
           {' · '}
           {t('offenseNote')}
         </p>
+        {offense.ordinaryAlternative && (
+          <section>
+            <p className={noteClass}>{t('ordinaryAlternative')}</p>
+            <dl className={factsClass}>
+              <Fact
+                label={t('ordinaryShanten')}
+                value={String(offense.ordinaryAlternative.shanten)}
+              />
+              <Fact
+                label={t('ordinaryTenpai')}
+                value={pct(offense.ordinaryAlternative.tenpaiByHorizon.value)}
+              />
+              <Fact
+                label={t('ordinaryWin')}
+                value={pct(offense.ordinaryAlternative.selfDrawWinByHorizon.value)}
+              />
+            </dl>
+            <p className={noteClass}>{t('ordinaryNote')}</p>
+          </section>
+        )}
         {!solo && (
           <LazyDetails summary={t('scenario')}>
             {scenario.scope !== 'unavailable' && (

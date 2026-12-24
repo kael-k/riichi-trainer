@@ -592,6 +592,7 @@
       "policyPush": "进攻：打 {{tile}}",
       "policyFold": "弃和：打 {{tile}}",
       "riichiOpportunity": "现在立直相对暂缓的收益：{{value}}",
+      "policyOrdinaryRoute": "最佳进攻沿普通形路线",
       "policyPushVsFold": "候选中最佳进攻 {{push}}，弃和 {{fold}}",
       "policyKan": "弃牌前先杠 {{tile}}",
       "policyKita": "弃牌前先拔北",

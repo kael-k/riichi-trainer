@@ -7,6 +7,8 @@ second model a learner can select today.
 
 ## Changes to the playing Heuristic
 
+- [Competing ordinary and seven-pairs routes](./heuristic-closed-routes.md): a separate deep ordinary-hand continuation and the held-out draw experiments.
+
 - [Closed ready hands waiting on a five](./heuristic-ready-five.md): splitting unseen red and plain
   winning copies changes payouts without changing outs.
 - [When there are too few own draws to win](./heuristic-winless-tenpai.md): reaching tenpai can

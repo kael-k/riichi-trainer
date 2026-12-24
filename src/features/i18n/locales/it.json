@@ -699,6 +699,7 @@
       "policyPush": "attacca: scarta {{tile}}",
       "policyFold": "difenditi: scarta {{tile}}",
       "riichiOpportunity": "dichiarare riichi ora vale {{value}} rispetto ad aspettare",
+      "policyOrdinaryRoute": "il miglior attacco segue la forma normale",
       "policyPushVsFold": "miglior attacco tra i candidati {{push}} contro difesa {{fold}}",
       "policyKan": "kan di {{tile}} prima di scartare",
       "policyKita": "estrai Nord prima di scartare",

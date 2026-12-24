@@ -266,3 +266,30 @@ test('recorded match offers comparisons of played discards, not the next questio
   })
   expect(await comparison.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
 })
+
+test('linked deep closed hand prices the competing ordinary route and explains it separately', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await init(page)
+  await page.goto(
+    '/match?wall=6p9m4p2s2791m4z34m3z2p41z6s6p08m3p33z9p9s2m63s2p8m3s7m80s5z3p67s4p4s7m14z1p7z1p5m6z79p32s7p726z2m9p3m5s54m5s4p4s30p41z16m8p5m7s3264931m5s8p2z9m6z85p8m7z7911s7p1z6p3s5z4m2s7z273p2z4p6z8p5z1p8s1m61s5p79s3z6m2s5p1s7m8s2z8m5z6p94s6m8s12p4s9p&log=D31zD02zTD14pD23zC12P3z3zD19mD27zD33s&aka=1&sanma=0&kiriage=0&format=hanchan&kyoku=4&honba=2&dealerrepeat=1&dealer=3&pao=1&points=35900%2C19700%2C18100%2C26300',
+  )
+  await closeLog(page)
+  await expect(choice(page, '9p')).toBeVisible()
+  await choice(page, '9p').click()
+  const log = await openLog(page)
+  await expect(log.getByText(/Heuristic reference.*push: discard/)).toBeVisible({ timeout: 45_000 })
+  // Placement recommendation is for Haku, not nine man; the inspector keeps
+  // the minimum-shanten and ordinary projections distinct instead of adding them.
+  const recommendation = log.getByText(/Heuristic reference.*push: discard/)
+  await expect(recommendation.locator('use[href="#tile-5z"]')).toHaveCount(1)
+  await expect(recommendation).toContainText('best push follows the ordinary-hand route')
+  const dialog = await openComparison(page)
+  const nine = dialog.getByRole('button', { name: 'Inspect 9p', exact: true })
+  await expect(nine).toBeVisible({ timeout: 45_000 })
+  await nine.click()
+  await expect(dialog.getByText('Ordinary hand alternative', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('Ordinary-route solo win', { exact: true })).toBeVisible()
+  await expect(dialog.getByText(/do not add these probabilities/)).toBeVisible()
+})

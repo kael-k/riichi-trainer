@@ -51,6 +51,11 @@ policy** has a separate [fallback price](./push-fold.md#what-the-dp-cannot-reach
 also does not get a non-riichi scoring projection. The
 [search-boundary audit](./heuristic-search-depth.md) shows how valuation can change near the cutoff.
 
+A [deep closed yonma hand with competing seven-pairs and ordinary routes](./heuristic-closed-routes.md)
+can also display a separate ordinary-route continuation with the same draw horizon. The live
+policy prices both alternatives and chooses one; their probabilities must not be added. The
+ordinary projection has no scored leaves and does not change raw shanten or ukeire.
+
 ## `soloWin` is not a win rate
 
 “Solo win” in the comparison is a percentage **in the stated self-draw experiment**. No future

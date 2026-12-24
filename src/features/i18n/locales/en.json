@@ -699,6 +699,7 @@
       "policyPush": "push: discard {{tile}}",
       "policyFold": "fold: discard {{tile}}",
       "riichiOpportunity": "declaring riichi now adds {{value}} versus waiting",
+      "policyOrdinaryRoute": "best push follows the ordinary-hand route",
       "policyPushVsFold": "best shortlisted push {{push}} vs fold {{fold}}",
       "policyKan": "kan {{tile}} before discarding",
       "policyKita": "extract North before discarding",
