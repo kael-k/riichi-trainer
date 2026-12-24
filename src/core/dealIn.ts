@@ -344,6 +344,9 @@ function priorWeight(hypothesis: Hypothesis, prior: ShapePrior): number {
 interface WaitCondition {
   /** Chance the opponent is already in tenpai; a declared hand uses 1. */
   readiness: number
+  /** Inspection model only: include the central support of a five-tile
+   * sanmenchan. Historical model fingerprints use the original hypothesis. */
+  completeSanmenchan?: boolean
   weight: (term: Pick<DealInTerm, 'shape' | 'holds' | 'waits'>) => number
 }
 
@@ -363,7 +366,13 @@ export function dealInRisk(
   condition?: WaitCondition,
 ): DealInRisk[] {
   const unseen = unseenFrom(visible, sanma)
-  const { terms, total } = threatTerms(threat, unseen, prior, condition?.weight)
+  const { terms, total } = threatTerms(
+    threat,
+    unseen,
+    prior,
+    condition?.weight,
+    condition?.completeSanmenchan,
+  )
   const readiness = condition?.readiness ?? 1
 
   const risks = emptyRisks()
@@ -396,6 +405,7 @@ function threatTerms(
   unseen: Uint8Array,
   prior: ShapePrior,
   weight?: WaitCondition['weight'],
+  completeSanmenchan = false,
 ): { terms: DealInTerm[]; total: number } {
   // one furiten rule, and it is what produces both tiers people learn separately: if the tile
   // itself is in the set every hypothesis containing it dies (genbutsu), and if the far end of one
@@ -406,7 +416,11 @@ function threatTerms(
   const terms: DealInTerm[] = []
   let total = 0
   for (const hypothesis of HYPOTHESES) {
-    const term = build(hypothesis, threat.seat, unseen, furiten, prior)
+    const shape =
+      completeSanmenchan && hypothesis.shape === 'sanmenchan'
+        ? { ...hypothesis, holds: [...hypothesis.holds, hypothesis.waits[1]].sort((a, b) => a - b) }
+        : hypothesis
+    const term = build(shape, threat.seat, unseen, furiten, prior)
     if (weight && term.weight > 0) term.weight *= weight(term)
     terms.push(term)
     total += term.weight
@@ -478,8 +492,15 @@ function build(
   const base = weightOverride ?? priorWeight(hypothesis, prior)
   // a ratio under either prior, never an absolute count — `ShapePrior`'s own note says why raw
   // `ways` is not "pure combinatorics" but a weighting by `copies ** (tiles in the shape)`
-  term.weight = base * (ways / NEUTRAL_WAYS[hypothesis.shape])
+  const neutral = hypotheticalSanmenchan(hypothesis)
+    ? NEUTRAL_WAYS.sanmenchan * TILES_PER_KIND
+    : NEUTRAL_WAYS[hypothesis.shape]
+  term.weight = base * (ways / neutral)
   return term
+}
+
+function hypotheticalSanmenchan(hypothesis: Hypothesis): boolean {
+  return hypothesis.shape === 'sanmenchan' && hypothesis.holds.length === 5
 }
 
 function waysToHold(hypothesis: Hypothesis, unseen: Uint8Array): number {

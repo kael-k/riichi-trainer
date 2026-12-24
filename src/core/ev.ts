@@ -1457,12 +1457,13 @@ export function heuristicDiscardRisksByTile(view: SeatView, tiles: readonly Tile
 }
 
 /**
- * Inspection only: same threat reads and attribution as the live Heuristic, but
- * keep zero-mass rows and the original wait hypotheses for explanations. The live
- * shortlist and existing shadow observer are deliberately unchanged.
+ * Inspection only: same threat reads as the live Heuristic, with complete
+ * sanmenchan geometry and fixed-set restrictions. Keep zero-mass rows and wait
+ * hypotheses; the final attribution/payout are refined in discardAnalysis,
+ * not in the live bot or historical shadow observer.
  */
 export function heuristicDefenseEvidence(view: SeatView, tiles: readonly TileId[]) {
-  const { board, threats, risks, combined } = context(view, HOUOU)
+  const { board, threats, risks, combined } = context(view, HOUOU, true)
   const represented = risks.map((rows) => rows.some((row) => row.probability > 0))
   const points = threats.map((threat, index) =>
     represented[index]
@@ -1493,6 +1494,7 @@ export function heuristicDefenseEvidence(view: SeatView, tiles: readonly TileId[
 function context(
   view: SeatView,
   model: EvModel,
+  analysisGeometry = false,
 ): { board: BoardCost; threats: EvThreat[]; risks: DealInRisk[][]; combined: DealInRisk[] } {
   const players = view.sanma ? 3 : 4
   const unseen = new Uint8Array(NUM_TILE_TYPES)
@@ -1508,17 +1510,18 @@ function context(
   const threats = threatCosts(view)
   const prior = model.priorFor?.(view.sanma) ?? model.prior
   const risks = view.threats.map((threat) => {
-    const fixed = sanmaHeuristic ? view.players[threat.seat].melds.length : 0
+    const fixed = sanmaHeuristic || analysisGeometry ? view.players[threat.seat].melds.length : 0
     return dealInRisk(
       threat,
       view.seen,
       view.sanma,
       prior,
-      fixed > 0
+      fixed > 0 || analysisGeometry
         ? {
             readiness: 1,
+            completeSanmenchan: analysisGeometry,
             weight: ({ shape }) =>
-              shape === 'kokushi' ||
+              (fixed > 0 && shape === 'kokushi') ||
               (fixed >= 4 && shape !== 'tanki') ||
               (fixed >= 3 && shape === 'sanmenchan')
                 ? 0
@@ -1547,7 +1550,7 @@ function context(
       const seat = inferred.view.seat
       if (threats.some((threat) => threat.seat === seat)) continue
       threats.push({ seat, dealer: seat === view.match.dealer, open: inferred.open })
-      risks.push(hououOpenRisk(inferred, view.seen))
+      risks.push(hououOpenRisk(inferred, view.seen, analysisGeometry))
     }
     if (sanmaHeuristic)
       for (const threat of threats) {

@@ -590,11 +590,18 @@ export function seatView(
       return fourWindsDiscard(state, options, seat)
     },
     nuki: player.nuki.length,
-    players: state.players.map((p) => ({
+    players: state.players.map((p, index) => ({
       river: p.river,
       melds: p.melds,
       riichi: p.riichiAt !== undefined,
       nuki: p.nuki.length,
+      doubleRiichi: p.doubleRiichi,
+      ippatsu: p.ippatsu,
+      get paoLiability() {
+        return state.match.pao
+          ? (calledSetPao(state.log, index, ['daisangen', 'daisuushii']) ?? null)
+          : null
+      },
     })),
     discardHistory: state.discards,
     get preCallShanten() {
