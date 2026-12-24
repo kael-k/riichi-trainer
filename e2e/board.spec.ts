@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
-import { dealtIndices } from '../src/core/wall.ts'
+import { parseTenhou, serializeTenhouOrdered } from '../src/core/tiles.ts'
+import { completeWall, dealtIndices, wallWithPinned } from '../src/core/wall.ts'
 
 /** The trainers that draw a `Table`. Scoring keeps its board behind its own setting and match opens
  *  on its setup screen, so neither is asserted here. */
@@ -304,10 +305,24 @@ test('a thirteen-sided wait fits on the seat that holds it', async ({ page }, in
   await page.screenshot({ path: info.outputPath('thirteen-wait.png') })
 })
 
+/** Largest share used on either axis. A square or a three-sided footprint must fill one
+ *  dimension without overflowing the other, even when the docked session panel narrows it. */
+async function footprintScale(page: Page) {
+  const room = await page.getByTestId('board-area').evaluate((el) => {
+    const s = getComputedStyle(el)
+    return {
+      width: el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight),
+      height: el.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom),
+    }
+  })
+  const frame = (await page.getByTestId('table-footprint').boundingBox())!
+  return Math.max(frame.width / room.width, frame.height / room.height)
+}
+
 for (const trainer of TABLE_TRAINERS) {
   test(`${trainer}: the board is square`, async ({ page }) => {
     await page.goto(`/${trainer}`)
-    const board = page.getByTestId('board').first()
+    const board = page.getByTestId('felt').first()
     await expect(board).toBeVisible()
     const box = (await board.boundingBox())!
     // one physical pixel of tolerance: a device pixel ratio of 3 rounds the CSS box
@@ -322,10 +337,9 @@ for (const trainer of TABLE_TRAINERS) {
     await waitForStage(page)
 
     const viewport = page.viewportSize()!
-    const board = (await page.getByTestId('board').first().boundingBox())!
+    const board = (await page.getByTestId('table-footprint').boundingBox())!
     const hand = (await page.getByTestId('hand-strip').boundingBox())!
 
-    expect(Math.abs(board.width - board.height)).toBeLessThanOrEqual(1)
     expect(board.x).toBeGreaterThanOrEqual(-1)
     expect(board.y).toBeGreaterThanOrEqual(-1)
     expect(board.x + board.width).toBeLessThanOrEqual(viewport.width + 1)
@@ -345,27 +359,12 @@ for (const trainer of TABLE_TRAINERS) {
     // area, which is the room the square sizes itself off (`100cqh`) — the padding a wide screen
     // puts around it is not unused space. Times `--board-scale`, which is the reader's own share
     // of that room and is 1 on anything narrower than a tablet (see the size-setting test below)
-    const room = await page.getByTestId('board-area').evaluate((el) => {
-      const style = getComputedStyle(el)
-      const px = (value: string) => parseFloat(value) || 0
-      return Math.min(
-        el.clientWidth - px(style.paddingLeft) - px(style.paddingRight),
-        el.clientHeight - px(style.paddingTop) - px(style.paddingBottom),
-      )
-    })
-    const boardEl = page.getByTestId('board').first()
-    const scale = await boardEl.evaluate((el) =>
-      parseFloat(getComputedStyle(el).getPropertyValue('--board-scale')),
-    )
-    const board = (await boardEl.boundingBox())!
-    expect(board.width, `board ${board.width} in ${room} at ${scale}`).toBeGreaterThan(
-      room * scale * 0.97,
-    )
-    // and no more than that share either, so the default's own scale is asserted rather than
-    // merely allowed — a board ignoring `--board-scale` passes the lower bound on its own
-    expect(board.width, `board ${board.width} in ${room} at ${scale}`).toBeLessThan(
-      room * scale * 1.03,
-    )
+    const scale = await page
+      .getByTestId('board')
+      .evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue('--board-scale')))
+    const ratio = await footprintScale(page)
+    expect(ratio).toBeGreaterThan(scale * 0.97)
+    expect(ratio).toBeLessThan(scale * 1.03)
   })
 
   test(`${trainer}: the size setting scales the board only where there is room`, async ({
@@ -388,22 +387,12 @@ for (const trainer of TABLE_TRAINERS) {
     await waitForStage(page)
 
     const sizable = !!viewport && viewport.width >= 768 && viewport.height >= 521
-    const board = (await page.getByTestId('board').first().boundingBox())!
-    const room = await page.getByTestId('board-area').evaluate((el) => {
-      const style = getComputedStyle(el)
-      const px = (value: string) => parseFloat(value) || 0
-      return Math.min(
-        el.clientWidth - px(style.paddingLeft) - px(style.paddingRight),
-        el.clientHeight - px(style.paddingTop) - px(style.paddingBottom),
-      )
-    })
-
-    const ratio = board.width / room
+    const ratio = await footprintScale(page)
     if (sizable) {
-      expect(ratio, `board ${board.width} in ${room}`).toBeGreaterThan(0.7 * 0.97)
-      expect(ratio, `board ${board.width} in ${room}`).toBeLessThan(0.8)
+      expect(ratio).toBeGreaterThan(0.7 * 0.97)
+      expect(ratio).toBeLessThan(0.8)
     } else {
-      expect(ratio, `board ${board.width} in ${room}`).toBeGreaterThan(0.97)
+      expect(ratio).toBeGreaterThan(0.97)
     }
   })
 
@@ -1167,4 +1156,99 @@ test('the felt never resizes across a turn, a kita or a kan', async ({ page, con
 
   await page.getByRole('button', { name: 'Kan' }).click()
   expectSameBox(await felt.boundingBox(), baseline, 'the felt, holding a kita and a kan')
+})
+
+test.describe('iPhone-sized landscape Match', () => {
+  const size = { width: 852, height: 393 }
+  test.use({ viewport: size, contextOptions: { screen: size }, isMobile: true, hasTouch: true })
+
+  test.beforeEach(async ({ page, browserName }, info) => {
+    // One run per engine; the suite otherwise has two viewport projects for each engine.
+    test.skip(!['mobile-landscape', 'desktop'].includes(info.project.name))
+    if (browserName === 'chromium') {
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', {
+        insets: { left: 59, right: 59, bottom: 21 },
+      })
+    }
+  })
+
+  test('all visible tiles fit and the hero hand lines up with the enlarged felt', async ({
+    page,
+  }) => {
+    for (const sanma of [false, true]) {
+      const wall = serializeTenhouOrdered(completeWall([], sanma, false, 'landscape-table'))
+      await page.goto(`/match?wall=${wall}&seat=E&aka=0&sanma=${Number(sanma)}`)
+      const tiles = page.getByTestId('hand-strip').getByRole('img')
+      await expect(tiles).toHaveCount(14)
+      const felt = (await page.getByTestId('felt').boundingBox())!
+      const hand = await drawnBox(page.getByTestId('hand-strip').locator('> div'))
+      const frame = (await page.getByTestId('table-footprint').boundingBox())!
+      expect(Math.abs(felt.width - felt.height)).toBeLessThanOrEqual(1)
+      expect(Math.abs(felt.x + felt.width / 2 - (hand.x + hand.width / 2))).toBeLessThanOrEqual(1)
+      const gap = hand.y - (felt.y + felt.height)
+      expect(gap).toBeGreaterThanOrEqual(0)
+      expect(gap).toBeLessThanOrEqual(8)
+      // Assert the painted square grows, not just that the hand moved up to fill the gap.
+      const room = (await page.getByTestId('board-area').boundingBox())!
+      expect(felt.height).toBeGreaterThan(room.height * 0.85)
+      const rings = page.getByTestId('seat-ring')
+      await expect(rings).toHaveCount(sanma ? 2 : 3)
+      for (const tile of await rings.getByRole('img').all()) {
+        const r = (await tile.boundingBox())!
+        expect(r.x).toBeGreaterThanOrEqual(frame.x - 1)
+        expect(r.y).toBeGreaterThanOrEqual(frame.y - 1)
+        expect(r.x + r.width).toBeLessThanOrEqual(frame.x + frame.width + 1)
+        expect(r.y + r.height).toBeLessThanOrEqual(frame.y + frame.height + 1)
+      }
+      const drawn = (await tiles.last().boundingBox())!
+      const lastHeld = (await tiles.nth(12).boundingBox())!
+      expect(drawn.x - (lastHeld.x + lastHeld.width)).toBeGreaterThanOrEqual(8)
+      // A clipped or overlaid hand is not playable; use normal touch hit testing.
+      await tiles.last().tap()
+      await expect(
+        page.locator('[data-testid="river"][data-seat="0"]').getByRole('img'),
+      ).not.toHaveCount(0)
+    }
+  })
+
+  test('a called hero hand shares the felt centre', async ({ page }) => {
+    const pinned = new Map<number, ReturnType<typeof parseTenhou>[number]>()
+    const five = parseTenhou('5p')[0]
+    for (const i of dealtIndices(1, 4).slice(0, 2)) pinned.set(i, five)
+    pinned.set(dealtIndices(1, 4)[2], parseTenhou('3m')[0])
+    pinned.set(52, five)
+    const wall = serializeTenhouOrdered(wallWithPinned(pinned, false, false, 'hero-pon'))
+    await page.goto(`/match?wall=${wall}&seat=S&aka=0&sanma=0&log=D05pTC10P5p5pD13m`)
+    await expect(page.getByTestId('hand-calls').getByRole('img')).toHaveCount(3)
+    const hand = await drawnBox(page.getByTestId('hand-strip').locator('> div'))
+    const felt = (await page.getByTestId('felt').boundingBox())!
+    expect(Math.abs(hand.x + hand.width / 2 - (felt.x + felt.width / 2))).toBeLessThanOrEqual(1)
+    // A real seat-control click while the called hand is visible; discard hit testing
+    // on this surface is covered above, for both player counts.
+    await page.getByRole('button', { name: 'S seat' }).tap()
+    await expect(page.getByRole('dialog')).toBeVisible()
+  })
+
+  test('a side rack with four kita clears the hand strip', async ({ page }) => {
+    // Four kita alongside a closed hand make a side rack longer than the felt.
+    // Rotate to watch its neighbour; none of the upright tiles or nuki may be cropped.
+    const hand = parseTenhou('19m1368p2479s444z')
+    const pinned = new Map(dealtIndices(0, 3).map((slot, i) => [slot, hand[i]]))
+    pinned.set(39, parseTenhou('4z')[0])
+    const wall = serializeTenhouOrdered(wallWithPinned(pinned, true, false, 'side-kita'))
+    await page.goto(`/efficiency?wall=${wall}&seat=0&aka=0&sanma=1`)
+    for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Kita', exact: true }).tap()
+    await expect(page.getByTestId('hand-calls').getByRole('img')).toHaveCount(4)
+    await page
+      .locator('[data-testid="seat-plate"][data-seat="1"]')
+      .getByRole('button', { name: 'Watch from here' })
+      .tap()
+    const side = page.locator('[data-testid="seat-ring"][data-seat="0"]')
+    await expect(side.getByRole('img')).toHaveCount(18)
+    const sideTiles = await drawnBox(side.locator('> div'))
+    const frame = (await page.getByTestId('table-footprint').boundingBox())!
+    expect(sideTiles.y).toBeGreaterThanOrEqual(frame.y - 1)
+    expect(sideTiles.y + sideTiles.height).toBeLessThanOrEqual(frame.y + frame.height + 1)
+  })
 })

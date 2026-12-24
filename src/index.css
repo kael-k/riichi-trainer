@@ -64,6 +64,26 @@ body {
   @apply bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100;
 }
 
+/* The ring frame stays square so each opponent's hand rotates onto the right edge.
+   Where the hero is drawn only in the hand strip, its bottom 10% band paints nothing.
+   A short screen can spend that band on a larger felt. Keep the width limit as well:
+   if the room is narrow (e.g. a docked log), the footprint still has to fit. */
+@media (max-height: 520px) {
+  .board-room:has(> .table-open-bottom) {
+    --table-height-share: 0.9;
+  }
+
+  .table-open-bottom {
+    aspect-ratio: 1 / var(--table-height-share, 1);
+    overflow: clip;
+  }
+
+  .table-open-bottom > :first-child {
+    position: absolute;
+    inset: 0 0 auto;
+  }
+}
+
 /* A win offer can be handed off using the seat gear while it is still pending. On a phone,
    let the offer wrap in the middle half of the felt rather than intercept its corner buttons.
    If the board area is wide enough for a whole gutter, put the card there instead; this keeps
@@ -77,7 +97,9 @@ body {
       position: absolute;
       right: 0;
       bottom: 0;
-      max-width: calc((100cqw - 100cqh * var(--board-scale, 1)) / 2 - 1rem);
+      max-width: calc(
+        (100cqw - 100cqh / var(--table-height-share, 1) * var(--board-scale, 1)) / 2 - 1rem
+      );
     }
   }
 }

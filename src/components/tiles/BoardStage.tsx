@@ -215,6 +215,7 @@ export function BoardStage({
   // paired by index rather than stored separately, so the one S-XL row keeps its one meaning
   const boardScale = BOARD_SCALES[(TILE_SCALES as readonly number[]).indexOf(tileScale)] ?? 1
   const clearLog = useLog((s) => s.clear)
+  const tableAndHand = Boolean(board && hand)
   const wide = useMediaQuery(WIDE_QUERY)
   const [logOpen, setLogOpen] = useState(wide)
   const [noticeShown, setNoticeShown] = useState(false)
@@ -311,7 +312,11 @@ export function BoardStage({
           } as CSSProperties
         }
       >
-        <div className="flex min-w-0 flex-1 flex-col">
+        {/* On a short table, reserve the chrome rail and both safe edges once, for the
+            board and its hand together. A boardless drill keeps its existing full-width hand. */}
+        <div
+          className={`flex min-w-0 flex-1 flex-col ${tableAndHand ? 'short:pr-[env(safe-area-inset-right)] short:pl-[calc(2.75rem+env(safe-area-inset-left))]' : ''}`}
+        >
           {/* a row above the board normally; standing in the left gutter held sideways, where it
             costs the square no height at all. Everything a hand needs mid-drill is here.
             `viewport-fit=cover` (index.html) puts the whole page under Safari's bars, so this —
@@ -333,7 +338,7 @@ export function BoardStage({
             row's own padding come to 368px, which an iPhone SE's 375px holds — it was the 28px of
             gaps that pushed the settings gear off the end. The buttons themselves never shrink,
             the 44px touch target being the invariant; the space between them is not. */}
-          <div className="z-40 flex w-full shrink-0 items-center gap-1 bg-white px-2 pt-[env(safe-area-inset-top)] max-[400px]:gap-0 dark:bg-neutral-950 short:absolute short:inset-y-0 short:left-0 short:w-11 short:flex-col short:justify-center short:px-0 short:pt-[env(safe-area-inset-top)] short:pb-[env(safe-area-inset-bottom)] short:pl-[env(safe-area-inset-left)]">
+          <div className="z-40 flex w-full shrink-0 items-center gap-1 bg-white px-2 pt-[env(safe-area-inset-top)] max-[400px]:gap-0 dark:bg-neutral-950 short:absolute short:inset-y-0 short:left-0 short:w-[calc(2.75rem+env(safe-area-inset-left))] short:flex-col short:justify-center short:px-0 short:pt-[env(safe-area-inset-top)] short:pb-[env(safe-area-inset-bottom)] short:pl-[env(safe-area-inset-left)]">
             <Link to="/" aria-label={t('common.back')} className={CHROME_BUTTON}>
               <ArrowLeft className="size-5" />
               <ChromeLabel>{t('common.back')}</ChromeLabel>
@@ -359,13 +364,11 @@ export function BoardStage({
             </div>
           </div>
 
-          {/* the gutter offset lives on this outer column, so both the HUD row below and the
-            centring row under it stay clear of the chrome column held sideways */}
           {/* `flow` hands the leftover height back here as well as in the board area below: this
             column is what actually reserves it, so a board area that has stopped growing past its
             content only moves the hand up once this one stops too */}
           <div
-            className={`flex min-h-0 flex-1 flex-col short:pl-[calc(2.75rem+env(safe-area-inset-left))] ${flow && !board ? 'roomy:flex-initial' : ''}`}
+            className={`flex min-h-0 flex-1 flex-col ${tableAndHand ? '' : 'short:pl-[calc(2.75rem+env(safe-area-inset-left))]'} ${flow && !board ? 'roomy:flex-initial' : ''}`}
           >
             {status && (
               // A strip of its own, full width, above the board — every shape but held sideways.
@@ -405,7 +408,7 @@ export function BoardStage({
                     // hand ring, its melds and their shadows cut off by it. The padding is on the
                     // size container, so `100cqh` is the room inside it and the square gives the
                     // 8px back rather than overflowing — it is 4px of air, not a scale change.
-                    'relative flex min-h-0 flex-1 items-center justify-center [container-type:size] short:py-1 roomy:p-4'
+                    'board-room relative flex min-h-0 flex-1 items-center justify-center [container-type:size] short:py-1 roomy:p-4'
               }
             >
               {board ? (
@@ -430,7 +433,7 @@ export function BoardStage({
                 // gutter beside a 338px felt is a HUD the size of the board, which reads as the
                 // board being small. `--gutter` is measured off the same container the square
                 // measures itself against.
-                <div className="pointer-events-none absolute inset-0 hidden [--gutter:calc((100cqw-min(100cqw,100cqh)*var(--board-scale,1))/2)] [--hud-w:clamp(7rem,calc(var(--gutter)-1rem),8rem)] short:block">
+                <div className="pointer-events-none absolute inset-0 hidden [--gutter:calc((100cqw-min(100cqw,100cqh/var(--table-height-share,1))*var(--board-scale,1))/2)] [--hud-w:clamp(7rem,calc(var(--gutter)-1rem),8rem)] short:block">
                   <div className="pointer-events-auto absolute top-2 right-2 w-[var(--hud-w)]">
                     <StatusCard>{status}</StatusCard>
                   </div>
@@ -488,10 +491,9 @@ export function BoardStage({
             </div>
           </div>
 
-          {/* Always the bottom-most (and, held sideways, still the full-width) row regardless of
-            orientation, so it carries the bottom inset (the home indicator) plus the side ones (a
-            landscape notch) rather than the chrome row above, which only ever owns one edge at a
-            time. Its own height no longer varies turn to turn wherever the board is limited by
+          {/* Always the bottom-most row, so it owns the home-indicator inset. On a short
+            table the shared play column already owns both side insets; only symmetric
+            tile padding belongs here. Its own height no longer varies turn to turn wherever the board is limited by
             height: the claim prompt and the kita/kan row float over the board instead (`controls`
             above), and `HandDisplay` sizes itself to this strip rather than wrapping into a second
             row (its own `--hand-slots`/`--hand-tile-w`, declared there because a custom property
@@ -503,7 +505,7 @@ export function BoardStage({
             this strip leaves. */}
           <div
             data-testid="hand-strip"
-            className="flex max-h-[35svh] shrink-0 justify-center overflow-auto pr-[max(0.5rem,env(safe-area-inset-right))] pb-[calc(0.5rem+env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] [container-type:inline-size]"
+            className={`flex max-h-[35svh] shrink-0 justify-center overflow-auto pr-[max(0.5rem,env(safe-area-inset-right))] pb-[calc(0.5rem+env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] [container-type:inline-size] ${tableAndHand ? 'short:px-2' : ''}`}
           >
             {hand}
           </div>

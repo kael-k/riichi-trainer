@@ -32,6 +32,13 @@ it was laid out in, so a score positioned against the unrotated box lands on the
 **`||`, not `??`, for the wind.** A caller writing `seatsEnabled && <SeatStrip/>` hands back
 `false` when the panel is off, and a nullish check reads `false` as a node to render.
 
+**Landscape tables and their hand share a play area.** On a short screen the stage
+reserves the toolbar and both side safe areas once for the table and the hand. If the
+bottom seat has no tiles on the outer ring, the footprint ends at the bottom of the
+felt; the hero's tiles are already in the separate hand strip. The underlying ring
+stays square so opponent hands and calls rotate normally. Portrait and larger screens
+keep their square footprint and existing size preference.
+
 **Transient controls live in the `controls` overlay.** The hand strip is `shrink-0` and its height
 feeds the board area's `100cqh`: a claim prompt in flow there resizes the felt the moment it
 appears and walks the hand out from under the reader's finger. An empty overlay card is still
