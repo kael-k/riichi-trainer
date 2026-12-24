@@ -4,7 +4,8 @@ import type { HououOpenContext } from './hououThreat'
 import type { YakuRoute } from './policy'
 import { totalRounds, type Swing } from './placement'
 import { ronValue, type ScoringRules } from './score'
-import { NUM_TILE_TYPES, type TileId } from './tiles'
+import { SANMA_NOTEN_PENALTY, SANMA_RIICHI_PRIOR, sanmaRonScenario } from './sanmaPrior'
+import { HONOR, NUM_TILE_TYPES, type TileId } from './tiles'
 
 /**
  * The swappable weight unit of the EV model: how a seat estimates the costs the push/fold identity
@@ -36,6 +37,11 @@ export interface ThreatCost {
   dealer: boolean
   /** The turn they declared on, if it is known (`ThreatView.riichiTurn`). */
   riichiTurn?: number
+  /** Known extracted Norths, and exposed dora/aka excluding those Norths. Sanma only. */
+  nuki?: number
+  visibleDora?: number
+  /** Number of revealed fixed groups, including closed kans. */
+  fixedMelds?: number
   /** Provided by Houou only; this opponent has not declared riichi. */
   open?: HououOpenContext
 }
@@ -54,6 +60,7 @@ export interface BoardCost {
   unseen: Uint8Array
   /** Dora *kinds* in play, indicators already resolved. */
   dora: readonly TileId[]
+  aka?: boolean
   /** P(some threat completes on their own draw, this turn). Board combinatorics rather than a
    *  model weight — `ev.ts` derives it the same way for both models, off each one's own risks. */
   tsumoChance: number
@@ -81,6 +88,7 @@ export interface EvModel {
   readonly name: EvModelName
   /** The wait-shape prior `dealInRisk` runs under. */
   readonly prior: ShapePrior
+  priorFor(sanma: boolean): ShapePrior
   /** Points a ron by this threat costs the discarder
    *  (`docs/model/push-fold.md#what-a-deal-in-costs`). */
   dealInCost(threat: ThreatCost, board: BoardCost): number
@@ -197,6 +205,7 @@ export const WINNING_HAND_SIZE = 14
 export const STATISTICAL: EvModel = {
   name: 'statistical',
   prior: UNIFORM_PRIOR,
+  priorFor: () => UNIFORM_PRIOR,
 
   /**
    * A riichi hand priced from first principles: one han for the riichi itself, one stated han for
@@ -354,15 +363,14 @@ export const STATISTICAL: EvModel = {
 }
 
 /**
- * The measured model: every number read off Tenhou houou logs, from the tables
- * `scripts/build-ev-models.mjs` extracts.
- *
- * Its domain is those logs, so it declares one incompatibility: the database is four-player, and
- * there is no three-player wait distribution or fold cost in it (`docs/model/limits.md#sanma`).
+ * Heuristic: measured four-player Tenhou tables plus public-board inference, and a separate
+ * provisional three-player profile. The latter does not reuse any measured yonma weights
+ * and must not be described as calibrated; see sanmaPrior.ts for assumptions.
  */
 export const HOUOU: EvModel = {
   name: 'houou',
   prior: HOUOU_PRIOR,
+  priorFor: (sanma) => (sanma ? SANMA_RIICHI_PRIOR : HOUOU_PRIOR),
 
   /**
    * What a riichi hand actually paid, by the turn it was declared on and by whether the declarer
@@ -380,6 +388,7 @@ export const HOUOU: EvModel = {
    * needs a new extraction.
    */
   dealInCost(threat, board) {
+    if (board.rules.sanma) return sanmaThreatValue(threat, board)
     const table = threat.dealer ? HOUOU_HAND_SCORE.dealer : HOUOU_HAND_SCORE.nonDealer
     const open = threat.open
     const turn = clamp(threat.riichiTurn ?? board.turn, 0, table.ron.length - 1)
@@ -419,6 +428,14 @@ export const HOUOU: EvModel = {
    * — the columns rise with the turn, so this understates.
    */
   winValue(hand, board) {
+    if (board.rules.sanma) {
+      if (!hand.closed && hand.route === null) return 0
+      const base = hand.closed ? (hand.riichi ? 2 : 1) : ROUTE_HAN[hand.route ?? 'other']
+      return (
+        sanmaRonScenario(base + hand.dora, board.dealer, board.rules, 0, hand.closed) +
+        board.rules.honba * 300
+      )
+    }
     const table = board.dealer ? HOUOU_HAND_SCORE.dealer : HOUOU_HAND_SCORE.nonDealer
     const honba = board.rules.honba * 300
     if (!hand.closed) {
@@ -441,6 +458,24 @@ export const HOUOU: EvModel = {
    * of hands, so a thin cell falls back to the nearest turn that is not thin.
    */
   giveUpCost(threats, board) {
+    if (board.rules.sanma) {
+      // One modeled end via opponent self-draw, or a noten payment at exhaustion.
+      // With no declared or inferred threat there is no modeled tsumo; noten is
+      // a stated scenario, not an observed fold loss.
+      if (threats.length === 0) return -SANMA_NOTEN_PENALTY
+      const survive = (1 - clamp(board.tsumoChance, 0, 1)) ** board.drawsLeft
+      const share =
+        threats.reduce(
+          (sum, threat) =>
+            sum +
+            sanmaThreatValue(threat, board) *
+              (threat.dealer ? 1 / 3 : board.dealer ? 1 / 2 : 1 / 4),
+          0,
+        ) / threats.length
+      const declared = threats.filter((t) => !t.open).length
+      const noten = declared === 2 ? 2000 : declared === 1 ? 1000 : SANMA_NOTEN_PENALTY
+      return -(1 - survive) * (share + board.rules.honba * 100) - survive * noten
+    }
     // The betaori table was measured against declarations, not inferred open hands. Open risk
     // is charged to each discard and its continuation; don't pass it off as a measured matchup.
     const declared = threats.filter((threat) => !threat.open)
@@ -468,6 +503,13 @@ export const HOUOU: EvModel = {
    * declared", which is the question this table can actually answer.
    */
   riichiUplift(_handValue, board) {
+    if (board.rules.sanma) {
+      // Stated finite-score scenario, not the yonma population contrast.
+      return (
+        sanmaRonScenario(3, board.dealer, board.rules) -
+        sanmaRonScenario(2, board.dealer, board.rules)
+      )
+    }
     const table = board.dealer ? HOUOU_HAND_SCORE.dealer : HOUOU_HAND_SCORE.nonDealer
     const turn = clamp(board.turn, 0, table.ron.length - 1)
     const riichi = nearestSample(table.ron, table.ronSamples, turn)
@@ -485,15 +527,62 @@ export const HOUOU: EvModel = {
    * ahead are the ones with something to lose.
    */
   swing(rank, round, _rules) {
+    if (_rules.sanma) {
+      // Independent zero-mean transfer scenarios, not a measured rank profile.
+      // Each seat is payer and winner in a third of simplified rounds.
+      const ordinary = sanmaRonScenario(3, false, _rules)
+      const dealer = sanmaRonScenario(3, true, _rules)
+      const square = (2 * ordinary ** 2 + dealer ** 2) / 3
+      return {
+        mean: 0,
+        stddev: Math.sqrt((2 / 3) * square * Math.max(1, totalRounds(true) - round)),
+      }
+    }
     const row = clamp(rank - 1, 0, HOUOU_SWING.mean.length - 1)
     const column = clamp(round, 0, HOUOU_SWING.mean[row].length - 1)
     return { mean: HOUOU_SWING.mean[row][column], stddev: HOUOU_SWING.stddev[row][column] }
   },
 
+  // Keep the public selection gated until it labels these estimates provisional.
   unsupported: (sanma) =>
-    sanma
-      ? 'measured on four-player Tenhou houou games; no three-player wait or fold data exists'
-      : null,
+    sanma ? 'provisional three-player parameters are not yet publicly selectable' : null,
+}
+
+/** Ron price conditional on a legal win. Integrates concealed indicator dora under
+ * an availability assumption; no concealed tile is inspected. Known nuki and
+ * revealed meld bonuses are explicit. Red and ura are represented by stated
+ * uncertainty, not a claimed posterior over particular hidden hands. */
+function sanmaThreatValue(threat: ThreatCost, board: BoardCost): number {
+  const pool = board.unseen.reduce((a, b) => a + b, 0)
+  const slots = Math.max(0, 14 - 3 * (threat.fixedMelds ?? threat.open?.openMelds ?? 0))
+  const hiddenDora =
+    pool > 0 ? (slots * board.dora.reduce((a, id) => a + (board.unseen[id] ?? 0), 0)) / pool : 0
+  const uncertain = hiddenDora + (board.aka ? 0.25 : 0) + (threat.open ? 0 : 0.5)
+  const north = (threat.nuki ?? 0) * (1 + board.dora.filter((id) => id === HONOR + 3).length)
+  const open = threat.open
+  if (!open)
+    return sanmaRonScenario(
+      2 + north + (threat.visibleDora ?? 0),
+      threat.dealer,
+      board.rules,
+      uncertain,
+    )
+  // The open hypothesis is conditional on having a legal yaku; visible yakuhai
+  // is a lower bound, and an unspecified winning route needs at least one han.
+  const price = (route: number) =>
+    sanmaRonScenario(
+      Math.max(1, open.yakuhaiHan + route + ((threat.fixedMelds ?? open.openMelds) === 4 ? 2 : 0)) +
+        open.visibleDora,
+      threat.dealer,
+      board.rules,
+      uncertain,
+      false,
+    )
+  const base = price(0)
+  if (!open.flush) return base
+  const flush =
+    open.flush.honoursMelded || open.flush.suit === 'm' ? price(2) : (price(2) + price(5)) / 2
+  return base + (flush - base) * open.flush.confidence
 }
 
 export const EV_MODELS: Record<EvModelName, EvModel> = {

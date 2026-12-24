@@ -1,5 +1,6 @@
 import type { ThreatView } from './danger'
 import { HOUOU_PRIOR } from './hououPrior'
+import { SANMA_RIICHI_PRIOR } from './sanmaPrior'
 import { HONOR, inTileSet, isHonor, isTerminalOrHonor, NUM_TILE_TYPES, type TileId } from './tiles'
 import { TILES_PER_KIND } from './wall'
 
@@ -68,6 +69,8 @@ export type WaitShape =
  */
 export interface ShapePrior {
   name: string
+  /** Optional stated share for a ruleset-specific thirteen-sided kokushi. */
+  kokushiShare?: number
   kind: 'measured' | 'uniform'
   weights: Record<Exclude<WaitShape, 'shanpon' | 'kokushi'>, readonly number[]>
   /** `shanpon[low][high]`, both indexed 0 for honours. Only the upper triangle is populated. */
@@ -356,7 +359,7 @@ export function dealInRisk(
   threat: ThreatView,
   visible: Uint8Array,
   sanma: boolean,
-  prior: ShapePrior = HOUOU_PRIOR,
+  prior: ShapePrior = sanma ? SANMA_RIICHI_PRIOR : HOUOU_PRIOR,
   condition?: WaitCondition,
 ): DealInRisk[] {
   const unseen = unseenFrom(visible, sanma)
@@ -410,7 +413,14 @@ function threatTerms(
   }
   // kokushi's weight is a share of everything else rather than a bucket of its own, so the one
   // stated constant means the same thing under either prior
-  const kokushi = build(KOKUSHI, threat.seat, unseen, furiten, prior, KOKUSHI_SHARE * total)
+  const kokushi = build(
+    KOKUSHI,
+    threat.seat,
+    unseen,
+    furiten,
+    prior,
+    (prior.kokushiShare ?? KOKUSHI_SHARE) * total,
+  )
   if (weight && kokushi.weight > 0) kokushi.weight *= weight(kokushi)
   terms.push(kokushi)
   total += kokushi.weight
@@ -547,7 +557,7 @@ export function combinedDealInRisk(
   threats: readonly ThreatView[],
   visible: Uint8Array,
   sanma: boolean,
-  prior: ShapePrior = HOUOU_PRIOR,
+  prior: ShapePrior = sanma ? SANMA_RIICHI_PRIOR : HOUOU_PRIOR,
   joint = false,
 ): DealInRisk[] {
   if (threats.length === 0) return emptyRisks()

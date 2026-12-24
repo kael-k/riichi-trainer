@@ -4,6 +4,7 @@ import type { DealInRisk } from './dealIn'
 import type { BoardCost } from './evModel'
 import { HOUOU_HAND_SCORE } from './hououPrior'
 import { waits } from './policy'
+import { SANMA_RON_PER_OPPONENT } from './sanmaPrior'
 import { scoreHand } from './score'
 
 const STICK = 1000
@@ -12,7 +13,8 @@ const STICK = 1000
 // late-turn cells. This is an opportunity proxy, not a calibrated win probability. We have no
 // comparable dama-tsumo cohort. Use the SAME exposure for both branches rather than inventing
 // individual opponents' discard policies (or pretending dama yaku exists on every wait).
-function ronPerOpponent(dealer: boolean): number {
+function ronPerOpponent(dealer: boolean, sanma: boolean): number {
+  if (sanma) return SANMA_RON_PER_OPPONENT
   const cohort = dealer ? HOUOU_HAND_SCORE.dealer : HOUOU_HAND_SCORE.nonDealer
   const total = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0)
   return total(cohort.ronSamples) / total(cohort.tsumoSamples) / 3
@@ -33,15 +35,14 @@ export function hououDeclarationEdge(
   const live = waits(view.hand, view.sanma).filter((t) => board.unseen[t] > 0)
   if (pool === 0 || live.length === 0) return 0
   const winTiles = new Set(live)
-  const share = ronPerOpponent(view.dealer)
+  const share = ronPerOpponent(view.dealer, view.sanma)
   const pot = STICK * view.match.riichiSticks
   const furiten = view.furiten
   const first =
     view.turn === 1 && !view.river.length && view.players.every((p) => !p.melds.length && !p.nuki)
   const melds = [...view.melds]
   const indicators = view.doraIndicators.map((t) => t.id)
-  const redMask =
-    view.aka === true && !view.sanma && live.some((t) => akaBit(t)) ? unseenFiveMask(view) : 0
+  const redMask = view.aka === true && live.some((t) => akaBit(t)) ? unseenFiveMask(view) : 0
   const outcomes = (declare: boolean, double: boolean) => {
     let ronP = 0,
       ronValue = 0,
@@ -146,6 +147,7 @@ export function hououDeclarationEdge(
   // Ordinary declaration decides now vs never, as before. For a discard comparison,
   // generously give the not-ready alternative the *same* wait on its next discard. Only
   // the advantage of declaring this orbit, not the whole rest of the hand, is credited.
-  if (!compareDelayed || now <= never || view.wallLeft - view.players.length < 4) return now - never
+  if (!compareDelayed || now <= never || view.wallLeft - view.players.length < playerCount)
+    return now - never
   return now - Math.max(never, branch('later'))
 }

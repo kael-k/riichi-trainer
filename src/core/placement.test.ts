@@ -158,8 +158,11 @@ describe('the two models derive the same shape from different sources', () => {
     expect(statistical.swing(4, 3, YONMA).mean).toBe(0)
   })
 
-  it('the derived side follows a three-player table where the measured one may not', () => {
+  it('three-player placement uses a distinct stated transfer scenario', () => {
     expect(statistical.swing(1, 0, SANMA).stddev).toBeGreaterThan(0)
-    expect(houou.unsupported(true)).not.toBeNull()
+    expect(houou.unsupported(true)).toMatch(/provisional/)
+    expect(houou.swing(1, 0, SANMA).stddev).toBeGreaterThan(0)
+    expect(houou.swing(1, 0, SANMA).mean).toBe(0)
+    expect(houou.swing(1, 0, SANMA).stddev).not.toBe(houou.swing(1, 0, YONMA).stddev)
   })
 })

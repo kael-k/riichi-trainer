@@ -216,7 +216,7 @@ ruleset is being played, like `sanma`, so it defaults **on**.
 nobody having melded.
 
 - **"First draw, uninterrupted" is `river.length === 0` plus no melds or Kita anywhere, never
-`turn === 1`.** Kita interrupts the opening even though it does not leave a meld.
+  `turn === 1`.** Kita interrupts the opening even though it does not leave a meld.
 - **`beginTurn` asks after the tsumo check**: a dealt thirteen-orphan kokushi is nine distinct
   terminals and a completed hand at once, and the win outranks the abort.
 - `RoundState.ended` gains **`'abort'`**, not `'exhaustive'`: nobody is noten and nobody pays.
@@ -390,7 +390,8 @@ What the models compute and why is the docs site. What breaks quietly:
 - **`core/table.ts#evOf` and `#actionStats` are the only surfaces, on demand, never a getter
   beside `ranked`/`danger`** — those are milliseconds and this is hundreds of them at 2-shanten.
   `actionStats` ranks exhaustively under both models per log row, so it runs in a worker, and its
-  answer is plain data; houou in sanma is `unsupported: true` with no numbers, never statistical's.
+  answer is plain data; the Heuristic selects independent provisional sanma parameters rather than
+  borrowing its measured yonma priors.
 - **`rankDiscards` needs the hand mid-turn and throws otherwise.** `Algorithm.riichi` is asked
   _after_ the discard, so its view holds thirteen tiles and ranking from it would leave a
   twelve-tile hand the DP can never complete.
@@ -418,7 +419,8 @@ What the models compute and why is the docs site. What breaks quietly:
   `combined` entry is zero there, so the sort would fall through to its `a - b` tie-break.
 - **`EvModel.winValue` fires only where `Outlook.score` is undefined**, leaving the exact DP
   untouched wherever it ran. It takes a `HandShape`, never tiles, so a price never sees a hand.
-- **`houou.unsupported(sanma)` returns the reason it may not speak, never a silent swap.**
+- **The Heuristic must not reuse measured yonma inputs for sanma.** The provisional sanma assumptions
+  and their scope are documented in [docs/model/sanma-draft.md](docs/model/sanma-draft.md).
 - `ev.ts#foldRanking` is the fold branch priced per tile, leaving `foldEv` untouched so `EV_GOLDEN`
   does not move; `pushRankingOf` is its efficiency-side twin, always forcing `exhaustive: true`. The
   grading band both feed lives in `features/table/evGrade.ts`, not either trainer's folder.

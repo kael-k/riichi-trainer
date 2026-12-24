@@ -158,14 +158,19 @@ Changing either candidate count changes which discards an EV seat makes.
 
 ## Sanma
 
-Every EV model declares which rulesets it may speak about. The measured model is **four-player only**
-— its logs are four-player Tenhou hanchan, and no three-player equivalent exists. It returns the
-reason it cannot answer rather than silently handing back a number measured on a different game.
+The Heuristic now has a separate [provisional sanma parameter set](./sanma-draft).
+It remains gated from public selection pending the provisional labeling and migration.
+Its sanity checks are not human probability calibration. The measured four-player wait,
+score, fold and placement tables remain four-player data; they are not rescaled and reused as
+sanma data. Some specialist four-player overlays remain explicitly scoped to yonma until
+separate validation is available.
 
-The derived model is compatible with every ruleset by construction.
+The Statistical baseline still supports sanma through its original assumptions. Its role as a
+public alternative is being retired as recorded in [the consolidation decision](./consolidation).
 
-Neither measured table can follow kiriage mangan or kan dora, for the same reason: the games behind
-them played neither.
+Neither measured table can infer a different kiriage mangan or kan dora distribution merely
+from a rules flag. Exact scoring follows the native rule set; measurements describe the
+population and rules from which they came.
 
 ## The grading band
 

@@ -77,8 +77,26 @@ describe('the houou model', () => {
     expect(uplift).toBeGreaterThan(0)
   })
 
-  it('refuses three-player rules, and says why', () => {
-    expect(houou.unsupported(true)).toMatch(/four-player/)
+  it('sanma prices public norths, stacked north indicators, and own bonuses without borrowing yonma', () => {
+    const b = board({ rules: { sanma: true, honba: 0, kiriageMangan: false } })
+    const noNuki = houou.dealInCost(NON_DEALER, b)
+    const nuki = houou.dealInCost({ ...NON_DEALER, nuki: 1 }, b)
+    expect(nuki).toBeGreaterThan(noNuki)
+    const north = { ...b, dora: [30] }
+    expect(houou.dealInCost({ ...NON_DEALER, nuki: 1 }, north)).toBeGreaterThan(
+      houou.dealInCost(NON_DEALER, north),
+    )
+    const shape = { closed: true, riichi: true, dora: 0, route: null }
+    expect(houou.winValue({ ...shape, dora: 1 }, b)).toBeGreaterThan(houou.winValue(shape, b))
+    expect(houou.winValue({ ...shape, closed: false }, b)).toBe(0)
+    expect(houou.giveUpCost([NON_DEALER], { ...b, tsumoChance: 0 })).toBe(-1000)
+    expect(houou.giveUpCost([NON_DEALER, DEALER], { ...b, tsumoChance: 0 })).toBe(-2000)
+  })
+
+  it('selects a separate provisional three-player prior', () => {
+    expect(houou.unsupported(true)).toMatch(/provisional/)
+    expect(houou.priorFor(true).name).toBe('sanma-riichi-provisional')
+    expect(houou.priorFor(false)).toBe(houou.prior)
     expect(houou.unsupported(false)).toBeNull()
   })
 })
