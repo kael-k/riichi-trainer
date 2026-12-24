@@ -80,7 +80,9 @@ Only the older **Push EV (legacy)** and **Whole-hand fold EV** grading objective
 
 Classic grading is unchanged. The four alternative objectives compare at their displayed precision without these bands, and can abstain if a missing estimate prevents a fair comparison. See [which question is graded](./compare-discards.md#which-question-is-the-trainer-grading).
 
-<span id="still-owed"></span>
+## Still owed
+
+The measurements below would test how well the estimates transfer beyond their original games.
 
 ### Calibration
 
