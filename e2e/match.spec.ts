@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test'
 /**
  * `/match`'s replay of a recorded tenhou.net/6 game: loaded from the setup screen, stepped with
  * the HUD and the arrow keys, its log growing behind the cursor and pricing each free discard
- * under both EV models in the stats worker — the part only a real browser runs.
+ * under the Heuristic model in the stats worker — the part only a real browser runs.
  */
 
 const FIXTURE = 'src/core/testdata/convlog.json'
@@ -52,8 +52,7 @@ test('a loaded game steps forward, its log growing and priced', async ({ page })
   }
   const log = page.getByTestId('session-panel').or(page.getByTestId('log-drawer'))
   await expect(log.getByText(/discarded/).first()).toBeVisible()
-  // the watched seat's first free discard, priced under both models (up to ~2 s a row, queued)
-  await expect(log.getByText(/^Statistical \(/).first()).toBeVisible({ timeout: 60_000 })
+  // the watched seat's first free discard, priced under Heuristic (up to ~2 s a row, queued)
   await expect(log.getByText(/^Heuristic \(/).first()).toBeVisible({ timeout: 60_000 })
 
   await expect(log.getByText(/^Heuristic reference \(assuming Placement\):/).first()).toBeVisible({
@@ -81,9 +80,7 @@ test('H4 explains the open dealer read in the real review worker', async ({ page
   await expect(
     log.getByText(/^Raw tile efficiency:.*19 unseen improving copies/).first(),
   ).toBeVisible()
-  await expect(
-    log.getByText(/^Statistical .*deal-in 0.0% · open threats not modeled/).first(),
-  ).toBeVisible()
+  await expect(log.getByText(/^Statistical \(/)).toHaveCount(0)
 })
 
 test('an old /lab situation link lands on /match with its query intact', async ({ page }) => {

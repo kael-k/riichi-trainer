@@ -56,7 +56,11 @@ export function resolveSeatConfig(
       (seat === defaultSeat ? 'manual' : 'efficiency'),
   )
   if (requireManual && !modes.includes('manual')) modes[defaultSeat] = 'manual'
-  const ev = Array.from({ length: players }, (_, seat) => config?.ev?.[seat] ?? DEFAULT_EV_SEAT)
+  const ev: EvSeat[] = Array.from({ length: players }, (_, seat) => ({
+    ...DEFAULT_EV_SEAT,
+    ...config?.ev?.[seat],
+    model: 'houou',
+  }))
   return { modes, ev }
 }
 
@@ -91,7 +95,7 @@ export function withSeatEv(
   patch: Partial<EvSeat>,
 ): (EvSeat | undefined)[] {
   const next = [...(ev ?? [])]
-  next[seat] = { ...DEFAULT_EV_SEAT, ...next[seat], ...patch }
+  next[seat] = { ...DEFAULT_EV_SEAT, ...next[seat], ...patch, model: 'houou' }
   return next
 }
 

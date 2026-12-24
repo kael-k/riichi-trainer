@@ -46,13 +46,13 @@ rather than trusted:
 
 Each line expands into its own terms, down to the individual wait hypotheses the deal-in figure was
 summed from, and that is why both layers underneath were built term-first rather than number-first.
-`/match`'s log shows the totals under each discard, once per model.
-These **points what-ifs** price every held discard as a push. They are not the playing bot's
+`/match`'s log shows the totals under each discard, under Heuristic.
+These **points what-ifs** price every held discard as a push under Heuristic. They are not the playing bot's
 recommendation. A separate heuristic policy line shows its actual shortlist-versus-fold decision
 under the live heuristic seat's objective, or, on an imported game or another player's turn, a
 reference decision explicitly assuming placement. On a recorded meld it compares the best
 qualifying call with passing; a tie passes. A Tenhou log does not tell us which bot played
-or which unrecorded call offers it considered. No heuristic recommendation is shown for sanma.
+or which unrecorded call offers it considered. Sanma reference recommendations use explicitly provisional three-player parameters.
 Alongside these model choices, **raw tile efficiency** compares the logged discard to the
 best legal shape, or the best legal discard after a recorded chi/pon to passing. A daiminkan
 is shown before its unknown replacement draw. Shanten and unseen improving copies use the
@@ -219,13 +219,11 @@ a seat with a **lead to protect** that diverges.
 
 ## The models may not borrow from each other
 
-The statistical model derives prices from combinatorics; the heuristic model combines real-game
-measurements with rules of thumb for reading the table. Each supplies a prior, deal-in and fold costs,
-a riichi uplift, a win value, and a declaration of which rulesets it supports.
-
-A measured fold price against a derived deal-in cost would be a third model that nobody chose and
-whose terms do not decompose. So the rule is absolute, and a model that cannot speak about a board
-says so rather than silently substituting the other one's number.
+Heuristic is the only public quantitative model. It combines measured four-player data and
+stated contextual estimates; its sanma parameters are independent and provisional. The internal
+Statistical reference retains its original prices and priors for diagnostic reproduction.
+Learners should compare the underlying evidence and alternative discards, not two unexplained
+model recommendations. See [the consolidation decision](./consolidation).
 
 <span id="houou-riichi-versus-dama-on-the-actual-wait"></span>
 

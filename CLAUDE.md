@@ -389,7 +389,7 @@ What the models compute and why is the docs site. What breaks quietly:
 
 - **`core/table.ts#evOf` and `#actionStats` are the only surfaces, on demand, never a getter
   beside `ranked`/`danger`** — those are milliseconds and this is hundreds of them at 2-shanten.
-  `actionStats` ranks exhaustively under both models per log row, so it runs in a worker, and its
+  `actionStats` ranks exhaustively under the public Heuristic per log row, so it runs in a worker, and its
   answer is plain data; the Heuristic selects independent provisional sanma parameters rather than
   borrowing its measured yonma priors.
 - **`rankDiscards` needs the hand mid-turn and throws otherwise.** `Algorithm.riichi` is asked
@@ -514,7 +514,7 @@ Other rules that hold across trainers:
   line's favor for the same ukeire gain, and more unseen copies of the alternative's draw. A
   discarded copy stays seen, and a simulated draw adds one seen copy. Free kan/kita warnings take
   precedence; all warnings count as correct, and Advanced EV skips this lookahead.
-- **The table app (never solo) can grade a plain discard on the EV model instead of ukeire,
+- **The table app (never solo) can grade a plain discard on Heuristic EV instead of ukeire,
   Advanced-only and alpha.** `EfficiencyOptions.ev` exists only on the table hook's own types, so
   the mode is structurally unreachable in solo, not merely defaulted off. `applyEvGrade` overrides
   the verdict with binary ok/error and leaves `yours`/`best`/`missed` untouched. **Kita and kan stay

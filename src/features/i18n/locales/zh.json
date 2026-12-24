@@ -111,9 +111,9 @@
     },
     "evModelHint": {
       "statistical": "根据未见牌进行估算。即使启发式模型选择防守，它有时仍会进攻。",
-      "houou": "利用牌桌上可见的线索和实战数据判断对手的威胁，决定进攻还是防守。仅适用于四人麻将。"
+      "houou": "根据可见线索与统计估计评估威胁并决定进攻或防守。"
     },
-    "evFourPlayerOnly": "启发式模型仅适用于四人麻将。",
+    "evSanmaProvisional": "三人麻将的估计为暂定值，尚未通过真实对局校准。",
     "evObjectiveLabel": "目标",
     "evObjective": {
       "points": "点数",

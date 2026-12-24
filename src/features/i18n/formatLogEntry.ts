@@ -290,6 +290,7 @@ export function formatStatsLines(
   made: RoundLogEntry,
   t: TFunction,
   locale: string,
+  sanma = false,
 ): string[] {
   const points = new Intl.NumberFormat(locale, {
     signDisplay: 'exceptZero',
@@ -499,6 +500,13 @@ export function formatStatsLines(
       )
     }
   }
+  // The recorded round's rule set, not the viewer's current preferences, determines provenance.
+  // One note covers the policy, predicted payments and risks without relabeling recorded outcomes.
+  if (
+    sanma &&
+    (policy || stats.models.some((price) => price.model === 'houou' && !price.unsupported))
+  )
+    lines.unshift(t('seats.evSanmaProvisional'))
   return lines
 }
 

@@ -4,7 +4,7 @@ The three-player model uses a separate, **provisional, stated** parameter set. I
 measured Houou three-player model. The existing four-player measured coefficients have not
 been fitted again or substituted into this domain. The intended purpose is an initial supported
 analysis and policy baseline, not calibrated danger percentages or a claim about playing rank.
-Public selection remains gated in this draft until the next stage labels the estimates provisional.
+Public controls and replay estimates identify sanma as provisional.
 
 ## Rules versus estimates
 

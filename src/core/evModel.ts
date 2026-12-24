@@ -11,8 +11,8 @@ import { HONOR, NUM_TILE_TYPES, type TileId } from './tiles'
  * The swappable weight unit of the EV model: how a seat estimates the costs the push/fold identity
  * is built out of.
  *
- * Two of them ship, and the rule between them is that **neither may borrow a number from the
- * other**. `statistical` derives every figure from combinatorics a reader can check on paper;
+ * The Heuristic is the public model. Statistical is retained as the historical internal
+ * reference; its results must remain attributable to its original assumptions. `statistical` derives every figure from combinatorics a reader can check on paper;
  * `houou` uses measured prices and, for open hands, public heuristics (not borrowed from the
  * other model). A mixed answer — a
  * measured fold price against a derived deal-in cost — would be a third model nobody chose, and
@@ -543,9 +543,8 @@ export const HOUOU: EvModel = {
     return { mean: HOUOU_SWING.mean[row][column], stddev: HOUOU_SWING.stddev[row][column] }
   },
 
-  // Keep the public selection gated until it labels these estimates provisional.
-  unsupported: (sanma) =>
-    sanma ? 'provisional three-player parameters are not yet publicly selectable' : null,
+  // Sanma estimates are provisional, and labeled as such at their public entry points.
+  unsupported: () => null,
 }
 
 /** Ron price conditional on a legal win. Integrates concealed indicator dora under

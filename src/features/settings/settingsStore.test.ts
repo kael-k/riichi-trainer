@@ -130,7 +130,7 @@ describe('settingsStore table section', () => {
     const folding = useSettings.getState().folding
     expect(folding.feedbackAtEnd).toBe(true)
     expect(folding.evGrading).toBe(false)
-    expect(folding.evModel).toBe('statistical')
+    expect(folding.evModel).toBe('houou')
     expect(folding.evBands).toEqual(FOLD_EV_BANDS)
   })
 
@@ -148,8 +148,48 @@ describe('settingsStore table section', () => {
     const { PUSH_EV_BANDS } = await import('../table/evGrade')
     const efficiency = useSettings.getState().efficiency
     expect(efficiency.evGrading).toBe(false)
-    expect(efficiency.evModel).toBe('statistical')
+    expect(efficiency.evModel).toBe('houou')
     expect(efficiency.evBands).toEqual(PUSH_EV_BANDS)
+  })
+
+  it('migrates retired v3 selection to Heuristic without losing preferences or distinct bands', async () => {
+    localStorage.setItem(
+      'riichi-trainer-settings',
+      JSON.stringify({
+        version: 3,
+        state: {
+          advanced: true,
+          sanma: true,
+          locale: 'it',
+          folding: {
+            feedbackAtEnd: true,
+            evGrading: true,
+            evModel: 'statistical',
+            evBands: { statistical: { near: 12, wrong: 34 }, houou: { near: 56, wrong: 78 } },
+          },
+          efficiency: {
+            evGrading: false,
+            evModel: 'statistical',
+            evBands: { statistical: { near: 99, wrong: 111 } },
+          },
+        },
+      }),
+    )
+    const { useSettings } = await import('./settingsStore')
+    const { PUSH_EV_BANDS } = await import('../table/evGrade')
+    const state = useSettings.getState()
+    expect(state).toMatchObject({ advanced: true, sanma: true, locale: 'it' })
+    expect(state.folding).toMatchObject({
+      feedbackAtEnd: true,
+      evGrading: true,
+      evModel: 'houou',
+      evBands: { statistical: { near: 12, wrong: 34 }, houou: { near: 56, wrong: 78 } },
+    })
+    expect(state.efficiency.evModel).toBe('houou')
+    expect(state.efficiency.evGrading).toBe(false)
+    expect(state.efficiency.evBands.houou).toEqual(PUSH_EV_BANDS.houou)
+    state.update('folding', { evModel: 'statistical' })
+    expect(useSettings.getState().folding.evModel).toBe('houou')
   })
 
   it('bumps persist version to 3', async () => {

@@ -94,7 +94,7 @@ describe('the houou model', () => {
   })
 
   it('selects a separate provisional three-player prior', () => {
-    expect(houou.unsupported(true)).toMatch(/provisional/)
+    expect(houou.unsupported(true)).toBeNull()
     expect(houou.priorFor(true).name).toBe('sanma-riichi-provisional')
     expect(houou.priorFor(false)).toBe(houou.prior)
     expect(houou.unsupported(false)).toBeNull()

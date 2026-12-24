@@ -1,16 +1,16 @@
 # The heuristic model
 
-The statistical model derives its estimates from the tiles nobody has seen. The heuristic model
-combines measurements from real games with rules of thumb for reading public clues such as melds
-and discards. This page explains where the numbers come from, how the model reads the table,
-and where the estimates are too thin to rely on.
+The public Heuristic model combines measurements from real games with rules of thumb for reading
+public clues such as melds and discards. The old Statistical baseline remains an internal reference.
+This page explains where the numbers come from, how the model reads the table, and where
+the estimates are too thin to rely on.
 
 ## The source
 
 The measurements below are four-player data. The [provisional sanma draft](./sanma-draft)
 uses independent stated parameters, not these measurements.
 
-Five CSV files from [`chienshyong/houou-statistics`](https://github.com/chienshyong/houou-statistics),
+Four CSV files from [`chienshyong/houou-statistics`](https://github.com/chienshyong/houou-statistics),
 pinned at commit `80dc535dc7eab1a0faf18a2fbcfe72db2067976a` (2023-11-25), itself forked from
 [`Euophrys/houou-analysis`](https://github.com/Euophrys/houou-analysis) (MIT).
 
@@ -19,12 +19,11 @@ The underlying games are Tenhou **houou** four-player hanchan — the top public
 | File                   | Becomes                           | Carries                                                   |
 | ---------------------- | --------------------------------- | --------------------------------------------------------- |
 | `WaitDistribution.csv` | `HOUOU_PRIOR`, `HOUOU_OPEN_PRIOR` | which wait shape a tenpai hand ended on                   |
-| `DorasobaDanger.csv`   | the per-rank wait check           | how often a riichi waits on some tile of each rank        |
 | `BetaoirCost.csv`      | `HOUOU_FOLD_COST`                 | what giving up on a hand costs, by turn and matchup       |
 | `HandScore.csv`        | `HOUOU_HAND_SCORE`                | what a riichi hand pays when it wins, by declaration turn |
 | `Variance.csv`         | `HOUOU_SWING`                     | how much a seat's score still has left to move            |
 
-`npm run build-ev-models` fetches those five at the pinned commit and writes `src/core/hououPrior.ts`.
+`npm run build-ev-models` fetches those four at the pinned commit and writes `src/core/hououPrior.ts`.
 That output is **committed**, so the script only runs when the pin moves, and the generated file
 carries its own source URLs, commit, retrieval date and sample counts in its header.
 
@@ -35,8 +34,10 @@ which its Python analyzers read to print the aggregates in `results/*.csv`. The 
 the _finished measurement_; re-running the analyzers over the database would reproduce numbers that
 are already published.
 
-The database is worth fetching for exactly one kind of work — backtesting this project's own model
-against real decision points — and that is a session of its own, not a build step.
+Backtesting at real decision points would require access to suitable independently permitted
+records; it is not a build step. Tenhou restricts use of its game logs for general mahjong
+services (see [the log-use notice](https://tenhou.net/man/)). This project has not obtained
+permission for new raw-log extraction in this model change.
 
 ### Licence
 
@@ -126,6 +127,13 @@ flattening gives 1.61 against a true 1.78, so the matrix stays.
 
 The same fact appears in the file in a second unit, a mean ukeire of 6.41 **tiles**, which is the
 same 1.78 kinds at about 3.6 unseen copies each.
+
+The historical per-rank check using `DorasobaDanger.csv` has been removed.
+[The upstream analyzer](https://github.com/chienshyong/houou-statistics/blob/80dc535dc7eab1a0faf18a2fbcfe72db2067976a/analyzers/dorasoba_danger.py) records the original dora and neighboring
+waits conditional on the indicator target rank, not whether an arbitrary discard of that rank
+is dangerous across all three suits. Dividing those counts by three is not an independent
+calibration. The structural width and symmetry checks remain; the underlying wait, fold, payout
+and placement tables are unchanged. Opportunity-level human calibration is still owed.
 
 ## Reading the tables honestly
 

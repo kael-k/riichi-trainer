@@ -170,7 +170,9 @@ export interface EvSeat {
  *  about. `EvOptions.objective`'s own fallback stays `'points'` (see its doc comment below) — a
  *  bare call with no seat behind it, like a test, still means
  *  points unless asked otherwise; only the seat's live default moved. */
-export const DEFAULT_EV_SEAT: EvSeat = { model: 'statistical', objective: 'placement' }
+/** Public/default seats use Heuristic. Low-level optional model parameters retain their
+ *  historical reference default for internal fixtures; public table entry points pass Heuristic. */
+export const DEFAULT_EV_SEAT: EvSeat = { model: 'houou', objective: 'placement' }
 
 export interface EvOptions {
   model?: EvModel

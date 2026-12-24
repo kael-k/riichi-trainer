@@ -238,7 +238,7 @@ describe('LogList stats lines', () => {
     expect(screen.getByText(/Heuristic read: East:/)).toBeTruthy()
   })
 
-  it('prices a row with a job and draws a line per model, plus the heuristic into a riichi', async () => {
+  it('prices a row with one public Heuristic what-if and a reference policy into a riichi', async () => {
     const imported = importTenhou(convlog)
     if ('error' in imported) throw new Error(imported.error)
     const { rules, rounds } = imported.game
@@ -253,10 +253,10 @@ describe('LogList stats lines', () => {
     // no IntersectionObserver in jsdom, so the row asks on mount and says it is waiting
     expect(screen.getByText('Pricing…')).toBeTruthy()
     expect(
-      await screen.findByText(/^Statistical \(Points, what-if\): EV/, {}, { timeout: 15_000 }),
+      await screen.findByText(/^Heuristic \(Points, what-if\): EV/, {}, { timeout: 15_000 }),
     ).toBeTruthy()
-    expect(screen.getByText(/^Heuristic \(Points, what-if\): EV/)).toBeTruthy()
-    expect(screen.getAllByText(/deal-in \d/)).toHaveLength(2)
+    expect(screen.queryByText(/^Statistical \(Points, what-if\): EV/)).toBeNull()
+    expect(screen.getAllByText(/deal-in \d/)).toHaveLength(1)
     expect(screen.getByText(/^Heuristic reference \(assuming Placement\):/)).toBeTruthy()
     expect(screen.getByText(/^Riichi safety: /)).toBeTruthy()
   }, 20_000)

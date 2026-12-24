@@ -189,12 +189,12 @@ export const useSettings = create<SettingsState>()(
       folding: {
         feedbackAtEnd: false,
         evGrading: false,
-        evModel: 'statistical',
+        evModel: 'houou',
         evBands: FOLD_EV_BANDS,
       },
       efficiency: {
         evGrading: false,
-        evModel: 'statistical',
+        evModel: 'houou',
         evBands: PUSH_EV_BANDS,
       },
       chinitsu: {
@@ -231,7 +231,15 @@ export const useSettings = create<SettingsState>()(
       setGlossaryOnClick: (glossaryOnClick) => set({ glossaryOnClick }),
       iosInstallHintDismissed: false,
       setIosInstallHintDismissed: (iosInstallHintDismissed) => set({ iosInstallHintDismissed }),
-      update: (section, patch) => set((s) => ({ ...s, [section]: { ...s[section], ...patch } })),
+      update: (section, patch) =>
+        set((s) => ({
+          ...s,
+          [section]: {
+            ...s[section],
+            ...patch,
+            ...(section === 'folding' || section === 'efficiency' ? { evModel: 'houou' } : {}),
+          },
+        })),
     }),
     {
       name: 'riichi-trainer-settings',
@@ -251,15 +259,27 @@ export const useSettings = create<SettingsState>()(
       version: 3,
       // zustand's default merge is shallow at the top level, so a persisted `scoring`/`folding`/
       // `efficiency` object from an older schema would wholesale overwrite (not fill in defaults
-      // for) new fields added to those sections later — merge each section too
+      // for) new fields added to those sections later — merge each section too.
+      // v3 also accepts the retired Statistical model id; migrate selection only, keeping
+      // unrelated preferences and Heuristic-specific bands (never reuse Statistical thresholds).
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<SettingsState>
         return {
           ...current,
           ...p,
           scoring: { ...current.scoring, ...p.scoring },
-          folding: { ...current.folding, ...p.folding },
-          efficiency: { ...current.efficiency, ...p.efficiency },
+          folding: {
+            ...current.folding,
+            ...p.folding,
+            evModel: 'houou',
+            evBands: { ...current.folding.evBands, ...p.folding?.evBands },
+          },
+          efficiency: {
+            ...current.efficiency,
+            ...p.efficiency,
+            evModel: 'houou',
+            evBands: { ...current.efficiency.evBands, ...p.efficiency?.evBands },
+          },
           chinitsu: { ...current.chinitsu, ...p.chinitsu },
           table: { ...current.table, ...p.table },
         }

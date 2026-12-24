@@ -307,7 +307,13 @@ function StatsLines({ job }: { job: StatsJob }) {
       ) : state === 'failed' ? (
         <span className="text-neutral-400">{t('log.stats.failed')}</span>
       ) : (
-        formatStatsLines(state.stats!, job.round.log[job.at], t, i18n.language).map((text, i) => (
+        formatStatsLines(
+          state.stats!,
+          job.round.log[job.at],
+          t,
+          i18n.language,
+          job.rules.sanma,
+        ).map((text, i) => (
           <p key={i}>
             <LogSentence text={text} />
           </p>

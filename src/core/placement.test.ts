@@ -160,7 +160,7 @@ describe('the two models derive the same shape from different sources', () => {
 
   it('three-player placement uses a distinct stated transfer scenario', () => {
     expect(statistical.swing(1, 0, SANMA).stddev).toBeGreaterThan(0)
-    expect(houou.unsupported(true)).toMatch(/provisional/)
+    expect(houou.unsupported(true)).toBeNull()
     expect(houou.swing(1, 0, SANMA).stddev).toBeGreaterThan(0)
     expect(houou.swing(1, 0, SANMA).mean).toBe(0)
     expect(houou.swing(1, 0, SANMA).stddev).not.toBe(houou.swing(1, 0, YONMA).stddev)
