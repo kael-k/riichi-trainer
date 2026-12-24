@@ -1,9 +1,6 @@
 # Decision: one teaching model
 
-**Accepted and implemented.** The [discard evidence contract](./discard-analysis) is available
-in the optional trainer objectives and the post-discard comparison. Implemented in stages: provisional three-player Heuristic, retiring the public
-Statistical choice, and a reusable decision-evidence contract. Trainer objectives and the
-candidate comparison interface are deliberately separate decisions.
+**Accepted and implemented.** One public quantitative model (Heuristic) serves both rulesets. The classic grading paths remain the defaults; the Statistical baseline is internal. See [the learner guide](./compare-discards.md) for shipped objectives and review, and [the evidence contract](./discard-analysis.md) for the distinction from the playing policy.
 
 ## What the trainer should teach
 
@@ -47,10 +44,7 @@ No opponent concealed tiles or actual future wall draws enter the estimate.
   Scope the combined estimate to the priced threats and expose missing threat coverage. Points
   and placement utility are different currencies.
 
-Efficiency/speed scoring, expected offensive gain, minimizing immediate ron probability, minimizing
-immediate expected loss, and whole-hand fold EV are not interchangeable. The choice of training
-objective and the presentation will be decided later. Nothing in this ADR changes the policy's
-existing candidate shortlist or the default ordinal/ukeire grading.
+The shipped [trainer objectives](./compare-discards.md#which-question-is-the-trainer-grading) deliberately keep speed separate from gross offensive points, and immediate deal-in probability separate from immediate expected loss. Neither replaces classic grading, legacy push/fold EV, or the live policy shortlist. Comparisons are retrospective and tied to the grading objective of the original decision.
 
 ## Evidence and validation
 
@@ -68,8 +62,6 @@ Bot-versus-bot benchmarks and synthetic controls test behavior, not human probab
 
 ## Compatibility
 
-Preserve the current internal model identifiers for old fixtures and historical data. New
-player-facing settings should resolve to Heuristic without deleting unrelated preferences;
-old walls and action logs must reconstruct the recorded decisions regardless of the new model.
-New estimates for a historical decision are retrospective, not a claim that the recorded player
-used the current algorithm. Tenhou import/export and settlement formats are unchanged.
+Old saved EV seat choices resolve to Heuristic (internal ID `houou`) while preserving the seat's points or placement objective. Old trainer EV opt-ins still resolve to their push or whole-hand fold objective; existing Heuristic point bands remain effective, and Statistical's bands are not reinterpreted as Heuristic bands. The internal `statistical` implementation remains available to historical fixtures and diagnostics, not as a public choice.
+
+Old walls and action logs replay recorded moves rather than asking the new policy to play them again. A new estimate for an old decision is retrospective, not a claim about which algorithm the original player used. Tenhou import/export and settlement formats are unchanged.

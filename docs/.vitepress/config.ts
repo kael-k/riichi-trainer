@@ -20,22 +20,29 @@ export default defineConfig({
 
   themeConfig: {
     nav: [
-      { text: 'Model', link: '/model/danger' },
+      { text: 'Discard guide', link: '/model/compare-discards' },
       { text: 'Development', link: '/dev/architecture' },
       { text: 'App', link: 'https://riichi-trainer.kael-k.io/' },
     ],
     sidebar: [
       {
-        text: 'Model',
+        text: 'Understand a discard',
         items: [
+          { text: 'Compare discards', link: '/model/compare-discards' },
           { text: 'Danger', link: '/model/danger' },
           { text: 'Win probability', link: '/model/win-probability' },
           { text: 'Push and fold', link: '/model/push-fold' },
-          { text: 'The heuristic model', link: '/model/heuristic' },
-          { text: 'Sanma draft', link: '/model/sanma-draft' },
+          { text: 'Limits', link: '/model/limits' },
+        ],
+      },
+      {
+        text: 'Evidence and decisions',
+        items: [
+          { text: 'Heuristic: yonma data', link: '/model/heuristic' },
+          { text: 'Heuristic: provisional sanma', link: '/model/sanma-draft' },
           { text: 'Discard evidence contract', link: '/model/discard-analysis' },
           { text: 'Decision: one teaching model', link: '/model/consolidation' },
-          { text: 'Limits', link: '/model/limits' },
+          { text: 'Research and replay notes', link: '/model/research' },
         ],
       },
       {

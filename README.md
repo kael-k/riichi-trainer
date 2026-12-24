@@ -19,11 +19,13 @@ Mobile-first riichi mahjong trainer: efficiency, shanten, scoring and defensive 
 | Route              | Drill                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
 | `/shanten`         | Guess the shanten count of a dealt hand, timed, as a continuous stream                 |
-| `/efficiency-solo` | 14 tiles and nothing else to read: pick the discard, graded on shanten and ukeire      |
-| `/efficiency`      | The same drill at a full table, opponents playing themselves                           |
-| `/folding`         | Someone riichis and you are not tenpai; every discard to the end of the hand is graded |
+| `/efficiency-solo` | One seat; classic shanten/ukeire by default, optional speed or offensive points        |
+| `/efficiency`      | Read a full table; same classic default, optional speed, offensive points or push EV   |
+| `/folding`         | Defend against riichi; classic safety tiers by default, optional risk, loss or fold EV |
 | `/scoring`         | A finished hand: guess han, fu and points                                              |
-| `/match`           | Play a full east-only or hanchan match against the bots, nothing graded                |
+| `/match`           | Play east-only or hanchan; eligible decisions have post-discard review but no grade    |
+
+**[Read a discard comparison](https://riichi-trainer.kael-k.io/docs/model/compare-discards.html)** explains the per-tile evidence in all four modes. Heuristic is the only public quantitative model. Yonma uses historical aggregates plus stated assumptions; sanma's estimates are provisional. Classic grading does not require switching models.
 
 ## Stack
 

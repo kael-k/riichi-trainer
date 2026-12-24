@@ -86,6 +86,8 @@ asking the reader to guess when a call happened.
 
 ## The log
 
+**Discard comparison is retrospective.** A row carries the original public decision snapshot and its grading metadata. Review can expose all legal variants and sort them by another metric, but does not replace the verdict. Folding with end-only feedback does not reveal a comparison early; matching a hidden opponent or an unknown imported hand is not a reason to compute one. See [Compare discards](../model/compare-discards.md).
+
 **No severity is not `'ok'`.** A rewind, a replayed discard, the tenpai note and every `/match` row
 are not graded decisions, and a green spine beside one claims a verdict nobody gave. The spine's
 width carries the signal as well as its colour, for a colour-blind reader.
