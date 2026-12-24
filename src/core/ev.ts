@@ -1456,6 +1456,38 @@ export function heuristicDiscardRisksByTile(view: SeatView, tiles: readonly Tile
   )
 }
 
+/**
+ * Inspection only: same threat reads and attribution as the live Heuristic, but
+ * keep zero-mass rows and the original wait hypotheses for explanations. The live
+ * shortlist and existing shadow observer are deliberately unchanged.
+ */
+export function heuristicDefenseEvidence(view: SeatView, tiles: readonly TileId[]) {
+  const { board, threats, risks, combined } = context(view, HOUOU)
+  const represented = risks.map((rows) => rows.some((row) => row.probability > 0))
+  const points = threats.map((threat, index) =>
+    represented[index]
+      ? immediateRonPoints(HOUOU, threat, board, view.match.honba * 300)
+      : undefined,
+  )
+  return new Map(
+    tiles.map((tile) => {
+      const shares = dealInShares(tile, threats, risks, combined)
+      return [
+        tile,
+        threats.map((threat, i) => ({
+          seat: threat.seat,
+          risk: risks[i][tile],
+          modelAvailable: represented[i],
+          attributedProbability: shares[i],
+          conditionalPoints: risks[i][tile].probability > 0 ? points[i] : undefined,
+          readiness: threat.open?.tenpai ?? 1,
+          inferredOpen: threat.open,
+        })),
+      ] as const
+    }),
+  )
+}
+
 /** Everything a decision reads off the board, computed once: the deal-in risks under this model's
  *  own prior, their union, and the cost context the model prices against. */
 function context(

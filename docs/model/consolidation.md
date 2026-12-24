@@ -1,6 +1,7 @@
 # Decision: one teaching model
 
-**Accepted.** Implemented in stages: provisional three-player Heuristic, retiring the public
+**Accepted and implemented.** The [discard evidence contract](./discard-analysis) is available
+for later trainer and UI integration. Implemented in stages: provisional three-player Heuristic, retiring the public
 Statistical choice, and a reusable decision-evidence contract. Trainer objectives and the
 candidate comparison interface are deliberately separate decisions.
 

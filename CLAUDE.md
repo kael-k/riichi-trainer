@@ -387,11 +387,16 @@ The chain is one-way — `dealIn`/`probability` → `evModel` → `ev` → `algo
 `placement.ts` hanging off `ev.ts` — and `danger.ts` and `policy.ts` are untouched by all of it.
 What the models compute and why is the docs site. What breaks quietly:
 
-- **`core/table.ts#evOf` and `#actionStats` are the only surfaces, on demand, never a getter
+- **`core/table.ts#evOf` and `#actionStats` are the existing EV surfaces, on demand, never a getter
   beside `ranked`/`danger`** — those are milliseconds and this is hundreds of them at 2-shanten.
   `actionStats` ranks exhaustively under the public Heuristic per log row, so it runs in a worker, and its
   answer is plain data; the Heuristic selects independent provisional sanma parameters rather than
   borrowing its measured yonma priors.
+- **`discardAnalysisSnapshotOf` captures public evidence; `requestDiscardAnalysis` computes it in
+  a dedicated worker on demand.** A snapshot belongs to a pre-discard decision, not the next board.
+  Do not pass a live round or wall to the worker, and do not turn its exhaustive candidates into
+  a live bot shortlist. Unknown estimates are null, not safety. See
+  [the evidence contract](docs/model/discard-analysis.md).
 - **`rankDiscards` needs the hand mid-turn and throws otherwise.** `Algorithm.riichi` is asked
   _after_ the discard, so its view holds thirteen tiles and ranking from it would leave a
   twelve-tile hand the DP can never complete.

@@ -7,6 +7,7 @@ import { yakumanClues, type YakumanClue } from './reviewYakuman'
 import type { Meld } from './agari'
 import { assessDiscards, type SafetyTier, type TileDanger } from './danger'
 import { evaluateDiscards, type DiscardOption } from './efficiency'
+import { captureDiscardAnalysis, type DiscardAnalysisSnapshot } from './discardAnalysis'
 import {
   choosePricedCall,
   DEFAULT_EV_SEAT,
@@ -334,6 +335,27 @@ export function foldRankingOf(core: TableCore, seat: number, opts?: EvOptions): 
   if (tileCount(player.hand) % 3 !== 2) return null
   const view = seatView(core.round, core.options, seat)
   return foldRanking(view, { model: EV_MODELS.houou, ...opts })
+}
+
+/**
+ * Capture an owned public-only analysis job at an actual discard decision. This does no expensive
+ * search itself. Consumers may retain it after the board advances and send it to the analysis
+ * worker; never send the live TableCore or the full wall. A claim/ending is not a discard choice.
+ */
+export function discardAnalysisSnapshotOf(
+  core: TableCore,
+  seat: number,
+): DiscardAnalysisSnapshot | null {
+  const { round, options } = core
+  if (round.ended || round.claim || round.seat !== seat) return null
+  const player = round.players[seat]
+  if (
+    !player ||
+    tileCount(player.hand) % 3 !== 2 ||
+    (player.riichiAt !== undefined && !player.drawn)
+  )
+    return null
+  return captureDiscardAnalysis(seatView(round, options, seat))
 }
 
 /**
