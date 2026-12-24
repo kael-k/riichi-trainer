@@ -1,3 +1,14 @@
+import type { DiscardComparison } from '../analysis/comparison'
+import {
+  bestEvKinds,
+  captureManualDiscard,
+  comparisonSnapshot,
+  declaredThreats,
+  legalKindVariants,
+  legacyScores,
+  selectedDiscard,
+  type TrainerDiscard,
+} from '../analysis/trainerComparison'
 import { useObjectiveDiscard } from '../analysis/useObjectiveDiscard'
 import { objectiveLog, type ObjectiveResult } from '../analysis/trainerObjectives'
 import { useEffect, useRef, useState } from 'react'
@@ -601,6 +612,7 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
   const selectedObjective = useRef<{ grade: ObjectiveResult; elapsed: number } | undefined>(
     undefined,
   )
+  const selectedComparison = useRef<TrainerDiscard | undefined>(undefined)
   const evRanking = useRef<DiscardEv[] | null>(null)
 
   // `options.seats` is read below only as the *initial* algorithm seed for a freshly generated
@@ -614,6 +626,7 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
     setLastResult(null)
     setResults([])
     selectedObjective.current = undefined
+    selectedComparison.current = undefined
     // a hand left behind (rewind, new deal) takes its held rows with it: they belong to a board
     // nobody is looking at any more
     held.current = []
@@ -733,9 +746,28 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
       objective: selected?.grade,
     }
 
+    const publicSnapshot = comparisonSnapshot(selectedComparison.current, core, logLength, tile)
+    selectedComparison.current = undefined
+    const comparison: DiscardComparison | undefined = publicSnapshot
+      ? {
+          snapshot: publicSnapshot,
+          tile: { id: tile.id, red: tile.red },
+          mode: selected?.grade.mode ?? (ranking ? 'wholeHandFold' : 'classicDefense'),
+          threats: declaredThreats(publicSnapshot),
+          ...(ranking ? { legacyScores: legacyScores(publicSnapshot, ranking) } : {}),
+          bestTiles:
+            selected?.grade.bestTiles ??
+            legalKindVariants(
+              publicSnapshot,
+              ranking ? bestEvKinds(ranking) : safest.map((s) => s.tile),
+            ),
+        }
+      : undefined
+
     if (selected)
       writeLog({
         ...objectiveLog(selected.grade, core.round.turn, tile),
+        comparison,
         situation: situationBefore,
       })
     else
@@ -751,6 +783,7 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
         },
         situation: situationBefore,
         severity: foldingVerdictSeverity(result),
+        comparison,
         // EV decides the verdict in this mode; the tier lines stay underneath as the human-readable
         // why — evidence, not a second grading
         detail: [
@@ -962,11 +995,18 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
       // here would be wasted work nothing reads
       if (mode && acting === seatIndex && table.core) {
         const elapsed = stats.elapsedNow()
-        objective.choose(acting, tile, (grade) => {
+        objective.choose(acting, tile, (grade, publicSnapshot) => {
+          selectedComparison.current = selectedDiscard(table.core!, tile, publicSnapshot)
           selectedObjective.current = { grade, elapsed }
           table.discard(tile, fromDrawn, declareRiichi)
         })
         return
+      }
+      if (acting === seatIndex && table.core) {
+        const publicSnapshot = captureManualDiscard(table.core, acting, tile)
+        selectedComparison.current = publicSnapshot
+          ? selectedDiscard(table.core, tile, publicSnapshot)
+          : undefined
       }
       if (options.evGrading && acting === seatIndex && table.core) {
         evRanking.current = foldRankingOf(table.core, seatIndex, {

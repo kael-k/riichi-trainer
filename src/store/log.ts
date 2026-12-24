@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { DiscardComparison } from '../features/analysis/comparison'
 import type { StatsJob } from '../core/table'
 import type { TileId, ParsedTile } from '../core/tiles'
 import type { UkeireTile } from '../core/ukeire'
@@ -88,6 +89,8 @@ export interface LogEntry {
    *  when the row is on screen and drawn under the sentence (`LogList`'s `StatsLines`); never
    *  stored as text, so the numbers re-translate like everything else. */
   stats?: StatsJob
+  /** Public pre-discard evidence; loaded only when feedback is available. */
+  comparison?: DiscardComparison
 }
 
 interface LogState {

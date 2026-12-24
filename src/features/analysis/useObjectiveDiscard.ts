@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { isManual } from '../../core/round'
-import { discardAnalysisSnapshotOf, type TableCore } from '../../core/table'
+import type { DiscardAnalysisSnapshot } from '../../core/discardAnalysis'
+import type { TableCore } from '../../core/table'
+import { captureManualDiscard, declaredThreats } from './trainerComparison'
 import type { ParsedTile } from '../../core/tiles'
 import { requestDiscardAnalysis } from './discardAnalysisClient'
 import {
@@ -27,20 +29,16 @@ export function useObjectiveDiscard(
       job.current = undefined
     }
   }, [core, mode, boardKey, epoch])
-  function choose(seat: number, tile: ParsedTile, commit: (grade: ObjectiveResult) => void) {
+  function choose(
+    seat: number,
+    tile: ParsedTile,
+    commit: (grade: ObjectiveResult, snapshot: DiscardAnalysisSnapshot) => void,
+  ) {
     if (!core || !mode || job.current) return
-    const snapshot = discardAnalysisSnapshotOf(core, seat)
-    if (
-      !snapshot ||
-      !snapshot.view.concealed.some((t) => t.id === tile.id && t.red === tile.red) ||
-      snapshot.view.forbiddenDiscards?.includes(tile.id)
-    )
-      return
+    const snapshot = captureManualDiscard(core, seat, tile)
+    if (!snapshot) return
     const length = core.round.log.length
-    const n = snapshot.view.players.length
-    const threats = Array.from({ length: n - 1 }, (_, i) => (seat + i + 1) % n).filter(
-      (i) => snapshot.view.players[i].riichi,
-    )
+    const threats = declaredThreats(snapshot)
     const token = Symbol()
     job.current = token
     setBusy(true)
@@ -56,7 +54,7 @@ export function useObjectiveDiscard(
         !core.round.ended &&
         !core.round.claim
       )
-        commit(result)
+        commit(result, snapshot)
     }
     void requestDiscardAnalysis(snapshot)
       .then((analysis) => gradeObjective(analysis, tile, mode, threats))

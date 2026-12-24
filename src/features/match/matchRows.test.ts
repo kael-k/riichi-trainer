@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { createMatch } from '../../core/match'
 import { beginTurn, createRound, finishTurn, stepRound, type RoundOptions } from '../../core/round'
-import { importTenhou } from '../../core/tenhouImport'
+import { doraIndex, importTenhou } from '../../core/tenhouImport'
+import { dealtIndices } from '../../core/wall'
 import convlog from '../../core/testdata/convlog.json'
 import { tileCode } from '../../core/tiles'
+import { replayTo } from '../../core/table'
 import { actionRow, replayRows, rowsBefore, type MatchRow } from './matchRows'
 
 const OPTIONS: RoundOptions = {
@@ -118,6 +120,48 @@ describe('replayRows', () => {
     expect(rows.some((r) => r.key === 'log.match.riichi')).toBe(true)
     // ids are stable and unique: the log keys its rows on them
     expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length)
+  })
+
+  it('captures own recorded tiles and public context before the chosen discard, never future draws or concealed opponents', () => {
+    const free = rows.filter((row) => row.comparison)
+    expect(free.length).toBeGreaterThan(100)
+    // Sample early and late across all rounds against independent positions rebuilt from the record.
+    for (const row of free.filter((_, i) => i % 17 === 0)) {
+      const comparison = row.comparison!
+      const recorded = game.rounds[row.round]
+      const core = replayTo(recorded, rules, row.at)
+      const view = comparison.snapshot.view
+      expect(view.seat).toBe(row.seat)
+      expect(view.concealed).toEqual(core.round.players[view.seat].concealed)
+      expect(view.discardHistory).toEqual(core.round.discards)
+      expect(view.wallLeft).toBe(core.round.liveWall.length)
+      expect(view.concealed).toContainEqual(comparison.tile)
+      expect(view.forbiddenDiscards ?? []).not.toContain(comparison.tile.id)
+      expect(view).not.toHaveProperty('wall')
+      expect(view.players.every((player) => !('concealed' in player) && !('hand' in player))).toBe(
+        true,
+      )
+      expect(rowsBefore(rows, { round: row.round, step: row.at })).not.toContain(row)
+      expect(rowsBefore(rows, { round: row.round, step: row.at + 1 })).toContain(row)
+    }
+    expect(
+      rows.filter((row) => row.key === 'log.match.discardForced').every((row) => !row.comparison),
+    ).toBe(true)
+  })
+
+  it('does not analyze invented filler for an unknown own tile or public indicator', () => {
+    const recorded = game.rounds[0]
+    const first = rows.find((row) => row.round === 0 && row.comparison)!
+    expect(first.comparison).toBeDefined()
+    const indices = [dealtIndices(first.seat!, 4)[0], doraIndex(false, 0)]
+    for (const index of indices) {
+      const revealed = [...recorded.revealed]
+      revealed[index] = false
+      const incomplete = replayRows({ ...game, rounds: [{ ...recorded, revealed }] }, rules)
+      expect(
+        incomplete.find((row) => row.at === first.at && row.seat === first.seat)?.comparison,
+      ).toBeUndefined()
+    }
   })
 
   it('ends every round with the engine’s own result, and seat-less boundary rows', () => {

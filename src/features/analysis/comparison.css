@@ -1,0 +1,103 @@
+.comparison-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(61rem, calc(100% - 2rem));
+  max-width: 100%;
+  max-height: min(54rem, calc(100dvh - 2rem));
+  border: 0;
+  border-radius: 1rem;
+  padding: 0;
+  overflow: hidden;
+}
+.comparison-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.comparison-dialog::backdrop {
+  background: rgb(0 0 0 / 0.54);
+}
+.comparison-head {
+  flex: none;
+}
+.comparison-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.comparison-grid {
+  border-collapse: collapse;
+}
+.comparison-grid thead {
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+.comparison-grid thead th {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.comparison-grid th:first-child {
+  text-align: left;
+}
+.comparison-row td {
+  padding: 0.35rem 0.4rem;
+  text-align: right;
+}
+.comparison-grid thead th:not(:first-child) {
+  text-align: right;
+}
+.comparison-grid .metric-label {
+  display: none;
+}
+.comparison-detail > td {
+  padding: 0.8rem;
+  text-align: left;
+  background: color-mix(in srgb, currentColor 3%, transparent);
+}
+@media (max-width: 659px) {
+  .comparison-dialog {
+    width: 100%;
+    max-height: calc(100dvh - env(safe-area-inset-top));
+    inset: auto 0 0;
+    margin: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: 1rem 1rem 0 0;
+  }
+  .comparison-grid,
+  .comparison-grid tbody,
+  .comparison-grid .comparison-detail,
+  .comparison-detail > td {
+    display: block;
+  }
+  .comparison-grid thead {
+    display: none;
+  }
+  .comparison-grid .comparison-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+  .comparison-grid .metric-label {
+    display: block;
+    font-size: 0.65rem;
+    line-height: 1.2;
+    opacity: 0.76;
+  }
+  .comparison-grid .wide-metric {
+    display: none;
+  }
+  .comparison-row .compact-metric {
+    font-size: 0.86rem;
+    padding-inline: 0.25rem;
+  }
+  .comparison-detail > td {
+    padding: 0.6rem 0.35rem;
+  }
+}
+@media (max-height: 520px) {
+  .comparison-dialog {
+    max-height: 100dvh;
+  }
+  .comparison-head {
+    padding-block: 0.2rem;
+  }
+}

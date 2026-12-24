@@ -67,6 +67,41 @@ describe('linkedSeats', () => {
 })
 
 describe('useMatchRound', () => {
+  it.each([false, true])(
+    'releases only the completed manual discard comparison (sanma=%s)',
+    (sanma) => {
+      useLog.setState({ entries: [] })
+      const { result } = renderHook(() =>
+        useMatchRound(
+          {
+            ...BARE,
+            sanma,
+            seats: {
+              modes: sanma
+                ? ['manual', 'efficiency', 'efficiency']
+                : ['manual', 'efficiency', 'efficiency', 'efficiency'],
+            },
+          },
+          NO_LINK,
+        ),
+      )
+      // No comparison for a live question: the snapshot is released with its answered row.
+      expect(useLog.getState().entries.every((entry) => !entry.comparison)).toBe(true)
+      const held = [...result.current.hand, result.current.drawn!]
+      const tile = result.current.drawn!
+      act(() => result.current.discard(result.current.hand.length))
+      const rows = useLog.getState().entries
+      const mine = rows.find((entry) => entry.comparison)!
+      expect(mine.comparison?.tile).toEqual(tile)
+      expect(mine.comparison?.snapshot.view.concealed).toHaveLength(held.length)
+      expect(mine.comparison?.snapshot.view.concealed).toEqual(expect.arrayContaining(held))
+      expect(mine.comparison?.snapshot.view.river).toEqual([])
+      expect(rows.filter((entry) => entry.seat !== 0).every((entry) => !entry.comparison)).toBe(
+        true,
+      )
+    },
+  )
+
   // the three bot seats default to 'ev' now (`matchDefaultModes`), not 'efficiency' — an EV
   // decision runs a real push/fold search, so a full round comfortably clears the default 5s.
   // These two are the only tests in the suite that play a whole hand through React and they lose

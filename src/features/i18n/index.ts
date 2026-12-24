@@ -1,3 +1,4 @@
+import { evidenceResources } from '../analysis/evidenceResources'
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import { LOCALES, type Locale } from '../settings/settingsStore'
@@ -8,10 +9,10 @@ import zh from './locales/zh.json'
 
 void i18n.use(initReactI18next).init({
   resources: {
-    en: { translation: en },
-    ja: { translation: ja },
-    zh: { translation: zh },
-    it: { translation: it },
+    en: { translation: en, evidence: evidenceResources.en },
+    ja: { translation: ja, evidence: evidenceResources.ja },
+    zh: { translation: zh, evidence: evidenceResources.zh },
+    it: { translation: it, evidence: evidenceResources.it },
   },
   lng: 'en',
   fallbackLng: 'en',

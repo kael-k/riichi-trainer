@@ -1,5 +1,5 @@
-import { act, renderHook } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import { parseTenhou, PIN } from '../../core/tiles'
 import {
   dealtIndices,
@@ -12,6 +12,7 @@ import {
   useEfficiencyRound,
   type EfficiencyOptions as TableRoundOptions,
 } from '../efficiency/useEfficiencyRound'
+import * as client from '../analysis/discardAnalysisClient'
 import { useLog } from '../../store/log'
 import { emptySituation } from '../situation/urlCodec'
 import { useEfficiencySoloRound, type SoloOptions } from './useEfficiencySoloRound'
@@ -145,4 +146,56 @@ describe('useEfficiencySoloRound', () => {
     act(() => result.current.restart())
     expect(useLog.getState().entries.filter((e) => e.key === 'log.dealt')).toHaveLength(2)
   })
+})
+
+describe('discard comparison review (solo)', () => {
+  it.each(['classic', 'speed'] as const)(
+    'keeps %s evidence public, pre-discard and lazy or worker-cached',
+    async (mode) => {
+      act(() => useLog.getState().clear())
+      const request = vi.spyOn(client, 'requestDiscardAnalysis')
+      try {
+        const wall = wallWithHand(
+          0,
+          parseTenhou('123456789m1122z'),
+          false,
+          false,
+          'compare-review',
+          1,
+        )
+        const situation = { ...emptySituation(), wall }
+        const { result } = renderHook(() =>
+          useEfficiencySoloRound(situation, {
+            ...BARE,
+            objective: mode === 'speed' ? 'speed' : undefined,
+          }),
+        )
+        expect(useLog.getState().entries.some((e) => e.comparison)).toBe(false)
+        const thrown = result.current.drawn!
+        const before = result.current.hand.length + 1
+        act(() => result.current.discard(result.current.hand.length))
+        await waitFor(() =>
+          expect(useLog.getState().entries.filter((e) => e.comparison)).toHaveLength(1),
+        )
+        const { comparison } = useLog.getState().entries.find((e) => e.comparison)!
+        expect(comparison).toMatchObject({
+          mode: mode === 'speed' ? 'speed' : 'classicEfficiency',
+          solo: true,
+          tile: thrown,
+        })
+        expect(comparison!.snapshot.view.concealed).toHaveLength(before)
+        expect(comparison!.snapshot.view.players).toHaveLength(1)
+        expect(comparison!.snapshot.view.players[0]).not.toHaveProperty('concealed')
+        expect(comparison!.snapshot.view).not.toHaveProperty('liveWall')
+        if (mode === 'classic') expect(request).not.toHaveBeenCalled()
+        else {
+          expect(request).toHaveBeenCalledTimes(1)
+          expect(request.mock.calls[0][0]).toBe(comparison!.snapshot)
+          expect(client.settledDiscardAnalysis(comparison!.snapshot)).toBeDefined()
+        }
+      } finally {
+        request.mockRestore()
+      }
+    },
+  )
 })

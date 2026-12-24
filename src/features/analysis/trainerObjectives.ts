@@ -16,7 +16,11 @@ interface Metric {
   rank: number[]
   draws: number
 }
-function metric(c: DiscardEvidence, mode: TrainerObjective, threats: number[]): Metric | null {
+export function objectiveMetric(
+  c: DiscardEvidence,
+  mode: TrainerObjective,
+  threats: number[],
+): Metric | null {
   if (mode === 'speed')
     return { rank: [c.shanten, -c.ukeireCount, -c.speed.tenpai], draws: c.speed.ownDraws }
   if (mode === 'offense') {
@@ -89,7 +93,7 @@ export function gradeObjective(
   threats: number[],
 ): ObjectiveResult {
   const base = unavailable(mode, analysis.ruleset === 'sanma')
-  const rows = analysis.candidates.map((c) => ({ c, m: metric(c, mode, threats) }))
+  const rows = analysis.candidates.map((c) => ({ c, m: objectiveMetric(c, mode, threats) }))
   const mine = rows.find(({ c }) => c.tile.id === tile.id && c.tile.red === tile.red)?.m
   if (!mine) return base
   const known = rows.flatMap(({ c, m }) => (m && m.rank.every(Number.isFinite) ? [{ c, m }] : []))

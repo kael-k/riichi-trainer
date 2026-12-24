@@ -1798,6 +1798,9 @@ export function replayLog(
   options: RoundOptions,
   log: readonly LogEntry[],
   onEvent?: (event: RoundEvent) => void,
+  // Optional observer of the untouched hand, after all recorded draws and replacement
+  // actions but before the discard/riichi/reactions mutate public knowledge.
+  beforeDiscard?: (entry: Extract<LogEntry, { kind: 'discard' }>) => void,
 ): number {
   /** Forwards whatever a replayed step really emitted. Restored turns produce the *same* events a
    *  live turn does — that is the point of replaying through the engine rather than patching state
@@ -2035,6 +2038,7 @@ export function replayLog(
 
     const discardEntry = log[i]
     if (!discardEntry || discardEntry.kind !== 'discard' || discardEntry.seat !== seat) break
+    beforeDiscard?.(discardEntry)
     emit(
       finishTurn(
         state,
