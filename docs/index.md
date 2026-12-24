@@ -21,6 +21,7 @@ where the app's own glossary links too.
 - **[The heuristic model](./model/heuristic.md)** — how it reads a table, where its numbers come from,
   and what the sample is missing.
 - **[Decision: one teaching model](./model/consolidation)** — why the Statistical baseline is being retired from the public interface.
+- **[Discard evidence contract](./model/discard-analysis)** — the shared candidate, offense and defense analysis layer for later trainer wiring.
 - **[Provisional sanma Heuristic](./model/sanma-draft)** — independent three-player assumptions and their limits.
 - **[What the models get wrong](./model/limits.md)** — the stated boundaries of all of it.
 
