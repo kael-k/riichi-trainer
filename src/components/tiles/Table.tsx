@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Meld } from '../../core/agari'
 import type { ParsedTile, RiverTile } from '../../core/tiles'
@@ -133,6 +133,27 @@ const SEAT_SLOTS: Record<number, number[]> = { 3: [0, 1, 3], 4: [0, 1, 2, 3] }
  *  instead of silently growing. */
 const INDICATOR_SLOTS = 5
 
+/** In landscape a side rack can use the full length of the felt, but not the empty
+ *  band reclaimed below it. In held-tile units (16 to a felt edge), the draw gap is
+ *  0.2, a call tile is 16/22, and a sideways call tile is one third wider. Leave
+ *  space for the calls' own margin and gaps. Most racks fit at full size; four kita
+ *  next to a still-closed hand is a reachable one that doesn't. */
+function sideRackFit(seat: SeatView, gap: number) {
+  const melds = seat.melds ?? []
+  const kita = seat.nuki?.length ?? 0
+  const callWidth = melds.reduce(
+    (n, meld) => n + meld.tiles.length + (meld.kind === 'ankan' ? 0 : 1 / 3),
+    kita,
+  )
+  const groups = melds.length + Number(kita > 0)
+  const slots =
+    (seat.hand?.length ?? 0) +
+    (seat.drawn ? 1.2 : 0) +
+    Number(gap >= 0) +
+    (groups ? 0.8 + (groups - 1) * 0.08 + callWidth * (16 / 22) : 0)
+  return 16 / Math.max(16, slots)
+}
+
 /** A betting stick, sized off the board's tile width like everything else here: 1000 points
  *  (one red dot) for a riichi bet, 100 points (plain) for an honba counter. It reads as a
  *  counter mark beside the tile icon, so it inherits whatever small `--tile-w` that row sets
@@ -221,15 +242,13 @@ export function Table({
   const { t } = useTranslation()
   const players = seats.length
   const slotOf = SEAT_SLOTS[players] ?? SEAT_SLOTS[4]
-  // the board draws its own tiles as a fraction of its width, so the tile-size setting can only
-  // reach them through the board's cap — 25.6rem is the old fixed 32rem read back out at the
-  // default scale, so an untouched setting leaves the board exactly where it was
   // the ring outside the felt holds hands *and* calls, so a board where nobody's hand is drawn
   // but somebody has called still has to pay for the band — otherwise those calls would be drawn
   // over the felt's own edge and across a river
-  const showsHands = seats.some(
-    (seat) => seat.hand?.length || seat.melds?.length || seat.nuki?.length,
-  )
+  const hasRing = (seat: SeatView) =>
+    !!(seat.hand?.length || seat.drawn || seat.melds?.length || seat.nuki?.length)
+  const showsHands = seats.some(hasRing)
+  const openBottom = showsHands && !hasRing(seats[seatIndex])
   // the seat's own wind, styled by the board and handed *to* the strip rather than drawn beside
   // it: the strip puts it on its bottom line with the settings button, which is what lets the
   // wait tiles above start at the wind's own left edge and take the whole cell's width. A caller
@@ -275,7 +294,10 @@ export function Table({
     // The width lives on this outer div, not on the square itself: beside the hand the board
     // is a flex item, where a `w-full` child would have nothing to resolve against and collapse to
     // nothing
-    <div className="relative mx-auto w-full max-w-[calc(min(100%,100cqh)*var(--board-scale,1))] shrink-0">
+    <div
+      data-testid="table-footprint"
+      className={`relative mx-auto w-full max-w-[calc(min(100%,100cqh/var(--table-height-share,1))*var(--board-scale,1))] shrink-0 ${openBottom ? 'table-open-bottom' : ''}`}
+    >
       {/* the revealed hands sit outside the felt, so the square gives up 10% of its own edge on
           each side to hold them — only while they are actually shown, so an ordinary board is
           exactly as big as it was. A revealed hand row is `100cqw/16` per tile, so ~8.3cqw tall,
@@ -303,11 +325,16 @@ export function Table({
             WebKit treats as indefinite — the height fell back to auto, the rows sized to their
             content instead of to their fr shares, and the board came out 390x468 on an iPhone
             while Chrome drew it square. That is the "table is not squared, but only on iOS" bug. */}
-        <div className="grid aspect-square w-full grid-cols-[minmax(0,4fr)_minmax(0,6.6fr)_minmax(0,4fr)] grid-rows-[minmax(0,4fr)_minmax(0,6.6fr)_minmax(0,4fr)] rounded-xl bg-emerald-800/10 p-[1cqw] [--tile-w:calc((100cqw-2cqw)/14.6)] dark:bg-emerald-200/5">
+        <div
+          data-testid="felt"
+          className="grid aspect-square w-full grid-cols-[minmax(0,4fr)_minmax(0,6.6fr)_minmax(0,4fr)] grid-rows-[minmax(0,4fr)_minmax(0,6.6fr)_minmax(0,4fr)] rounded-xl bg-emerald-800/10 p-[1cqw] [--tile-w:calc((100cqw-2cqw)/14.6)] dark:bg-emerald-200/5"
+        >
           {seats.map((seat, index) => {
             const slot = SLOTS[slotOf[(index - seatIndex + players) % players]]
             const wind = t(`wind.${seatWind(index, dealer, players)}`)
             const called = (seat.melds?.length ?? 0) + (seat.nuki?.length ?? 0) > 0
+            const compactSideCalls =
+              openBottom && called && (slot === SLOTS[1] || slot === SLOTS[3])
             // where a tile in flight came out of: the row is sorted, so the slot it left is the
             // one its own id would sort back into — or, for a row of backs, its middle, since
             // filler has no sort to read. -1 (nothing in flight) can never match an index
@@ -338,7 +365,7 @@ export function Table({
                   )}
                   <River tiles={seat.river ?? []} claiming={seat.claiming} />
                 </div>
-                {((seat.hand && seat.hand.length > 0) || seat.drawn || called) && (
+                {hasRing(seat) && (
                   /* anchored to the *outer* square (the `relative` box two levels up), not to the
                      felt this `contents` group sits in — `display: contents` doesn't generate a
                      box, so an absolutely positioned child here still resolves against that outer
@@ -355,7 +382,12 @@ export function Table({
                   <div
                     data-testid="seat-ring"
                     data-seat={index}
-                    className={`pointer-events-none absolute inset-0 flex items-end ${
+                    style={
+                      compactSideCalls
+                        ? ({ '--rack-fit': sideRackFit(seat, gap) } as CSSProperties)
+                        : undefined
+                    }
+                    className={`pointer-events-none absolute inset-0 flex items-end ${compactSideCalls ? 'short:justify-center' : ''} ${
                       // the seat the board is drawn from has no hand out here — it sits below the
                       // board — so a centred group would put that seat's calls in the middle of its
                       // own edge, right over the hand. Pushed to its right-hand end instead, which
@@ -363,7 +395,9 @@ export function Table({
                       seat.hand?.length || seat.drawn ? 'justify-center' : 'justify-end'
                     } ${slot.spin}`}
                   >
-                    <div className="flex items-end [--tile-w:calc(100cqw/16)]">
+                    <div
+                      className={`flex items-end [--tile-w:calc(100cqw/16)] ${compactSideCalls ? 'origin-bottom short:scale-[var(--rack-fit)]' : ''}`}
+                    >
                       {seat.hand?.map((tile, i) => (
                         <Tile
                           key={i}
