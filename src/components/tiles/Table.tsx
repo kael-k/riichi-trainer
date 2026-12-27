@@ -104,22 +104,23 @@ interface TableProps {
  *  there. Every seat gets a distinct corner, sanma's three (`SEAT_SLOTS[3]`) included. */
 const SLOTS = [
   {
-    river: 'col-start-2 row-start-3',
+    river: 'col-start-2 row-start-3 roomy:self-start',
     info: 'col-start-3 row-start-3',
     spin: 'rotate-0',
   },
   {
-    river: 'col-start-3 row-start-2',
+    // A rotated 6×4 river extends a tile less far sideways than its layout box.
+    river: 'col-start-3 row-start-2 roomy:-left-(--tile-w) roomy:justify-self-start',
     info: 'col-start-3 row-start-1',
     spin: '-rotate-90',
   },
   {
-    river: 'col-start-2 row-start-1',
+    river: 'col-start-2 row-start-1 roomy:self-end',
     info: 'col-start-1 row-start-1',
     spin: 'rotate-180',
   },
   {
-    river: 'col-start-1 row-start-2',
+    river: 'col-start-1 row-start-2 roomy:-right-(--tile-w) roomy:justify-self-end',
     info: 'col-start-1 row-start-3',
     spin: 'rotate-90',
   },
@@ -279,37 +280,16 @@ export function Table({
   const seatInfoNodes = seatInfo ? seats.map((_, i) => seatInfo(i, windNode(i))) : undefined
 
   return (
-    // square, so its size is one number: the smaller of the width it is given and the height left
-    // beside it. Both are read off the stage's own board area, which declares itself a size
-    // container — `100cqh` is the height genuinely left after the chrome row and the hand strip
-    // have taken theirs. Nothing estimates that any more: the old `--board-max-h` guess
-    // (`100svh` minus a nominal chrome+hand) sat inside this same `min()`, so whenever it came out
-    // tighter than the truth it was the guess that sized the board, not the room. With no size
-    // container at all `cqh` falls back to the small viewport, which is the same guess without a
-    // variable. There is no "don't balloon" cap. `--board-scale` is the tile-size setting's board
-    // half, and it is 1 on anything smaller than a tablet (`sizable:`, `index.css`, applied by
-    // `BoardStage`): a shrunk square leaves the side seats' hands floating off the screen edges,
-    // which on a phone is the one thing the board must never do. With room to spare — a tablet, a
-    // desktop — that margin is air the reader asked for, and XL is still all the room there is.
-    // The width lives on this outer div, not on the square itself: beside the hand the board
-    // is a flex item, where a `w-full` child would have nothing to resolve against and collapse to
-    // nothing
+    // On desktop the frame fills the stage but the selected tile sizes are independent
+    // of that frame. The footprint measures them before the board starts its own query
+    // container (index.css). Phones keep the existing square / three-sided footprint.
     <div
       data-testid="table-footprint"
-      className={`relative mx-auto w-full max-w-[calc(min(100%,100cqh/var(--table-height-share,1))*var(--board-scale,1))] shrink-0 ${openBottom ? 'table-open-bottom' : ''}`}
+      className={`table-footprint relative mx-auto w-full max-w-[calc(min(100%,100cqh/var(--table-height-share,1))*var(--board-scale,1))] shrink-0 ${showsHands ? 'table-with-racks' : ''} ${openBottom ? 'table-open-bottom' : ''}`}
     >
-      {/* the revealed hands sit outside the felt, so the square gives up 10% of its own edge on
-          each side to hold them — only while they are actually shown, so an ordinary board is
-          exactly as big as it was. A revealed hand row is `100cqw/16` per tile, so ~8.3cqw tall,
-          which 10% clears; it was 16% while the seat strip lived out here too, and the board kept
-          the difference when the strip moved into the corner cells. The literal is written out
-          rather than computed because Tailwind's class scanner needs to see it.
-          The border box stays square either way, which is what keeps each seat's rotation covering
-          it. `relative`: the ring below is anchored to *this* box's own edge, not the felt's, so
-          it can never leave the square */}
       <div
         data-testid="board"
-        className={`@container relative aspect-square w-full ${showsHands ? 'p-[10%]' : ''}`}
+        className={`@container relative aspect-square w-full ${showsHands ? 'p-[var(--rack-inset,10%)]' : ''}`}
       >
         {/* minmax(0,…): a seat block is measured before it rotates, so its 6-tile row is wider
             than the 4fr band it sits in — with fr's default auto minimum that would grow the
@@ -327,7 +307,7 @@ export function Table({
             while Chrome drew it square. That is the "table is not squared, but only on iOS" bug. */}
         <div
           data-testid="felt"
-          className="grid aspect-square w-full grid-cols-[minmax(0,4fr)_minmax(0,6.6fr)_minmax(0,4fr)] grid-rows-[minmax(0,4fr)_minmax(0,6.6fr)_minmax(0,4fr)] rounded-xl bg-emerald-800/10 p-[1cqw] [--tile-w:calc((100cqw-2cqw)/14.6)] dark:bg-emerald-200/5"
+          className="table-felt grid aspect-square w-full grid-cols-[minmax(0,4fr)_minmax(0,6.6fr)_minmax(0,4fr)] grid-rows-[minmax(0,4fr)_minmax(0,6.6fr)_minmax(0,4fr)] rounded-xl bg-emerald-800/10 p-[1cqw] [--tile-w:calc(var(--piece-field)*0.98/14.6)] dark:bg-emerald-200/5"
         >
           {seats.map((seat, index) => {
             const slot = SLOTS[slotOf[(index - seatIndex + players) % players]]
@@ -396,7 +376,7 @@ export function Table({
                     } ${slot.spin}`}
                   >
                     <div
-                      className={`flex items-end [--tile-w:calc(100cqw/16)] ${compactSideCalls ? 'origin-bottom short:scale-[var(--rack-fit)]' : ''}`}
+                      className={`flex items-end [--tile-w:calc(var(--piece-field)/16)] ${compactSideCalls ? 'origin-bottom short:scale-[var(--rack-fit)]' : ''}`}
                     >
                       {seat.hand?.map((tile, i) => (
                         <Tile
@@ -428,7 +408,7 @@ export function Table({
                            tiles still being decided */
                         <div
                           data-testid="seat-calls"
-                          className="ml-[5cqw] flex items-end gap-[0.5cqw] [--tile-w:calc(100cqw/22)]"
+                          className="ml-[5cqw] flex items-end gap-[0.5cqw] [--tile-w:calc(var(--piece-field)/22)]"
                         >
                           {seat.melds?.map((meld, i) => (
                             <MeldDisplay key={i} meld={meld} />
@@ -465,7 +445,7 @@ export function Table({
                   {/* `min-w-0 flex-1`: the strip's own wait row wraps, and without a boundary to
                       wrap against a thirteen-sided wait drew its tiles in one line straight across
                       the felt and over the seat's river */}
-                  <div className="pointer-events-auto min-w-0 flex-1 [--tile-w:calc(100cqw/32)]">
+                  <div className="pointer-events-auto min-w-0 flex-1 [--tile-w:calc(var(--piece-field)/32)]">
                     {/* `||`, not `??`: a caller offering `seatInfo` unconditionally returns
                         `false` per seat while its panel is off (`seatsEnabled && <SeatStrip/>`),
                         and a nullish check would take that as a node and drop the wind entirely */}
@@ -480,7 +460,7 @@ export function Table({
               nothing inside them — the dora/ura rows keep their own tighter grid spacing */}
           <div
             data-testid="centre-panel"
-            className="relative col-start-2 row-start-2 flex flex-col items-center justify-center gap-[3cqw] rounded-lg border border-neutral-400/30 p-[3.5cqw] text-center text-[2.6cqw] leading-tight"
+            className="relative col-start-2 row-start-2 flex flex-col items-center justify-center gap-[calc(var(--piece-field)*0.03)] rounded-lg border border-neutral-400/30 p-[calc(var(--piece-field)*0.035)] text-center text-[calc(var(--piece-field)*0.026)] leading-tight"
           >
             {/* each seat's score, drawn on the centre panel's edge facing that seat and turned to
                 face it — the same read a real table gives, where the scores sit between the
@@ -501,7 +481,7 @@ export function Table({
                     data-testid="seat-points"
                     data-seat={index}
                     aria-label={t('table.points', { count: seat.points })}
-                    className={`absolute bottom-[6%] left-1/2 -translate-x-1/2 rounded px-[1cqw] text-[2.6cqw] font-semibold whitespace-nowrap ${
+                    className={`absolute bottom-[6%] left-1/2 -translate-x-1/2 rounded px-[calc(var(--piece-field)*0.01)] text-[calc(var(--piece-field)*0.026)] font-semibold whitespace-nowrap ${
                       you ? 'text-neutral-900 dark:text-neutral-100' : 'text-neutral-500'
                     }`}
                   >
@@ -515,7 +495,7 @@ export function Table({
                 someone who has never been told the tile means the round */}
             {/* the one line the panel leads with, so it is set a third larger than the readouts
                 under it rather than at the panel's own base size */}
-            <span className="text-[3.2cqw] text-neutral-500 dark:text-neutral-400">
+            <span className="text-[calc(var(--piece-field)*0.032)] text-neutral-500 dark:text-neutral-400">
               {t(dealerRepeat === undefined ? 'table.roundLine' : 'table.roundLineRepeat', {
                 wind: t(`windFull.${round}`),
                 number: roundNumber ?? 1,
@@ -528,26 +508,26 @@ export function Table({
             {/* one line, never wrapped: the three marks are a single readout, and the small
                 `--tile-w` is set once here so the sticks measure against the same tile the icon
                 is drawn at */}
-            <span className="flex items-center justify-center gap-x-[1.2cqw] text-neutral-500 [--tile-w:calc(100cqw/24)] dark:text-neutral-400">
+            <span className="flex items-center justify-center gap-x-[calc(var(--piece-field)*0.012)] text-neutral-500 [--tile-w:calc(var(--piece-field)/24)] dark:text-neutral-400">
               {wallCount !== undefined && (
                 <span
                   aria-label={t('table.wall', { count: wallCount })}
-                  className="flex items-center gap-[0.5cqw] whitespace-nowrap"
+                  className="flex items-center gap-[calc(var(--piece-field)*0.005)] whitespace-nowrap"
                 >
                   <Tile />
                   {wallCount}
                 </span>
               )}
-              <span className="flex items-center gap-[0.5cqw] whitespace-nowrap">
+              <span className="flex items-center gap-[calc(var(--piece-field)*0.005)] whitespace-nowrap">
                 <Stick dot vertical label={t('table.riichiSticks')} />
                 {seats.filter((seat) => seat.riichi).length}
               </span>
-              <span className="flex items-center gap-[0.5cqw] whitespace-nowrap">
+              <span className="flex items-center gap-[calc(var(--piece-field)*0.005)] whitespace-nowrap">
                 <Stick vertical label={t('table.honbaSticks')} />
                 {honba ?? 0}
               </span>
             </span>
-            <span className="grid grid-cols-[auto_auto] items-center justify-center gap-x-[0.6cqw] gap-y-[0.4cqw] [--tile-w:calc(100cqw/24)]">
+            <span className="grid grid-cols-[auto_auto] items-center justify-center gap-x-[calc(var(--piece-field)*0.006)] gap-y-[calc(var(--piece-field)*0.004)] [--tile-w:calc(var(--piece-field)/24)]">
               {doraIndicators.length > 0 && (
                 <IndicatorRow label={t('table.dora')} tiles={doraIndicators} testId="dora-row" />
               )}
@@ -566,7 +546,7 @@ export function Table({
             box (`board`, "relative box two levels up" per its own comment) rather than the felt
             immediately around it, and a second `relative` wrapper one level closer would have
             quietly changed what that inset-0 resolves against for every seat's ring. So it insets
-            itself by the felt's own share instead — the same `10%` the square gives up on each
+            itself by the felt's own share instead — the same rack inset the square gives up on each
             side to hold the revealed hands, and only when it actually gives it up, or the bar
             lands *below* the felt in the strip those hands sit in. Still square either way, which
             is what keeps the rotation covering it. `pointer-events-none` throughout: it must never
@@ -584,7 +564,7 @@ export function Table({
             data-testid="call-banner"
             data-seat={call.seat}
             data-kind={call.kind}
-            className={`pointer-events-none absolute ${showsHands ? 'inset-[10%]' : 'inset-0'} ${SLOTS[slotOf[(call.seat - seatIndex + players) % players]].spin}`}
+            className={`pointer-events-none absolute ${showsHands ? 'inset-[var(--rack-inset,10%)]' : 'inset-0'} ${SLOTS[slotOf[(call.seat - seatIndex + players) % players]].spin}`}
           >
             <span className="absolute bottom-[4cqw] left-1/2 -translate-x-1/2 rounded-[1cqw] bg-amber-500 px-[2cqw] py-[0.6cqw] text-[4.4cqw] leading-none font-bold tracking-wide text-white shadow-[0_0_2cqw] shadow-amber-500/50 motion-safe:animate-call-banner">
               {t(`seats.call.${call.kind}`)}
@@ -595,7 +575,7 @@ export function Table({
           <span
             data-testid="turn-mark"
             data-seat={activeSeat}
-            className={`pointer-events-none absolute ${showsHands ? 'inset-[10%]' : 'inset-0'} ${SLOTS[slotOf[(activeSeat - seatIndex + players) % players]].spin}`}
+            className={`pointer-events-none absolute ${showsHands ? 'inset-[var(--rack-inset,10%)]' : 'inset-0'} ${SLOTS[slotOf[(activeSeat - seatIndex + players) % players]].spin}`}
           >
             <span className="absolute inset-x-[14%] bottom-[0.6cqw] h-[1.2cqw] rounded-full bg-amber-400 shadow-[0_0_2cqw] shadow-amber-400/70 motion-safe:animate-pulse" />
           </span>

@@ -578,7 +578,7 @@ than the one that owes the decision renders nothing at all** (`acting !== viewSe
 
 ### UI
 
-`Table.tsx` is the shared board: a 3x3 grid in tile widths (4fr/6fr/4fr = 14 across), seats placed
+`Table.tsx` is the shared board: a 3x3 grid with a 6.6-tile-wide centre panel, seats placed
 by `(seat - seatIndex + players) % players` and rotated `-90deg` per step. `BoardStage.tsx` **is the
 trainer page** — no second layout, no `full` prop, and a boardless trainer's `children` render in
 the board area rather than being dropped. `seatIndex` is the seat the board is drawn **from**, a
@@ -587,6 +587,9 @@ perspective, not "the user's seat".
 **Board:**
 
 - **Absence of `tsumogiri` on a `RiverTile` means tedashi.** Flags, not parallel arrays.
+- **On roomy desktops tile size sets the pieces, not the playing surface.** The footprint
+  measures the original piece scale against the stage before the felt starts its own query
+  container; the extra room goes to the river bands. Phone sizing stays independent.
 - **The caller owns the river's width, not `River`.**
 - **`showsHands` counts melds and nuki as well as hands.**
 - **Points are board truth like `riichi`/`melds`, never `seatInfo`.**
