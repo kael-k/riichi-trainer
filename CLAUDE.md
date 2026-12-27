@@ -646,8 +646,8 @@ perspective, not "the user's seat".
 - **`LogDetail.bars`** is per-tile EV over the ranking's own best (`fraction`, computed where the
   row is written), built only by `evGrade.ts#evBandDetail` under one locale key.
 - **Ordinals are assigned before filtering.**
-- **`hero` replaces All/Mistakes with This seat/All seats** (`/match`, via `BoardStage#logHero`),
-  filtering on `LogEntry.seat`; **a row with no `seat` always shows**. `/match`'s rows are built in
+- **`hero` replaces All/Mistakes with This seat + calls/All seats** (`/match`, via `BoardStage#logHero`),
+  filtering on `LogEntry.seat`; **seatless rows and public declarations always show**. Other seats’ declarations are action-only in the focused view. The persisted Match log rating picks one review summary, never a controller or grading policy; expanding a row reveals the full review. Hidden live bot hands get public action rows, never a pricing job or comparison. `/match`'s rows are built in
   `features/match/matchRows.ts`, never the hook; a declared seat's later throws are
   `log.match.discardForced`.
 - **A row's stats are a job, never stored text** (`LogEntry.stats: StatsJob`, on `/match`'s free

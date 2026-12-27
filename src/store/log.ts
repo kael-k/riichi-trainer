@@ -85,6 +85,8 @@ export interface LogEntry {
    *  (`LogList`'s `hero`). Absent on a row that belongs to nobody in particular (a deal, a
    *  result), which every seat filter shows. */
   seat?: number
+  /** Public declaration included as an action-only row in other seats’ focused Match logs. */
+  tableAnnouncement?: true
   /** The action as a pricing job — `/match`'s free discards and calls. Priced off the main thread
    *  when the row is on screen and drawn under the sentence (`LogList`'s `StatsLines`); never
    *  stored as text, so the numbers re-translate like everything else. */

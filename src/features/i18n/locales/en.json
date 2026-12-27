@@ -7,7 +7,7 @@
     "filterAll": "All",
     "filterMistakes": "Mistakes",
     "noMistakes": "No mistakes yet.",
-    "filterSeat": "This seat",
+    "filterSeat": "This seat + calls",
     "filterAllSeats": "All seats",
     "showDetail": "Show details",
     "copyHand": "Copy hand in tenhou format",
@@ -572,6 +572,8 @@
     }
   },
   "match": {
+    "logRating": "Log rating algorithm",
+    "logRatingHelp": "Changes the summary in the match log, not how seats play. Expand an action for the other analyses.",
     "setup": {
       "format": "Format",
       "seats": "Seats",
@@ -638,9 +640,10 @@
       "discard": "Turn {{turn}}: {{wind}} discarded {{tile}}",
       "discardForced": "Turn {{turn}}: {{wind}} discarded {{tile}} (in riichi, tsumogiri by rule)",
       "riichi": "{{wind}} declares riichi",
-      "call": "{{wind}}: {{kind}} on {{from}}’s tile",
+      "call": "{{wind}}: {{kind}} {{tiles}} + {{called}} from {{from}}",
       "kita": "{{wind}} pulls north (kita)",
-      "kan": "{{wind}} kans {{tile}}",
+      "ankan": "{{wind}}: closed kan {{tile}}",
+      "kakan": "{{wind}}: added kan {{tile}}",
       "pao": "{{win}} (pao: {{wind}} is liable)",
       "exportFailed": "Export failed — the played match couldn't be rebuilt",
       "notice": {
@@ -670,6 +673,8 @@
       "unsupported": "no three-player data",
       "pending": "Pricing…",
       "failed": "Couldn't price this action",
+      "noRating": "No rating available",
+      "provisionalLabel": "{{label}} · provisional",
       "shapeLabel": "Raw tile efficiency",
       "shapeCount": "{{shanten}} shanten, {{unseen}} unseen improving copies",
       "shapeCut": "{{tile}}: {{count}}",

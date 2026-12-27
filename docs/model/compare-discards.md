@@ -27,7 +27,13 @@ can restore the board, but it doesn't rewrite the earlier review.
 In Match, eligible completed manual discards and known acting hands in an imported replay can be
 inspected after the action. Forced or hidden native bot decisions are not a source of answers;
 unknown filler hands in imported records cannot be analyzed. Match records the choice but does not
-award a trainer grade.
+award a trainer grade. In **Match settings → Log rating algorithm**, choose **Heuristic** (the
+default) for a push, fold or call recommendation, or **Raw tile efficiency** for shanten and unseen
+improving copies. This changes the log, not how any seat plays. Expand an action to see the full
+evidence, including the separately labeled points what-if. The two-column comparison icon opens
+**Compare discards** directly. **This seat + calls** includes other seats’ public declarations,
+not their ratings or ordinary discards; **All seats** shows the full transcript. Live bot actions
+are reviewed only when opponent hands were visible at the time.
 
 ## Which question is the trainer grading?
 

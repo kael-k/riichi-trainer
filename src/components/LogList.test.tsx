@@ -177,8 +177,19 @@ describe('LogList seat filter', () => {
   function renderRows(hero?: number) {
     const { log } = useLog.getState()
     log({ key: 'log.dealt' })
-    log({ key: 'log.match.riichi', params: { wind: 'E' }, seat: 0 })
-    log({ key: 'log.match.riichi', params: { wind: 'S' }, seat: 1, severity: 'error' })
+    log({ key: 'log.match.riichi', tableAnnouncement: true, params: { wind: 'E' }, seat: 0 })
+    log({
+      key: 'log.match.discard',
+      params: { turn: 1, wind: 'S', tile: '9p' },
+      seat: 1,
+      severity: 'error',
+    })
+    log({
+      key: 'log.match.call',
+      tableAnnouncement: true,
+      seat: 1,
+      params: { wind: 'S', from: 'W', kind: 'pon', tiles: '0p 5p', called: '5p' },
+    })
     log({ key: 'log.match.exhaustive', params: { round: 'East 1' } })
     return render(
       <MemoryRouter>
@@ -187,29 +198,33 @@ describe('LogList seat filter', () => {
     )
   }
 
-  it("shows the hero's own rows and every seat-less row, until All seats is pressed", () => {
+  it('keeps public calls in the focused view and adds other discards only in All seats', () => {
     renderRows(0)
-    expect(screen.getByText('This seat').getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByText('This seat + calls').getAttribute('aria-pressed')).toBe('true')
     expect(screen.queryByText('Mistakes')).toBeNull()
     expect(screen.getByText(/^E declares riichi/)).toBeTruthy()
-    expect(screen.queryByText(/^S declares riichi/)).toBeNull()
+    expect(screen.queryByText(/Turn 1: S discarded/)).toBeNull()
+    const call = screen.getByText(/^S: Pon/).closest('p')!
+    expect(call.textContent).toContain('from W')
+    expect(call.querySelectorAll('svg[role="img"]')).toHaveLength(3)
     // the deal and the result belong to no seat, so the filter never hides them
     expect(screen.getByText('Board dealt')).toBeTruthy()
     expect(screen.getByText(/exhaustive draw/)).toBeTruthy()
 
     fireEvent.click(screen.getByText('All seats'))
-    expect(screen.getByText(/^S declares riichi/)).toBeTruthy()
+    expect(screen.getByText(/Turn 1: S discarded/)).toBeTruthy()
+    expect(screen.getAllByText(/^S: Pon/)).toHaveLength(1)
     // numbered before filtering: South's row is entry 3 whichever filter showed it
-    expect(screen.getByText(/^S declares riichi/).closest('p')!.textContent).toMatch(/^3/)
+    expect(screen.getByText(/Turn 1: S discarded/).closest('p')!.textContent).toMatch(/^3/)
   })
 
   it('keeps All / Mistakes on a log with no hero', () => {
     renderRows()
-    expect(screen.queryByText('This seat')).toBeNull()
+    expect(screen.queryByText('This seat + calls')).toBeNull()
     expect(screen.getByText(/^E declares riichi/)).toBeTruthy()
     fireEvent.click(screen.getByText('Mistakes'))
     expect(screen.queryByText(/^E declares riichi/)).toBeNull()
-    expect(screen.getByText(/^S declares riichi/)).toBeTruthy()
+    expect(screen.getByText(/Turn 1: S discarded/)).toBeTruthy()
   })
 })
 

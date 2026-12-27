@@ -11,6 +11,7 @@ import {
 } from '../features/i18n/formatLogEntry'
 import { CompareDiscardsButton } from '../features/analysis/DiscardComparisonDialog'
 import { requestStats, settledStats } from '../features/match/statsClient'
+import { useSettings, type MatchLogRating } from '../features/settings/settingsStore'
 import { useTermName } from '../features/i18n/useTermName'
 import { copyText } from '../lib/clipboard'
 import {
@@ -63,9 +64,9 @@ export function LogList({
 }: {
   className?: string
   /** The seat the board is drawn from, on a log that records every seat (`/match`). Set, the
-   *  toggle reads This seat / All seats instead of All / Mistakes — a match grades nobody, so
-   *  "mistakes" would always be empty — and This seat shows `hero`'s own rows plus every row
-   *  that belongs to no seat (a deal, a result). */
+   *  toggle reads This seat + calls / All seats instead of All / Mistakes — a match grades nobody, so
+   *  "mistakes" would always be empty. The focused log includes public announcements as
+   *  action-only rows, and every row that belongs to no seat (a deal, a result). */
   hero?: number
   /** Rows to show instead of the store's — a recorded game's replay, which computes its rows and
    *  never writes the store. Set, there is no Clear: the list is the recording's, not a
@@ -75,6 +76,7 @@ export function LogList({
   const { t } = useTranslation()
   const { entries: stored, clear } = useLog()
   const entries = override ?? stored
+  const rating = useSettings((s) => s.match.logRating)
   // session-local, not a setting: it is a way of reading this list right now, not a preference
   // about every list from here on. One flag for both toggles: `narrow` is Mistakes on a graded
   // trainer and This seat on a seat-filtered one, and only the latter starts on
@@ -90,7 +92,7 @@ export function LogList({
       !narrow
         ? true
         : seatFiltered
-          ? entry.seat === undefined || entry.seat === hero
+          ? entry.seat === undefined || entry.seat === hero || entry.tableAnnouncement
           : entry.severity === 'warning' || entry.severity === 'error',
     )
   return (
@@ -153,7 +155,13 @@ export function LogList({
           SEPARATOR_KEYS.has(entry.key) ? (
             <DealSeparator key={entry.id} entry={entry} number={number} />
           ) : (
-            <LogRow key={entry.id} entry={entry} number={number} />
+            <LogRow
+              key={entry.id}
+              entry={entry}
+              number={number}
+              rating={seatFiltered ? rating : undefined}
+              actionOnly={seatFiltered && narrow && entry.seat !== undefined && entry.seat !== hero}
+            />
           ),
         )}
       </ol>
@@ -257,12 +265,12 @@ function LogSentence({ text }: { text: string }) {
 }
 
 /**
- * A priced row's numbers, one line per model plus the heuristic's, under its sentence. Priced off
+ * A visible decision’s selected summary, or the full review when expanded. Priced off
  * the main thread (`statsClient.ts`) and only once the row is on screen — a match logs every
  * seat's every discard, and each costs up to a couple of seconds — or on mount where there is no
  * `IntersectionObserver`. A row already priced draws its lines on its first render.
  */
-function StatsLines({ job }: { job: StatsJob }) {
+function StatsLines({ job, summary }: { job: StatsJob; summary?: MatchLogRating }) {
   const { t, i18n } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<{ stats: ActionStats | null } | 'pending' | 'failed'>(() => {
@@ -314,6 +322,7 @@ function StatsLines({ job }: { job: StatsJob }) {
           t,
           i18n.language,
           job.rules.sanma,
+          summary,
         ).map((text, i) => (
           <p key={i}>
             <LogSentence text={text} />
@@ -446,13 +455,30 @@ function EvBars({ bars }: { bars: LogBar[] }) {
 
 /** Tiles lead, prose follows muted — the river's own order of business, and the one thing the
  *  wrapped-sentence-first list this replaces had backwards. */
-function LogRow({ entry, number }: { entry: LogEntry; number: number }) {
+function LogRow({
+  entry,
+  number,
+  rating,
+  actionOnly,
+}: {
+  entry: LogEntry
+  number: number
+  rating?: MatchLogRating
+  actionOnly: boolean
+}) {
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
   const detail = entry.detail
   const tiles = entry.tiles ?? []
+  const stats = !actionOnly && entry.stats
   return (
-    <li className="relative py-1 pr-1 pl-3">
+    <li
+      className={
+        rating
+          ? 'relative border-b border-neutral-200/70 py-1 pr-1 pl-3 dark:border-neutral-800'
+          : 'relative py-1 pr-1 pl-3'
+      }
+    >
       {/* the rail, on the list's own left edge rather than a column indented past the ordinal:
           rows are adjacent, so the segments meet and read top to bottom as one record */}
       <span
@@ -472,18 +498,26 @@ function LogRow({ entry, number }: { entry: LogEntry; number: number }) {
             below it. Rows with no tile in their prose ride the same leading rather than each
             row setting its own — a log column whose line spacing changed per row reads worse
             than one that is uniformly airy. */}
-        <p className="min-w-0 flex-1 pt-0.5 text-xs leading-[2] text-neutral-500 tabular-nums">
+        <p
+          className={`min-w-0 flex-1 text-xs leading-[2] tabular-nums ${rating ? 'self-center font-medium text-neutral-800 dark:text-neutral-200' : 'pt-0.5 text-neutral-500'}`}
+        >
           {/* the ordinal leads the sentence instead of holding a column of its own — it is only
               ever read against `log.rewound`'s "Rewound to entry {{number}}" */}
           <span className="mr-1.5 text-[10px] text-neutral-400">{number}</span>
           <LogSentence text={formatLogEntry(entry, t)} />
         </p>
-        <div className="flex shrink-0 items-center">
-          <RowActions entry={entry} number={number} />
-          {detail && detail.length > 0 && (
+        <div
+          className={`flex shrink-0 items-center ${rating ? '[&>button]:size-11 [&>button]:after:hidden' : ''}`}
+        >
+          {!actionOnly && <RowActions entry={entry} number={number} />}
+          {rating && !actionOnly && entry.comparison && (
+            <CompareDiscardsButton comparison={entry.comparison} compact />
+          )}
+          {((detail && detail.length > 0) || (rating && stats)) && (
             <button
               type="button"
               aria-label={t('common.showDetail')}
+              title={t('common.showDetail')}
               aria-expanded={expanded}
               onClick={() => setExpanded(!expanded)}
               className={ICON_BUTTON}
@@ -493,8 +527,8 @@ function LogRow({ entry, number }: { entry: LogEntry; number: number }) {
           )}
         </div>
       </div>
-      {entry.comparison && <CompareDiscardsButton comparison={entry.comparison} />}
-      {entry.stats && <StatsLines job={entry.stats} />}
+      {!rating && entry.comparison && <CompareDiscardsButton comparison={entry.comparison} />}
+      {stats && <StatsLines job={stats} summary={expanded ? undefined : rating} />}
       {expanded && detail && (
         <div className="mt-1 flex flex-col gap-1">
           {detail.map((line, i) => (

@@ -12,7 +12,11 @@ export type Theme = 'system' | 'light' | 'dark'
 export const LOCALES = ['en', 'ja', 'zh', 'it'] as const
 export type Locale = 'auto' | (typeof LOCALES)[number]
 
+export type MatchLogRating = 'heuristic' | 'efficiency'
+
 export interface Settings {
+  /** Match review only. This never chooses a seat's playing algorithm or objective. */
+  match: { logRating: MatchLogRating }
   scoring: {
     /** Show the round context as a table (winds in position, melds on your side) instead of
      *  a flat text bar. */
@@ -183,6 +187,7 @@ interface SettingsState extends Settings {
 export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
+      match: { logRating: 'heuristic' },
       scoring: {
         table: true,
         testHan: true,
@@ -272,6 +277,7 @@ export const useSettings = create<SettingsState>()(
         return {
           ...current,
           ...p,
+          match: { logRating: p.match?.logRating === 'efficiency' ? 'efficiency' : 'heuristic' },
           scoring: { ...current.scoring, ...p.scoring },
           folding: {
             ...current.folding,

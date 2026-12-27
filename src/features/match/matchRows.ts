@@ -87,7 +87,7 @@ export function resultRow(
  * Read at report time: the whole turn is applied by then, reactions included, so the discard (or
  * call) a row describes is its seat's last one in `round.log`.
  *
- * A free discard and a call carry `stats`, a job priced off the main thread only once the row is
+ * A reviewable free discard or call carries `stats`, a job priced off the main thread only once the row is
  * on screen (`statsClient.ts`). Its `match` is `core.options.match`, the round's **starting**
  * state — `createRound` copies it and never writes back, so it is the very `MatchState` the round
  * was dealt from, never the riichi-mutated `round.match`; its wall is the one actually dealt.
@@ -95,8 +95,9 @@ export function resultRow(
 export function actionRow(
   event: RoundEvent,
   core: TableCore,
-  situationAt: (seat: number) => string | undefined = () => undefined,
+  situationAt: (seat: number, actionIndex?: number) => string | undefined = () => undefined,
   comparison?: DiscardComparison,
+  reviewHand = true,
 ): MatchRow | undefined {
   if (!('seat' in event) || event.kind === 'draw' || event.kind === 'abort') return undefined
   const { round, options } = core
@@ -106,21 +107,24 @@ export function actionRow(
     key,
     params: { ...params, wind },
     seat,
-    situation: situationAt(seat),
-    ...(at !== undefined && {
-      stats: {
-        round: { match: options.match, wall: round.wall, log: round.log.slice(0, at + 1) },
-        rules: {
-          sanma: options.sanma,
-          aka: options.aka,
-          kiriageMangan: options.kiriageMangan ?? false,
+    ...(event.kind !== 'discard' && { tableAnnouncement: true }),
+    situation: situationAt(seat, at),
+    // A recommendation may name tiles still concealed. Keep hidden live bot hands out of review.
+    ...(at !== undefined &&
+      reviewHand && {
+        stats: {
+          round: { match: options.match, wall: round.wall, log: round.log.slice(0, at + 1) },
+          rules: {
+            sanma: options.sanma,
+            aka: options.aka,
+            kiriageMangan: options.kiriageMangan ?? false,
+          },
+          at,
+          ...(round.players[seat].algorithm === 'ev' && round.players[seat].ev.model === 'houou'
+            ? { hououObjective: round.players[seat].ev.objective }
+            : {}),
         },
-        at,
-        ...(round.players[seat].algorithm === 'ev' && round.players[seat].ev.model === 'houou'
-          ? { hououObjective: round.players[seat].ev.objective }
-          : {}),
-      },
-    }),
+      }),
   })
   switch (event.kind) {
     case 'discard': {
@@ -142,20 +146,30 @@ export function actionRow(
     }
     case 'riichi':
       return row('log.match.riichi', {})
-    case 'call':
+    case 'call': {
+      // The discard has left its river but is still in public chronological history.
+      // Separate the claimed physical tile (including red) from the caller's contribution.
+      const called = round.discards.at(-1)!.tile
+      const index = event.meld.tiles.findIndex((t) => t.id === called.id && t.red === called.red)
       return row(
         'log.match.call',
         {
           from: seatWind(event.from, round.match.dealer, round.players.length),
           kind: event.meld.kind,
+          called: tileCode(called.id, called.red),
+          tiles: event.meld.tiles
+            .filter((_, i) => i !== index)
+            .map((t) => tileCode(t.id, t.red))
+            .join(' '),
         },
         round.log.findLastIndex((e) => e.kind === 'call' && e.seat === seat),
       )
+    }
     case 'kita':
       return row('log.match.kita', {})
     case 'ankan':
     case 'kakan':
-      return row('log.match.kan', { tile: tileCode(event.tile) })
+      return row(`log.match.${event.kind}`, { tile: tileCode(event.tile) })
   }
 }
 

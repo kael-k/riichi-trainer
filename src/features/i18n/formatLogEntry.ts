@@ -5,6 +5,7 @@ import type { ActionStats } from '../../core/table'
 import { parseTenhou, tileCode, type ParsedTile } from '../../core/tiles'
 import { formatElapsedMs } from '../../lib/formatElapsed'
 import type { LogDetail, LogEntry } from '../../store/log'
+import type { MatchLogRating } from '../settings/settingsStore'
 import { WINDS, type Wind } from '../situation/urlCodec'
 
 interface ShantenResultParams {
@@ -95,7 +96,8 @@ const MATCH_WIND_KEYS = new Set([
   'log.match.discardForced',
   'log.match.riichi',
   'log.match.kita',
-  'log.match.kan',
+  'log.match.ankan',
+  'log.match.kakan',
 ])
 
 const EFFICIENCY_SHANTEN_KEYS = new Set([
@@ -186,15 +188,19 @@ export function formatLogEntry(entry: LogEntry, t: TFunction): string {
   // which wind a seat was sitting — and the two-letter rows (`call`) name both. All that is left
   // here is turning those letters into words, plus the call's own kind.
   if (entry.key === 'log.match.call') {
-    const { wind, from, kind } = entry.params as unknown as {
+    const { wind, from, kind, tiles, called } = entry.params as unknown as {
       wind: Wind
       from: Wind
       kind: 'pon' | 'chi' | 'minkan'
+      tiles: string
+      called: string
     }
     return t('log.match.call', {
       wind: t(`wind.${wind}`),
       from: t(`wind.${from}`),
       kind: t(`seats.claim.${kind}`),
+      tiles,
+      called,
     })
   }
   if (MATCH_WIND_KEYS.has(entry.key)) {
@@ -291,7 +297,10 @@ export function formatStatsLines(
   t: TFunction,
   locale: string,
   sanma = false,
+  summary?: MatchLogRating,
 ): string[] {
+  if ((summary === 'heuristic' && !stats.policy) || (summary === 'efficiency' && !stats.efficiency))
+    return [t('log.stats.noRating')]
   const points = new Intl.NumberFormat(locale, {
     signDisplay: 'exceptZero',
     maximumFractionDigits: 0,
@@ -304,54 +313,62 @@ export function formatStatsLines(
   const line = (label: string, facts: string[]) =>
     t('log.stats.line', { label, facts: facts.join(' · ') })
 
-  const lines = stats.models.map((price) => {
-    const label = t('log.stats.model', {
-      model: t(`seats.evModel.${price.model}`),
-      objective: t(`seats.evObjective.${price.objective}`),
-    })
-    if (price.unsupported) return line(label, [t('log.stats.unsupported')])
-    if ('chosen' in price) {
-      const facts = [t('log.stats.ev', { ev: ev(price.chosen.ev) })]
-      if (price.best.tile !== price.chosen.tile) {
-        facts.push(t('log.stats.best', { tile: tileCode(price.best.tile), ev: ev(price.best.ev) }))
-      }
-      if (
-        stats.kind === 'discard' &&
-        (stats.danger || stats.policy?.openReads?.length || price.chosen.dealIn > 0)
-      ) {
-        facts.push(t('log.stats.dealIn', { percent: percent.format(price.chosen.dealIn * 100) }))
-      }
-      if (price.model === 'statistical' && stats.policy?.openReads?.length) {
-        facts.push(t('log.stats.noOpenRisk'))
-      }
-      return line(label, facts)
-    }
-    const facts = [
-      price.call === null ? t('log.stats.notPriced') : t('log.stats.call', { ev: ev(price.call) }),
-      t('log.stats.pass', { ev: ev(price.pass) }),
-    ]
-    const best = price.best.call
-    const same =
-      made.kind === 'call' &&
-      best !== null &&
-      best.kind === made.call.kind &&
-      best.from.join() === made.call.from.join()
-    if (!same) {
-      facts.push(
-        best === null
-          ? t('log.stats.bestPass')
-          : t('log.stats.bestCall', {
-              kind: t(`seats.claim.${best.kind}`),
-              // space-separated: `splitTileCodes` only finds a code standing on its own
-              tiles: best.from.map((id) => tileCode(id)).join(' '),
-            }),
-      )
-    }
-    if (price.model === 'statistical' && stats.policy?.openReads?.length)
-      facts.push(t('log.stats.noOpenRisk'))
-    return line(label, facts)
-  })
-  if (stats.kind === 'discard' && stats.danger) {
+  const lines = summary
+    ? []
+    : stats.models.map((price) => {
+        const label = t('log.stats.model', {
+          model: t(`seats.evModel.${price.model}`),
+          objective: t(`seats.evObjective.${price.objective}`),
+        })
+        if (price.unsupported) return line(label, [t('log.stats.unsupported')])
+        if ('chosen' in price) {
+          const facts = [t('log.stats.ev', { ev: ev(price.chosen.ev) })]
+          if (price.best.tile !== price.chosen.tile) {
+            facts.push(
+              t('log.stats.best', { tile: tileCode(price.best.tile), ev: ev(price.best.ev) }),
+            )
+          }
+          if (
+            stats.kind === 'discard' &&
+            (stats.danger || stats.policy?.openReads?.length || price.chosen.dealIn > 0)
+          ) {
+            facts.push(
+              t('log.stats.dealIn', { percent: percent.format(price.chosen.dealIn * 100) }),
+            )
+          }
+          if (price.model === 'statistical' && stats.policy?.openReads?.length) {
+            facts.push(t('log.stats.noOpenRisk'))
+          }
+          return line(label, facts)
+        }
+        const facts = [
+          price.call === null
+            ? t('log.stats.notPriced')
+            : t('log.stats.call', { ev: ev(price.call) }),
+          t('log.stats.pass', { ev: ev(price.pass) }),
+        ]
+        const best = price.best.call
+        const same =
+          made.kind === 'call' &&
+          best !== null &&
+          best.kind === made.call.kind &&
+          best.from.join() === made.call.from.join()
+        if (!same) {
+          facts.push(
+            best === null
+              ? t('log.stats.bestPass')
+              : t('log.stats.bestCall', {
+                  kind: t(`seats.claim.${best.kind}`),
+                  // space-separated: `splitTileCodes` only finds a code standing on its own
+                  tiles: best.from.map((id) => tileCode(id)).join(' '),
+                }),
+          )
+        }
+        if (price.model === 'statistical' && stats.policy?.openReads?.length)
+          facts.push(t('log.stats.noOpenRisk'))
+        return line(label, facts)
+      })
+  if (!summary && stats.kind === 'discard' && stats.danger) {
     lines.push(
       line(t('log.stats.heuristic'), [
         t(`folding.tier.${stats.danger.tier}`),
@@ -359,7 +376,7 @@ export function formatStatsLines(
       ]),
     )
   }
-  if (stats.efficiency) {
+  if (stats.efficiency && summary !== 'heuristic') {
     const facts: string[] = []
     const count = (shape: { shanten: number; unseen: number }) =>
       t('log.stats.shapeCount', { shanten: shape.shanten, unseen: shape.unseen })
@@ -379,7 +396,9 @@ export function formatStatsLines(
         facts.push(t('log.stats.shapeKan', { count: count(beforeReplacement) }))
       facts.push(t('log.stats.shapePass', { count: count(pass) }))
     }
-    lines.unshift(line(t('log.stats.shapeLabel'), facts))
+    const shape = line(t('log.stats.shapeLabel'), facts)
+    if (summary === 'efficiency') return [shape]
+    lines.unshift(shape)
   }
   const policy = stats.policy
   if (policy) {
@@ -438,6 +457,8 @@ export function formatStatsLines(
         facts.push(t('log.stats.policyKan', { tile: tileCode(action.tile) }))
       }
     }
+    if (summary === 'heuristic')
+      return [line(sanma ? t('log.stats.provisionalLabel', { label }) : label, [facts[0]])]
     const evidence = (policy.openReads ?? []).map((read) => {
       const ctx = read.evidence
       const facts = [

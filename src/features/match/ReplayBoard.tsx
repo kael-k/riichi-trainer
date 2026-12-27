@@ -11,6 +11,7 @@ import { doraIndex, type ImportedGame } from '../../core/tenhouImport'
 import { HONOR } from '../../core/tiles'
 import { TRAINER_WIKI } from '../i18n/trainerLinks'
 import { useTableSettings } from '../settings/tableSettings'
+import { MatchLogSettings } from './MatchLogSettings'
 import { WINDS } from '../situation/urlCodec'
 import { SeatStrip } from '../table/SeatStrip'
 import { replayRows, rowsBefore } from './matchRows'
@@ -156,6 +157,7 @@ export function ReplayBoard({ game, onExit }: { game: ImportedGame; onExit: () =
     <BoardStage
       title={t('trainer.match.title')}
       app="match"
+      settings={<MatchLogSettings />}
       logHero={viewSeat}
       logEntries={logEntries}
       intro={{

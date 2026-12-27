@@ -7,7 +7,7 @@
     "filterAll": "Tutto",
     "filterMistakes": "Errori",
     "noMistakes": "Nessun errore finora.",
-    "filterSeat": "Questo posto",
+    "filterSeat": "Posto + chiamate",
     "filterAllSeats": "Tutti i posti",
     "showDetail": "Mostra dettagli",
     "copyHand": "Copia la mano in formato tenhou",
@@ -572,6 +572,8 @@
     }
   },
   "match": {
+    "logRating": "Algoritmo di valutazione del registro",
+    "logRatingHelp": "Cambia il riepilogo nel registro della partita, non il gioco dei posti. Espandi una mossa per le altre analisi.",
     "setup": {
       "format": "Formato",
       "seats": "Posti",
@@ -638,9 +640,10 @@
       "discard": "Turno {{turn}}: {{wind}} scarta {{tile}}",
       "discardForced": "Turno {{turn}}: {{wind}} scarta {{tile}} (in riichi, tsumogiri obbligato)",
       "riichi": "{{wind}} dichiara riichi",
-      "call": "{{wind}}: {{kind}} sulla tessera di {{from}}",
+      "call": "{{wind}}: {{kind}} {{tiles}} + {{called}} da {{from}}",
       "kita": "{{wind}} pesca nord (kita)",
-      "kan": "{{wind}} chiama kan {{tile}}",
+      "ankan": "{{wind}}: kan chiuso {{tile}}",
+      "kakan": "{{wind}}: kan aggiunto {{tile}}",
       "pao": "{{win}} (pao: paga {{wind}})",
       "exportFailed": "Esportazione non riuscita — impossibile ricostruire la partita giocata",
       "notice": {
@@ -670,6 +673,8 @@
       "unsupported": "nessun dato a tre giocatori",
       "pending": "Calcolo…",
       "failed": "Impossibile valutare questa azione",
+      "noRating": "Valutazione non disponibile",
+      "provisionalLabel": "{{label}} · provvisorio",
       "shapeLabel": "Efficienza pura delle tessere",
       "shapeCount": "{{shanten}} shanten, {{unseen}} copie utili non viste",
       "shapeCut": "{{tile}}: {{count}}",
