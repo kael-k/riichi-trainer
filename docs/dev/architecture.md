@@ -48,7 +48,7 @@ algorithm is `'manual'`.
 | `match.ts`        | The game a round sits inside: `MatchState`, `createMatch`, `settleRound`                                        |
 | `table.ts`        | The pure table layer: `actingSeat`, `goRound`, `seenBy`, `snapshotTable`, `seatRead`                            |
 | `tenhouImport.ts` | `importTenhou` — a tenhou.net/6 record back into wall + log rounds, `tenhouLog.ts`'s export inverted            |
-| `generateHand.ts` | Winning-hand generation for the scoring trainer                                                                 |
+| `generateHand.ts` | Constructive fallback when the scoring trainer finds no winning wall                                            |
 | `waits.ts`        | `readWaits` — every wait of a 13-tile hand, each split into mentsu, toitsu and the waiting shape                |
 | `flush.ts`        | `dealFlushHand` — seeded chinitsu/honitsu tenpai generation for the chinitsu trainer                            |
 
@@ -63,6 +63,36 @@ the pure step between them.
 The direction is strict: a round never knows what follows it, so the sequencer lives in `match.ts`
 and is never called from `round.ts`. A round takes its match context as a **copy**, so it can never
 write back through to caller-owned options.
+
+### Which scoring questions get shown?
+
+The scoring trainer poses wins from games played by Efficiency seats. Real simulation gives the
+question its rivers, calls, win method, indicators and winning tile. Taking _every_ first win made
+for repetitive practice, though: in a held-out sample, 448 of 512 four-player questions had no
+yaku outside riichi, ippatsu, menzen tsumo, pinfu, tanyao or value honours. The same was true for
+394 of 512 three-player questions. Bonus han aren't counted as another yaku. These are trainer
+frequencies, not estimates of how humans play.
+
+For fresh questions, `features/scoring/scoringDeal.ts` mixes three approaches:
+
+- **40% natural:** take the first win. Ordinary hands remain important practice.
+- **40% hand shape:** look for a flush, straight, mixed triple sequence, outside hand or triplet
+  pattern. Seven pairs and iipeikou are useful alternatives when none turns up.
+- **20% scoring detail:** look for an unusual win event, a kan or a 50+ fu calculation. Seven
+  pairs offers its fixed 25 fu as an alternative. Don't target fu that's neither graded nor
+  needed for payment. In a fu-only drill both of the targeted branches look for fu instead.
+
+These are search budgets, not quotas for the winning hands. After finding a win the trainer may
+look at **at most five more random walls**; if the lesson doesn't show up, it keeps the best
+available win, preferring the first on ties. It neither constructs a hand to hit a target nor
+chooses a winner by points. Naturally occurring yakuman stay at their original first-win frequency.
+The original constructive fallback remains only if none of the 40 attempts wins. Hand links and
+wall links bypass the lesson search; the wall replays under its original seat policy.
+
+To reproduce distributions (including yaku, han, fu, open/closed and ron/tsumo), run
+`node scripts/audit-scoring-diversity.cjs`; the same wall streams feed the original first-win
+policy and the lesson selector. The optional all-Heuristic pilot is a policy-cost comparison,
+not a playing-strength benchmark.
 
 ### The EV chain
 

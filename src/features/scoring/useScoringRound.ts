@@ -1,20 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { generateHand, type ScoringSituation } from '../../core/generateHand'
-import { createMatch } from '../../core/match'
-import {
-  playWall,
-  type RoundOptions,
-  type RoundOutcome,
-  type RoundState,
-  type WinRecord,
-} from '../../core/round'
+import type { RoundState, WinRecord } from '../../core/round'
 import { mulberry32 } from '../../core/rng'
 import { scoreHand, type ScoreResult } from '../../core/score'
 import { HONOR, serializeTenhou, serializeTenhouOrdered, type ParsedTile } from '../../core/tiles'
 import { useSessionStats } from '../../lib/useSessionStats'
 import { useLog, type LogDetail } from '../../store/log'
 import type { Settings } from '../settings/settingsStore'
-import { completeWall } from '../../core/wall'
+import { findScoringDeal, replayScoringWall } from './scoringDeal'
 import { useLinkedHand } from '../situation/useLinkedHand'
 import { encodeScoringUrl, encodeScoringWallUrl, type ScoringUrl } from './scoringUrl'
 
@@ -67,8 +60,6 @@ interface State {
   invalidLink: boolean
 }
 
-const MAX_ATTEMPTS = 40
-
 function scoreSituation(situation: ScoringSituation, options: ScoringOptions): ScoreResult | null {
   return scoreHand({
     ...situation,
@@ -76,32 +67,10 @@ function scoreSituation(situation: ScoringSituation, options: ScoringOptions): S
   })
 }
 
-/** The board's own draw-order content, standing in for the seed a wall-based round no longer
- *  carries — the same wall always hashes to the same key, which is what lets `roundOptions`
- *  and `situationFromWin` reproduce the same round wind and honba roll from the wall alone. */
-function wallKey(wall: ParsedTile[]): string {
-  return serializeTenhouOrdered(wall)
-}
-
-function roundOptions(wall: ParsedTile[], options: ScoringOptions): RoundOptions {
-  const rng = mulberry32(`${wallKey(wall)}:round`)
-  return {
-    sanma: options.sanma,
-    aka: options.aka,
-    kiriageMangan: options.kiriageMangan,
-    // the round wind is part of the drill (it decides which wind pairs are yakuhai), so it
-    // varies per hand — derived from the wall itself, like everything else about the round
-    match: createMatch(options.sanma, { prevalentWind: HONOR + Math.floor(rng() * 4) }),
-    calls: true,
-    riichi: true,
-    wins: true,
-  }
-}
-
 function situationFromWin(win: WinRecord, wall: ParsedTile[]): ScoringSituation {
   // matches play a single hand, so there is no honba to inherit — it stays a wall-seeded extra
   // on top, exactly as the constructive generator did
-  const rng = mulberry32(`${wallKey(wall)}:honba`)
+  const rng = mulberry32(`${serializeTenhouOrdered(wall)}:honba`)
   const honba = rng() < 0.3 ? Math.floor(rng() * 3) + 1 : 0
   return {
     concealed: win.concealed,
@@ -243,26 +212,6 @@ export function scoreDetail(actual: ScoreResult): LogDetail[] {
   return detail
 }
 
-/** Deals a fresh random wall — generation goes through random walls, not seed suffixes — and plays it
- *  out, until `accept` takes one — `findRoundAsync`'s shape (capped attempts, yielding between
- *  them), but each attempt is an independently random wall rather than a seed suffix, since walls
- *  are no longer named by a seed. */
-async function findWall(
-  players: number,
-  options: ScoringOptions,
-  accept: (outcome: RoundOutcome) => WinRecord | null,
-  maxAttempts = MAX_ATTEMPTS,
-): Promise<{ win: WinRecord; wall: ParsedTile[]; round: RoundState } | null> {
-  for (let i = 0; i < maxAttempts; i++) {
-    const wall = completeWall([], options.sanma, options.aka)
-    const outcome = playWall(wall, players, roundOptions(wall, options))
-    const win = accept(outcome)
-    if (win) return { win, wall, round: outcome.state }
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  }
-  return null
-}
-
 /** Drives one hand of the scoring trainer: deal a round, answer, check, repeat. Unlike the
  *  shanten trainer's auto-advancing stream, `check` deliberately stops and waits for `next` —
  *  the feedback here (yaku list, fu breakdown) needs to be read, not just glanced at. */
@@ -362,15 +311,18 @@ export function useScoringRound(urlData: ScoringUrl, options: ScoringOptions) {
       return
     }
 
-    const players = options.sanma ? 3 : 4
     const fallbackSeed = `${stats.randomSeed}:${handIndex}`
 
     if (fromLink && urlData.wall.length > 0) {
-      const outcome = playWall(urlData.wall, players, roundOptions(urlData.wall, linked))
-      if (outcome.state.win) {
+      const pinnedDeal = replayScoringWall(urlData.wall, linked)
+      if (pinnedDeal) {
         stats.startClock()
-        pending.current = { wall: urlData.wall, round: outcome.state, invalidLink: pinned !== null }
-        onAgariCall(outcome.state.win, linked)
+        pending.current = {
+          wall: urlData.wall,
+          round: pinnedDeal.round,
+          invalidLink: pinned !== null,
+        }
+        onAgariCall(pinnedDeal.win, linked)
         return
       }
       // this specific wall has no legal win: fall through to the random search below, exactly as
@@ -378,13 +330,16 @@ export function useScoringRound(urlData: ScoringUrl, options: ScoringOptions) {
     }
 
     setState((prev) => (prev ? { ...prev, loading: true } : prev))
-    void findWall(players, options, (outcome) => outcome.state.win ?? null).then((found) => {
-      if (id !== request.current) return
+    const controller = new AbortController()
+    void findScoringDeal(options, { signal: controller.signal }).then((found) => {
+      if (controller.signal.aborted || id !== request.current) return
       stats.startClock()
       if (!found) {
-        // no attempt in the budget produced a legal win: fall back to a constructed hand, which
-        // is also the only way rare shapes (kokushi, yakuman) ever come up
-        const fallback = fallbackHand(fallbackSeed, false)
+        // All attempts missed: preserve the pre-existing constructive fallback.
+        const fallback = fallbackHand(
+          fallbackSeed,
+          fromLink && (urlData.wall.length > 0 || pinned !== null),
+        )
         setState((prev) => ({ ...fallback, lastResult: prev?.lastResult ?? null }))
         logDealt(fallback.query)
         return
@@ -396,6 +351,7 @@ export function useScoringRound(urlData: ScoringUrl, options: ScoringOptions) {
       }
       onAgariCall(found.win, options)
     })
+    return () => controller.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlData, handIndex, options.sanma, options.aka, options.kiriageMangan])
 
