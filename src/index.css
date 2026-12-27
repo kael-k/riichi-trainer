@@ -94,6 +94,22 @@ body {
     --rack-inset: min(10%, calc(var(--table-art-edge) / 12 + 0.75rem));
   }
 
+  /* The pending win can be handed off through the seat gear. Keep the offer
+     away from the corner on a narrower desktop, and off the felt altogether
+     where there is a real side gutter. It never participates in board sizing. */
+  .seat-clear-controls {
+    max-width: calc(min(100cqw, 100cqh) / 2);
+  }
+
+  @container (min-aspect-ratio: 7 / 4) {
+    .seat-clear-controls {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      max-width: calc((100cqw - 100cqh) / 2 - 1rem);
+    }
+  }
+
   .table-felt {
     /* Give the spare space to the rivers and corners, not a giant scoreboard.
        Each river starts at the centre panel and grows towards its own rack. */
