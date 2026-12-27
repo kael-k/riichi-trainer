@@ -191,10 +191,10 @@ export interface EvOptions {
  * discards an `'ev'` seat makes**, so they are versioned with the algorithm and the golden tests
  * rather than tuned casually.
  *
- * The set is a union, deliberately: the fastest tiles by shanten and ukeire, *plus* the safest
- * tiles against the board. A push/fold decision that never prices the fold option is not a
- * decision, and the efficiency prefilter alone would never surface a genbutsu that keeps the hand
- * alive.
+ * The set is a union, deliberately: the fastest tiles by shanten and ukeire, the safest
+ * tiles against the board and, on a Heuristic draw, every cut that leaves tenpai.
+ * The safety screen can surface a genbutsu that keeps the hand alive even if the tile
+ * would have missed the efficiency shortlist.
  *
  * This union is the whole of the cheap path, and it is enough (`docs/model/limits.md#the-cheap-path`): an
  * `'ev'` seat plays a measured **~460ms hand** against `efficiency`'s ~40ms, with the DP left
@@ -275,7 +275,7 @@ function pricedDiscards(view: SeatView, opts: EvOptions, plannedCuts?: HououCuts
       ? comparableHououCuts(cuts, opts.maxShanten ?? DEFAULT_EXACT_MAX_SHANTEN, view.preCallShanten)
       : opts.exhaustive
         ? discardableTiles(view)
-        : candidateUnion(view, combined, threats.length)
+        : candidateUnion(view, combined, threats.length, model)
   if (routeCompetition && !opts.exhaustive) {
     candidates = [
       ...new Set([
@@ -842,17 +842,21 @@ function handShape(
 }
 
 /**
- * The tiles worth pricing: the fastest few, plus the safest few. Duplicates collapse, so a tile
- * that is both is counted once and the union is usually smaller than the sum.
+ * Combine offensive and safe cuts by kind. A tile in both sets is priced once.
  *
  * **With no priced threats there is no safe half at all**, and that is not an optimisation. Every
  * entry of `combined` is zero on a quiet board, so the sort falls straight through to its `a - b`
  * tie-break and the "safest" tiles are simply the two lowest ids in the hand — measured at 216 of
  * 216 quiet boards. That spends two of five slots on nothing, and it spends them at the manzu end
- * of the hand, which is where a dora is as likely to be as anywhere. A board with no threats on it
- * is one where the fastest tiles are the only candidates there are.
+ * of the hand, which is where a dora is as likely to be as anywhere. Only offensive
+ * candidates remain on a quiet board.
  */
-function candidateUnion(view: SeatView, combined: DealInRisk[], threatCount: number): TileId[] {
+function candidateUnion(
+  view: SeatView,
+  combined: DealInRisk[],
+  threatCount: number,
+  model: EvModel,
+): TileId[] {
   const held = discardableTiles(view)
   const options = evaluateDiscards(view.hand, view.seen, view.sanma)
   const forbidden = view.forbiddenDiscards
@@ -865,6 +869,15 @@ function candidateUnion(view: SeatView, combined: DealInRisk[], threatCount: num
           .sort((a, b) => combined[a].probability - combined[b].probability || a - b)
           .slice(0, EV_SAFE_CANDIDATES)
   const union = new Set([...fast, ...safe])
+  // Width counts structural outs, even those without a yaku. A narrower wait can be
+  // the only one that pays. We already know the distances and ready roots go straight
+  // to the scorer. Leave forced post-call discards to the call's own route filter.
+  if (model.name === 'houou' && view.drawn && !view.riichi) {
+    for (const option of ranked) {
+      if (option.shanten !== 0) break
+      union.add(option.discard)
+    }
+  }
   // `evaluateDiscards` ranks by kind, so everything it names is held; the safe list came from the
   // hand itself. A hand with fewer distinct kinds than the union asks for just returns fewer.
   return held.filter((tile) => union.has(tile))

@@ -421,6 +421,10 @@ What the models compute and why is the docs site. What breaks quietly:
   sat nearest 1m.
 - **In the live EV policy, a deal-in term's per-threat probabilities are scaled to the union** (`ev.ts#dealInShares`), not
   summed raw: a discard deals into one seat.
+- **Every legal tenpai cut joins the Heuristic shortlist on an unlocked draw** in either
+  variant. Ukeire counts even completions without yaku. Keep both the fast and safe slots,
+  and leave the mandatory post-chi/pon route screen separate. See
+  [the ready-hand checks](docs/model/heuristic-ready-cuts.md).
 - **The safe half of the candidate union is skipped entirely with no priced threats** — every
   `combined` entry is zero there, so the sort would fall through to its `a - b` tie-break.
 - **`EvModel.winValue` fires only where `Outlook.score` is undefined**, leaving the exact DP
