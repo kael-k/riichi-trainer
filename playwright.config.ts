@@ -18,9 +18,11 @@ export default defineConfig({
   // came out wrong
   use: { baseURL, trace: 'on-first-retry', screenshot: 'only-on-failure' },
   projects: [
+    // Sharding walks projects in order. Interleave engines so each CI half gets a
+    // slower WebKit viewport and a faster Chromium viewport without filtering tests.
     { name: 'mobile', use: devices['iPhone 13'] },
-    { name: 'mobile-landscape', use: devices['iPhone 13 landscape'] },
     { name: 'desktop', use: devices['Desktop Chrome'] },
+    { name: 'mobile-landscape', use: devices['iPhone 13 landscape'] },
     // 21:9 (2.37:1) with height ≥ 800: inside the `ultrawide:` gate with margin, and where the
     // session panel and the settings sheet are asserted to have moved in off the screen edge.
     {
