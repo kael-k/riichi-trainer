@@ -16,7 +16,7 @@ can restore the board, but it doesn't rewrite the earlier review.
    the exercise you actually answered. In classic Efficiency those badges compare shanten and
    ukeire; read the original verdict for shape or call hints. Legacy EV grades rank tile _kinds_, so
    both fives can share a grade even when giving away the red five changes the points.
-2. **Compare the trade-off.** Use **Overview**, **Offense** or **Defense** and **Sort by** to change
+2. **Compare the trade-off.** The default sort ranks every priced choice by the exercise’s grading objective, best first. Exact ties stay in tile order; unavailable scores stay last even when you reverse the order. Use **Overview**, **Offense** or **Defense** and **Sort by** to change
    the question. Sorting by deal-in risk does not regrade a speed drill. **Chosen and best only**
    narrows a long table; switch it off to see every legal variant. On a narrow screen the sort also
    selects which measure a compact row shows.
@@ -29,7 +29,11 @@ inspected after the action. Forced or hidden native bot decisions are not a sour
 unknown filler hands in imported records cannot be analyzed. Match records the choice but does not
 award a trainer grade. In **Match settings → Log rating algorithm**, choose **Heuristic** (the
 default) for a push, fold or call recommendation, or **Raw tile efficiency** for shanten and unseen
-improving copies. This changes the log, not how any seat plays. Expand an action to see the full
+improving copies. The comparison follows this setting: **Heuristic** starts with **Push EV (pt)**,
+the exhaustive points what-if for each discard, not the live push/fold or placement decision and
+not the separate solo **Offensive EV**. When both plain and red fives are held, that policy prices
+the plain discard; the unpriced red alternative stays visible with a dash. **Raw tile efficiency**
+sorts by lowest shanten, then most unseen improving copies. This changes the log, not how any seat plays. Expand an action to see the full
 evidence, including the separately labeled points what-if. The two-column comparison icon opens
 **Compare discards** directly. **This seat + calls** includes other seats’ public declarations,
 not their ratings or ordinary discards; **All seats** shows the full transcript. Live bot actions

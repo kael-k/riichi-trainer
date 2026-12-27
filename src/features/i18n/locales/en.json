@@ -844,10 +844,12 @@
     "marks": "Best marks follow the original grading objective, not the selected sort.",
     "noBest": "No best discard was established by the grader.",
     "horizon": "Fast tenpai: {{speed}} own draws. Solo outlook: {{draws}} own draws.",
+    "pushHelp": "Push EV compares discards if you push for points. The live recommendation can fold or optimize for placement. An unpriced red alternative has no push score.",
     "matchNoGrade": "Recorded choice; no trainer grade.",
     "provisional": "Provisional Sanma estimates",
     "fields": {
-      "objective": "Grading leaders",
+      "objective": "Grading score",
+      "push": "Push EV (pt)",
       "tile": "Tile",
       "shanten": "Shanten",
       "ukeire": "Ukeire",

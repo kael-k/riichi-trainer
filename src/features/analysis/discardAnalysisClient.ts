@@ -6,8 +6,12 @@ import {
 } from '../../core/discardAnalysis'
 
 type Reply = { id: number; analysis: DiscardAnalysis } | { id: number; error: string }
-const requested = new WeakMap<DiscardAnalysisSnapshot, Promise<DiscardAnalysis>>()
-const answered = new WeakMap<DiscardAnalysisSnapshot, DiscardAnalysis>()
+const cache = () => ({
+  requested: new WeakMap<DiscardAnalysisSnapshot, Promise<DiscardAnalysis>>(),
+  answered: new WeakMap<DiscardAnalysisSnapshot, DiscardAnalysis>(),
+})
+const evidence = cache(),
+  withPush = cache()
 let worker: Worker | undefined
 let nextId = 0
 const pending = new Map<
@@ -40,7 +44,9 @@ function startWorker(): Worker {
  */
 export function requestDiscardAnalysis(
   snapshot: DiscardAnalysisSnapshot,
+  includeMatchPush = false,
 ): Promise<DiscardAnalysis> {
+  const { requested, answered } = includeMatchPush ? withPush : evidence
   let request = requested.get(snapshot)
   if (request) return request
   // Defensive projection again before queuing, even for a caller-supplied extended snapshot.
@@ -49,7 +55,7 @@ export function requestDiscardAnalysis(
     if (typeof Worker === 'undefined') {
       setTimeout(() => {
         try {
-          resolve(analyzeDiscardSnapshot(owned))
+          resolve(analyzeDiscardSnapshot(owned, includeMatchPush))
         } catch (error) {
           reject(error)
         }
@@ -59,7 +65,7 @@ export function requestDiscardAnalysis(
       const id = nextId++
       pending.set(id, { resolve, reject })
       try {
-        worker.postMessage({ id, snapshot: owned })
+        worker.postMessage({ id, snapshot: owned, includeMatchPush })
       } catch (error) {
         pending.delete(id)
         reject(error)
@@ -76,6 +82,7 @@ export function requestDiscardAnalysis(
 
 export function settledDiscardAnalysis(
   snapshot: DiscardAnalysisSnapshot,
+  includeMatchPush = false,
 ): DiscardAnalysis | undefined {
-  return answered.get(snapshot)
+  return (includeMatchPush ? withPush : evidence).answered.get(snapshot)
 }

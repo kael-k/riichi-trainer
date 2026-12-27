@@ -1,5 +1,5 @@
 import type { SeatView } from './algorithm'
-import { akaBit, knownAka, unseenFiveMask } from './aka'
+import { akaLostOnDiscard, akaBit, knownAka, unseenFiveMask } from './aka'
 import { competingClosedRoutes, ordinaryRouteOutlook } from './closedRoutes'
 import { assessDiscards, type ThreatDanger, type ThreatView } from './danger'
 import type { DealInTerm } from './dealIn'
@@ -8,7 +8,8 @@ import {
   priorityRonShares,
   type ConditionalLossScenario,
 } from './discardLoss'
-import { heuristicDefenseEvidence } from './ev'
+import { heuristicDefenseEvidence, rankDiscards } from './ev'
+import { EV_MODELS } from './evModel'
 import { tileCount, type Hand } from './hand'
 import type { HououOpenContext } from './hououThreat'
 import {
@@ -136,6 +137,8 @@ export interface DiscardEvidence {
 }
 
 export interface DiscardAnalysis {
+  /** Optional Match inspector order. Exhaustive points push, not gross solo gain or live placement. */
+  matchPushScores?: { tile: ParsedTile; ev: number }[]
   version: 1
   ruleset: 'yonma' | 'sanma'
   model: 'heuristic'
@@ -572,7 +575,29 @@ export function captureDiscardAnalysis(view: SeatView): DiscardAnalysisSnapshot 
   }
 }
 
-export function analyzeDiscardSnapshot(snapshot: DiscardAnalysisSnapshot): DiscardAnalysis {
+export function analyzeDiscardSnapshot(
+  snapshot: DiscardAnalysisSnapshot,
+  includeMatchPush = false,
+): DiscardAnalysis {
   if (snapshot.version !== 1) throw new Error('Unsupported discard analysis snapshot')
-  return analyzeDiscards(snapshot.view)
+  const { view } = snapshot
+  const analysis = analyzeDiscards(view)
+  if (
+    includeMatchPush &&
+    analysis.candidates.length &&
+    EV_MODELS.houou.unsupported(view.sanma) === null
+  ) {
+    const aka = knownAka(view.concealed)
+    // Same exhaustive points what-if as Match review, only when the inspector asks. Work entirely
+    // from the frozen public snapshot. The kind-level policy spends a plain copy before red.
+    analysis.matchPushScores = rankDiscards(view, {
+      model: EV_MODELS.houou,
+      objective: 'points',
+      exhaustive: true,
+    }).map(({ tile, ev }) => ({
+      tile: { id: tile, red: akaLostOnDiscard(view.hand, aka, tile) },
+      ev,
+    }))
+  }
+  return analysis
 }

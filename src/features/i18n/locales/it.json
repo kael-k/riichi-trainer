@@ -844,10 +844,12 @@
     "marks": "I migliori sono quelli del criterio originale, non dell’ordinamento scelto.",
     "noBest": "Il criterio non ha individuato uno scarto migliore.",
     "horizon": "Tenpai rapido: {{speed}} pescate proprie. Proiezione in solitaria: {{draws}} pescate proprie.",
+    "pushHelp": "L’EV in spinta confronta gli scarti se attacchi per i punti. La raccomandazione in partita può essere di difendersi o puntare al piazzamento. Una variante rossa non valutata non ha un punteggio di spinta.",
     "matchNoGrade": "Scelta registrata, non valutata.",
     "provisional": "Stime provvisorie per il sanma",
     "fields": {
-      "objective": "Migliori per il criterio",
+      "objective": "Punteggio di valutazione",
+      "push": "EV in spinta (pt)",
       "tile": "Tessera",
       "shanten": "Shanten",
       "ukeire": "Ukeire",

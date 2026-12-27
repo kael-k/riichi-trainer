@@ -76,11 +76,13 @@ export function unavailable(mode: TrainerObjective, sanma: boolean): ObjectiveRe
 
 /** Compare the same precision learners see in the feedback (0.01 percentage point or point).
  * No point band is ever applied to a probability, and integer counts remain exact. */
-function compare(a: Metric, b: Metric, mode: TrainerObjective) {
+export function objectiveRank(m: Metric, mode: TrainerObjective): number[] {
   const scale = mode === 'offense' || mode === 'loss' ? 100 : 10000
-  for (let i = 0; i < a.rank.length; i++) {
-    const round = (v: number) => Math.sign(v) * Math.round(Math.abs(v) * scale)
-    const d = round(a.rank[i]) - round(b.rank[i])
+  return m.rank.map((v) => Math.sign(v) * Math.round(Math.abs(v) * scale))
+}
+export function compareRanks(a: readonly number[], b: readonly number[]) {
+  for (let i = 0; i < a.length; i++) {
+    const d = a[i] - b[i]
     if (d !== 0) return d
   }
   return 0
@@ -98,7 +100,9 @@ export function gradeObjective(
   if (!mine) return base
   const known = rows.flatMap(({ c, m }) => (m && m.rank.every(Number.isFinite) ? [{ c, m }] : []))
   if (!known.length || !mine.rank.every(Number.isFinite)) return base
-  const best = known.reduce((a, b) => (compare(a.m, b.m, mode) <= 0 ? a : b)).m
+  const compare = (a: Metric, b: Metric) =>
+    compareRanks(objectiveRank(a, mode), objectiveRank(b, mode))
+  const best = known.reduce((a, b) => (compare(a.m, b.m) <= 0 ? a : b)).m
   // If an unpriced alternative might beat the best known tile, do not label a winner.
   // Likewise don't score a distant unpriced hand as zero points. Only a proven floor
   // (zero immediate danger/loss) can certify best without a complete ranking.
@@ -107,7 +111,7 @@ export function gradeObjective(
     !((mode === 'loss' || mode === 'risk') && best.rank[0] === 0 && mine.rank[0] === 0)
   )
     return base
-  const bestTiles = known.filter(({ m }) => compare(m, best, mode) === 0).map(({ c }) => c.tile)
+  const bestTiles = known.filter(({ m }) => compare(m, best) === 0).map(({ c }) => c.tile)
   const display = (v: number) =>
     mode === 'risk' || mode === 'speed'
       ? Number((Math.abs(v) * 100).toFixed(2))
@@ -128,7 +132,7 @@ export function gradeObjective(
   }
   return {
     ...base,
-    status: compare(mine, best, mode) === 0 ? 'best' : 'better',
+    status: compare(mine, best) === 0 ? 'best' : 'better',
     bestTiles,
     detail: { key: 'objective.metric.' + mode, params },
   }

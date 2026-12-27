@@ -297,3 +297,71 @@ test('linked deep closed hand prices the competing ordinary route and explains i
   await expect(dialog.getByText('Ordinary-route solo win', { exact: true })).toBeVisible()
   await expect(dialog.getByText(/do not add these probabilities/)).toBeVisible()
 })
+
+test('linked South hand orders every candidate by points push EV, or raw efficiency when selected', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await init(page)
+  const wall =
+    '5z39s31m0s6803m5z2s2p2m898p751s4z48m3z01p61z1p4z7m71s2m7p72z32p6z5s7m4p8m8s4p7z2s434p14z2p18m41s9679m3z9s6p5m2z8p6s28p8s599p74s6m31p55z1p6s6p4s9m77p1z6p35m7p7s39p3m5s1m2z5p44m7z3s1m6p1z8s2m394s3z3s4z6s54m1s5p9s637z7m8s9m2s26m6s26z2s'
+  await page.goto(
+    '/match?wall=' +
+      wall +
+      '&log=D04pP1&seat=S&aka=1&sanma=0&kiriage=0&format=hanchan&honba=1&dealerrepeat=1&pao=1&points=28000%2C24000%2C24000%2C24000',
+  )
+  await closeLog(page)
+  await page.getByRole('button', { name: 'Pass', exact: true }).click()
+  await choice(page, '3z').click()
+  const dialog = await openComparison(page)
+  const sort = dialog.getByRole('combobox', { name: 'Sort by' })
+  await expect(sort).toHaveValue('push', { timeout: 45_000 })
+  const data = () =>
+    dialog.locator('.comparison-row').evaluateAll((rows) =>
+      rows.map((row) => {
+        const field = (label: string) => {
+          const found = Array.from(row.querySelectorAll('td')).find(
+            (c) => c.firstElementChild?.textContent === label,
+          )?.lastElementChild?.textContent
+          return found && found !== '—' ? Number(found.replace(/,/g, '')) : null
+        }
+        return {
+          code: row.querySelector('button')?.getAttribute('aria-label'),
+          push: field('Push EV (pt)'),
+          shanten: field('Shanten')!,
+          ukeire: field('Ukeire')!,
+        }
+      }),
+    )
+  await expect
+    .poll(async () => (await data()).filter((r) => r.push !== null).length, { timeout: 45_000 })
+    .toBe(11)
+  const original = await data()
+  expect(original).toHaveLength(11)
+  const scores = original.map((r) => r.push!)
+  expect(new Set(scores).size).toBeGreaterThan(2)
+  expect(scores).toEqual([...scores].sort((a, b) => b - a))
+  expect(
+    await dialog.getByRole('button', { name: 'Inspect 3z', exact: true }).textContent(),
+  ).toContain('Chosen')
+  await dialog.getByRole('button', { name: /^Reverse sort order/ }).click()
+  expect((await data()).map((r) => r.push)).toEqual([...scores].reverse())
+  await sort.selectOption('tile')
+  await expect(dialog.getByRole('button', { name: /^Inspect / }).first()).toHaveAccessibleName(
+    'Inspect 1m',
+  )
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await closeLog(page)
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Log rating algorithm' }).selectOption('efficiency')
+  await page
+    .getByRole('dialog', { name: 'Settings' })
+    .getByRole('button', { name: 'Close', exact: true })
+    .click()
+  await openComparison(page)
+  await expect(sort).toHaveValue('objective')
+  await expect(sort.locator('option:checked')).toHaveText('Raw tile efficiency')
+  const raw = await data()
+  expect(raw.map((r) => r.code).sort()).toEqual(original.map((r) => r.code).sort())
+  expect(raw).toEqual([...raw].sort((a, b) => a.shanten - b.shanten || b.ukeire - a.ukeire))
+})
