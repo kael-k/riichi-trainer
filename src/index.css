@@ -64,6 +64,45 @@ body {
   @apply bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100;
 }
 
+.table-footprint {
+  --piece-field: 100cqw;
+}
+
+/* Resolve this length on the footprint, against the *stage*, before the board becomes
+   the query container for its contents. An untyped custom property would re-resolve
+   cqw against the felt at each tile instead. */
+@property --table-art-edge {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+@media (min-width: 1024px) and (min-height: 521px) {
+  .table-footprint {
+    /* The desktop stage already pads its usable room. Selecting smaller tiles must
+       not shrink the playing surface a second time. Keep the same physical tile sizes
+       as the former scaled square, including its 80% inner edge with racks. */
+    max-width: min(100%, 100cqh);
+    --table-art-edge: calc(min(100cqw, 100cqh) * var(--board-scale, 1) * var(--felt-share, 1));
+    --piece-field: var(--table-art-edge);
+  }
+
+  .table-with-racks {
+    --felt-share: 0.8;
+    /* A rack tile is 1/16 of the reference edge, 4:3 tall. Leave a small gap
+       rather than 10% of the board on top of the already scaled-down frame. */
+    --rack-inset: min(10%, calc(var(--table-art-edge) / 12 + 0.75rem));
+  }
+
+  .table-felt {
+    /* Give the spare space to the rivers and corners, not a giant scoreboard.
+       Each river starts at the centre panel and grows towards its own rack. */
+    --tracks: minmax(0, 1fr) calc(6.6 * var(--tile-w)) minmax(0, 1fr);
+    grid-template-columns: var(--tracks);
+    grid-template-rows: var(--tracks);
+  }
+}
+
 /* The ring frame stays square so each opponent's hand rotates onto the right edge.
    Where the hero is drawn only in the hand strip, its bottom 10% band paints nothing.
    A short screen can spend that band on a larger felt. Keep the width limit as well:

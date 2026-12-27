@@ -349,32 +349,27 @@ for (const trainer of TABLE_TRAINERS) {
     expect(hand.y + hand.height).toBeLessThanOrEqual(viewport.height + 1)
   })
 
-  test(`${trainer}: the board fills the room it is given`, async ({ page }) => {
+  test(`${trainer}: the board fills the room it is given`, async ({ page, viewport }) => {
     await page.goto(`/${trainer}`)
     await waitForStage(page)
 
-    // the other half of "it fits": a square that fits inside a room it only half fills passes
-    // every test above and is still the bug — the `--board-max-h` estimate used to spend a slice
-    // of every default board on margin. Measured against the *content* box of the stage's board
-    // area, which is the room the square sizes itself off (`100cqh`) — the padding a wide screen
-    // puts around it is not unused space. Times `--board-scale`, which is the reader's own share
-    // of that room and is 1 on anything narrower than a tablet (see the size-setting test below)
-    const scale = await page
-      .getByTestId('board')
-      .evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue('--board-scale')))
+    // Only a tablet shrinks the whole playing surface with the tile setting. A
+    // desktop spends the room on felt; a phone already needed its full footprint.
+    const tablet =
+      viewport && viewport.width >= 768 && viewport.width < WIDE && viewport.height >= 521
+    const scale = tablet ? 0.8 : 1
     const ratio = await footprintScale(page)
     expect(ratio).toBeGreaterThan(scale * 0.97)
     expect(ratio).toBeLessThan(scale * 1.03)
   })
 
-  test(`${trainer}: the size setting scales the board only where there is room`, async ({
+  test(`${trainer}: small tiles only shrink the entire footprint on a tablet`, async ({
     page,
     context,
     viewport,
   }) => {
-    // S (`BOARD_SCALES[0]`, 0.7) against the default M. A tablet or desktop gives the reader that
-    // choice; a phone does not, because a square smaller than its room pulls the side seats' hands
-    // off the screen edge — so the same setting must move the board on one and not the other.
+    // S uses 70% of the available edge on a tablet, but only its pieces get
+    // smaller on a desktop. A phone ignores the preference.
     await context.addInitScript(
       `localStorage.setItem('riichi-trainer-settings', ${JSON.stringify(
         JSON.stringify({
@@ -386,9 +381,10 @@ for (const trainer of TABLE_TRAINERS) {
     await page.goto(`/${trainer}`)
     await waitForStage(page)
 
-    const sizable = !!viewport && viewport.width >= 768 && viewport.height >= 521
+    const tablet =
+      viewport && viewport.width >= 768 && viewport.width < WIDE && viewport.height >= 521
     const ratio = await footprintScale(page)
-    if (sizable) {
+    if (tablet) {
       expect(ratio).toBeGreaterThan(0.7 * 0.97)
       expect(ratio).toBeLessThan(0.8)
     } else {
@@ -1156,6 +1152,71 @@ test('the felt never resizes across a turn, a kita or a kan', async ({ page, con
 
   await page.getByRole('button', { name: 'Kan' }).click()
   expectSameBox(await felt.boundingBox(), baseline, 'the felt, holding a kita and a kan')
+})
+
+test('desktop Match grows the felt, not the selected tiles, with or without the log', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'desktop')
+  await page.setViewportSize({ width: 1865, height: 1000 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const wall = completeWall([], false, false, 'desktop-layout')
+  // Each river is a real, late-round footprint, not the empty bounding box of a deal.
+  const log = wall
+    .slice(52, 52 + 64)
+    .map((tile, i) => `D${i % 4}${serializeTenhouOrdered([tile])}T`)
+    .join('')
+  await page.goto(`/match?wall=${serializeTenhouOrdered(wall)}&seat=E&aka=0&sanma=0&log=${log}`)
+  const rivers = page.getByTestId('river')
+  await expect(rivers).toHaveCount(4)
+  for (const river of await rivers.all()) await expect(river.locator('svg')).toHaveCount(16)
+  for (const docked of [true, false]) {
+    await expect(page.getByTestId('session-panel')).toHaveCount(Number(docked))
+    const felt = (await page.getByTestId('felt').boundingBox())!
+    const frame = (await page.getByTestId('table-footprint').boundingBox())!
+    const hand = (await page.getByTestId('hand-strip').getByRole('img').first().boundingBox())!
+    // The old Medium reference: 80% scale, and 80% of that square inside the racks.
+    // The artist's dimensions must survive actually growing the surface around them.
+    const reference = frame.width * 0.8 * 0.8
+    expect(felt.width).toBeGreaterThan(reference * 1.3)
+    expect(Math.abs(felt.width - felt.height)).toBeLessThan(1)
+    expect(hand.y - (felt.y + felt.height)).toBeLessThan(85)
+    const near = (n: number, expected: number) => expect(Math.abs(n - expected)).toBeLessThan(1)
+    const rack = (await page
+      .locator('[data-testid="seat-ring"][data-seat="2"] svg')
+      .first()
+      .boundingBox())!
+    near(rack.width, reference / 16)
+    near(felt.y - (rack.y + rack.height), 12)
+    near(hand.width, 55)
+    const indicator = (await page.getByTestId('dora-row').getByRole('img').first().boundingBox())!
+    near(indicator.width, reference / 24)
+    const centre = (await page.getByTestId('centre-panel').boundingBox())!
+    near(centre.width, ((reference * 0.98) / 14.6) * 6.6)
+    // All four rotated rivers retain tile size, start at the scoreboard and remain
+    // on the felt. Moving the background without the playable geometry fails this.
+    for (const river of await rivers.all()) {
+      const tile = (await river.locator('svg').first().boundingBox())!
+      near(Math.min(tile.width, tile.height), (reference * 0.98) / 14.6)
+      // Measure tile viewports, not the ink of their SVG labels or drop shadows.
+      const drawn = (await river.locator('> div').last().boundingBox())!
+      expect(drawn.x).toBeGreaterThanOrEqual(felt.x - 1)
+      expect(drawn.y).toBeGreaterThanOrEqual(felt.y - 1)
+      expect(drawn.x + drawn.width).toBeLessThanOrEqual(felt.x + felt.width + 1)
+      expect(drawn.y + drawn.height).toBeLessThanOrEqual(felt.y + felt.height + 1)
+      const distance = Math.max(
+        centre.x - drawn.x - drawn.width,
+        drawn.x - centre.x - centre.width,
+        centre.y - drawn.y - drawn.height,
+        drawn.y - centre.y - centre.height,
+      )
+      near(distance, 0)
+    }
+    if (docked) await page.getByRole('button', { name: 'Show log' }).click()
+  }
+  // Hit-test a real corner control after the layout change, not a forced click.
+  await page.getByRole('button', { name: 'E seat' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
 })
 
 test.describe('iPhone-sized landscape Match', () => {
