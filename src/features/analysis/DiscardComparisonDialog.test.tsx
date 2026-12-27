@@ -76,7 +76,7 @@ it('requests only after opening and discards late replies if a different record 
   const view = render(<CompareDiscardsButton comparison={first} />)
   expect(request).not.toHaveBeenCalled()
   open()
-  expect(request).toHaveBeenCalledWith(first.snapshot)
+  expect(request).toHaveBeenCalledWith(first.snapshot, false)
   expect(screen.getByRole('status')).toHaveTextContent('Analyzing')
   view.rerender(<CompareDiscardsButton comparison={next} />)
   await act(async () => resolve(empty))
@@ -90,5 +90,8 @@ it('keeps a worker failure distinct from no options and lets the learner retry t
   open()
   fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
   expect(await screen.findByText('No legal discard to compare.')).toBeVisible()
-  expect(request.mock.calls).toEqual([[d.snapshot], [d.snapshot]])
+  expect(request.mock.calls).toEqual([
+    [d.snapshot, false],
+    [d.snapshot, false],
+  ])
 })

@@ -754,6 +754,8 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
           tile: { id: tile.id, red: tile.red },
           mode: selected?.grade.mode ?? (ranking ? 'wholeHandFold' : 'classicDefense'),
           threats: declaredThreats(publicSnapshot),
+          ...(!selected &&
+            !ranking && { safetyRanks: ranked.map(({ tile, rank }) => ({ tile, rank })) }),
           ...(ranking ? { legacyScores: legacyScores(publicSnapshot, ranking) } : {}),
           bestTiles:
             selected?.grade.bestTiles ??

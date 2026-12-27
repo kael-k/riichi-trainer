@@ -1,6 +1,12 @@
 import type { DiscardAnalysisSnapshot, DiscardEvidence } from '../../core/discardAnalysis'
 import type { ParsedTile } from '../../core/tiles'
-import { objectiveMetric, type TrainerObjective } from './trainerObjectives'
+import type { MatchLogRating } from '../settings/settingsStore'
+import {
+  compareRanks,
+  objectiveRank,
+  objectiveMetric,
+  type TrainerObjective,
+} from './trainerObjectives'
 
 /** A released decision, not a pointer into the current board. Grading metadata is captured
  * with its original policy; sorting a review must never change what the trainer graded. */
@@ -16,6 +22,7 @@ export interface DiscardComparison {
     | 'match'
   bestTiles?: ParsedTile[]
   legacyScores?: { tile: ParsedTile; ev: number }[]
+  safetyRanks?: { tile: number; rank: number }[]
   solo?: boolean
   /** Fixed declared-riichi cohort for Folding; undefined means the full table. */
   threats?: number[]
@@ -54,6 +61,7 @@ export const metrics = [
   'cost',
   'defense',
   'grade',
+  'push',
 ] as const
 export type Metric = (typeof metrics)[number]
 export type Sort = Metric | 'tile' | 'objective'
@@ -61,9 +69,11 @@ export type Perspective = 'overview' | 'offense' | 'defense'
 export function comparisonValues(
   c: DiscardEvidence,
   d: DiscardComparison,
+  pushScores?: ReadonlyArray<{ tile: ParsedTile; ev: number }>,
 ): Record<Metric, number | null> {
   const { risk, loss, conditional } = comparisonDefense(c, d)
   return {
+    push: pushScores?.find((s) => sameVariant(c.tile, s.tile))?.ev ?? null,
     shanten: c.shanten,
     ukeire: c.ukeireCount,
     speed: c.speed.tenpai,
@@ -82,14 +92,44 @@ export interface ComparisonRow {
   values: Record<Metric, number | null>
   chosen: boolean
   best: boolean
+  rank: number[] | null
 }
-export function comparisonRows(cs: DiscardEvidence[], d: DiscardComparison): ComparisonRow[] {
-  return cs.map((candidate) => ({
-    candidate,
-    values: comparisonValues(candidate, d),
-    chosen: sameVariant(candidate.tile, d.tile),
-    best: d.bestTiles?.some((tile) => sameVariant(tile, candidate.tile)) ?? false,
-  }))
+export const defaultSort = (mode: DiscardComparison['mode'], rating?: MatchLogRating): Sort =>
+  mode === 'match' && rating !== 'efficiency' ? 'push' : 'objective'
+
+function gradingRank(c: DiscardEvidence, d: DiscardComparison, v: Record<Metric, number | null>) {
+  switch (d.mode) {
+    case 'match': // 'objective' in Match means raw tile efficiency; no grade or new leader.
+    case 'classicEfficiency':
+      return [c.shanten, -c.ukeireCount]
+    case 'wholeHandFold':
+    case 'legacyOffense':
+      return v.grade === null ? null : [-v.grade]
+    case 'classicDefense': {
+      const rank = d.safetyRanks?.find((r) => r.tile === c.tile.id)?.rank
+      return rank === undefined ? null : [rank]
+    }
+    default: {
+      const metric = objectiveMetric(c, d.mode, d.threats ?? [])
+      return metric && metric.rank.every(Number.isFinite) ? objectiveRank(metric, d.mode) : null
+    }
+  }
+}
+export function comparisonRows(
+  cs: DiscardEvidence[],
+  d: DiscardComparison,
+  pushScores?: ReadonlyArray<{ tile: ParsedTile; ev: number }>,
+): ComparisonRow[] {
+  return cs.map((candidate) => {
+    const values = comparisonValues(candidate, d, pushScores)
+    return {
+      candidate,
+      values,
+      rank: gradingRank(candidate, d, values),
+      chosen: sameVariant(candidate.tile, d.tile),
+      best: d.bestTiles?.some((tile) => sameVariant(tile, candidate.tile)) ?? false,
+    }
+  })
 }
 export const lowerFirst = (sort: Sort) => ['tile', 'risk', 'cost', 'shanten'].includes(sort)
 export function sortedRows(rows: ComparisonRow[], sort: Sort, reversed: boolean): ComparisonRow[] {
@@ -99,7 +139,11 @@ export function sortedRows(rows: ComparisonRow[], sort: Sort, reversed: boolean)
     Number(a.candidate.tile.red) - Number(b.candidate.tile.red)
   return [...rows].sort((a, b) => {
     if (sort === 'tile') return sign * tileOrder(a, b)
-    if (sort === 'objective') return sign * (Number(b.best) - Number(a.best)) || tileOrder(a, b)
+    if (sort === 'objective') {
+      if (a.rank === null || b.rank === null)
+        return Number(a.rank === null) - Number(b.rank === null) || tileOrder(a, b)
+      return sign * compareRanks(a.rank, b.rank) || tileOrder(a, b)
+    }
     const av = a.values[sort],
       bv = b.values[sort]
     if (av === null || bv === null)

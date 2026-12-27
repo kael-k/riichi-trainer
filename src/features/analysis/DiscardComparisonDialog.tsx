@@ -3,10 +3,12 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'r
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Tile } from '../../components/tiles/Tile'
+import { useSettings, type MatchLogRating } from '../settings/settingsStore'
 import type { DiscardAnalysis } from '../../core/discardAnalysis'
 import { tileCode } from '../../core/tiles'
 import { CandidateEvidence } from './CandidateEvidence'
 import {
+  defaultSort,
   comparisonRows,
   sortedRows,
   lowerFirst,
@@ -56,8 +58,10 @@ function ComparisonDialog({
   const { t } = useTranslation()
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
+  const rating = useSettings((s) => (comparison.mode === 'match' ? s.match.logRating : undefined))
+  const includePush = rating === 'heuristic'
   const [data, setData] = useState<DiscardAnalysis | 'failed' | undefined>(() =>
-    settledDiscardAnalysis(comparison.snapshot),
+    settledDiscardAnalysis(comparison.snapshot, includePush),
   )
   const [attempt, setAttempt] = useState(0)
   useLayoutEffect(() => {
@@ -74,7 +78,7 @@ function ComparisonDialog({
   }, [])
   useEffect(() => {
     let current = true
-    void requestDiscardAnalysis(comparison.snapshot).then(
+    void requestDiscardAnalysis(comparison.snapshot, includePush).then(
       (r) => {
         if (current) setData(r)
       },
@@ -85,7 +89,7 @@ function ComparisonDialog({
     return () => {
       current = false
     }
-  }, [comparison, attempt])
+  }, [comparison, includePush, attempt])
   const { view } = comparison.snapshot
   const analysis = data && data !== 'failed' ? data : undefined
   const rule = view.sanma ? 'Sanma' : 'Yonma'
@@ -176,7 +180,7 @@ function ComparisonDialog({
           )}
         </div>
         {analysis ? (
-          <Review analysis={analysis} comparison={comparison} />
+          <Review key={rating} analysis={analysis} comparison={comparison} rating={rating} />
         ) : data === 'failed' ? (
           <p role="status">
             {t('comparison.failed')}{' '}
@@ -201,21 +205,24 @@ function ComparisonDialog({
 
 function Review({
   analysis,
+  rating,
   comparison,
 }: {
   analysis: DiscardAnalysis
+  rating?: MatchLogRating
   comparison: DiscardComparison
 }) {
   const { t, i18n } = useTranslation()
   const tableId = useId()
   const [perspective, setPerspective] = useState<Perspective>('overview')
-  const [sort, setSort] = useState<Sort>(comparison.bestTiles?.length ? 'objective' : 'tile')
+  const initialSort = defaultSort(comparison.mode, rating)
+  const [sort, setSort] = useState<Sort>(initialSort)
   const [reverse, setReverse] = useState(false)
   const [filter, setFilter] = useState(false)
   const [expanded, setExpanded] = useState<string>()
   const solo = !!comparison.solo || comparison.snapshot.view.players.length === 1
   const defenseDrill = comparison.threats !== undefined && !solo
-  const rows = comparisonRows(analysis.candidates, comparison)
+  const rows = comparisonRows(analysis.candidates, comparison, analysis.matchPushScores)
   const leaders = rows.filter((r) => r.best).length
   const first = analysis.candidates[0]
   if (!first) return <p>{t('comparison.empty')}</p>
@@ -234,8 +241,9 @@ function Review({
   }
   if (comparison.mode === 'speed' && !groups.overview.includes('speed'))
     groups.overview.splice(2, 0, 'speed')
-  const fields: Metric[] = [...groups[perspective]]
-  if (comparison.legacyScores?.length && perspective === 'overview') fields.push('grade')
+  if (initialSort === 'push') groups.overview.unshift('push')
+  if (comparison.legacyScores?.length) groups.overview.push('grade')
+  const fields = groups[perspective]
   const compact: Metric[] =
     perspective === 'defense' || (defenseDrill && perspective === 'overview')
       ? ['risk', 'defense']
@@ -266,11 +274,14 @@ function Review({
           : percent.format(n)
         : formatter.format(n || 0)
   const sortFields: Sort[] = [
-    ...(comparison.mode === 'match' ? [] : (['objective'] as const)),
+    ...(initialSort === 'push' ? [] : (['objective'] as const)),
     'tile',
     ...fields,
   ]
-  const colLabel = (field: Sort) => t('comparison.fields.' + field)
+  const colLabel = (field: Sort) =>
+    field === 'objective' && comparison.mode === 'match'
+      ? t('log.stats.shapeLabel')
+      : t('comparison.fields.' + field)
   return (
     <>
       <p className="mb-1 text-xs leading-relaxed text-neutral-600 dark:text-neutral-300">
@@ -284,6 +295,7 @@ function Review({
         )}
       </p>
       <p className="mb-3 text-xs text-neutral-600 dark:text-neutral-300">
+        {initialSort === 'push' && <>{t('comparison.pushHelp')} </>}
         {t('comparison.uncalibrated')} {t('comparison.unknown')}
       </p>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
@@ -302,7 +314,10 @@ function Review({
               onClick={() => {
                 setPerspective(v)
                 if (!groups[v].includes(sort as Metric) && sort !== 'objective' && sort !== 'tile')
-                  setOrder('tile', false)
+                  setOrder(
+                    v === 'overview' ? initialSort : v === 'offense' ? 'gain' : 'defense',
+                    false,
+                  )
               }}
             >
               {t('comparison.' + (v === 'defense' ? 'defenseView' : v))}
