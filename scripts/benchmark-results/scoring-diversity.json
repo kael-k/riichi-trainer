@@ -1,0 +1,544 @@
+{
+  "note": "Fresh uncensored first wins versus bounded lesson selection on independent paired wall streams. Time is elapsed milliseconds on a shared cloud CPU, not a phone latency claim. Ordinary yaku are defined in the script; marginals overlap. No empty search needed the constructive fallback.",
+  "command": "node scripts/audit-scoring-diversity.cjs N SEED RULESET",
+  "runs": [
+    {
+      "size": 512,
+      "seed": "scoring-heldout-20261227",
+      "ruleset": "default",
+      "sanma": false,
+      "alternatives": ["first", "lessons"],
+      "result": {
+        "first": {
+          "questions": 512,
+          "noWin": 0,
+          "walls": 549,
+          "nonbasic": 64,
+          "ordinaryOpen": 184,
+          "ordinaryClosed": 264,
+          "outcomes": {
+            "closedRon": 238,
+            "openRon": 134,
+            "closedTsumo": 81,
+            "openTsumo": 59
+          },
+          "yaku": {
+            "riichi": 318,
+            "ippatsu": 82,
+            "tanyao": 97,
+            "pinfu": 88,
+            "yakuhaiHatsu": 33,
+            "menzenTsumo": 81,
+            "sanshokuDoujun": 7,
+            "ittsuu": 4,
+            "yakuhaiRoundWind": 38,
+            "yakuhaiHaku": 31,
+            "chanta": 3,
+            "yakuhaiSeatWind": 25,
+            "chiitoitsu": 26,
+            "iipeikou": 14,
+            "houtei": 2,
+            "yakuhaiChun": 32,
+            "honitsu": 3,
+            "haitei": 4,
+            "sanankou": 1,
+            "doubleRiichi": 1,
+            "toitoi": 1
+          },
+          "yakuman": {},
+          "han": {
+            "1": 93,
+            "2": 123,
+            "3": 123,
+            "4": 75,
+            "5": 51,
+            "6": 27,
+            "7": 10,
+            "8": 8,
+            "10": 1,
+            "12": 1
+          },
+          "fu": {
+            "20": 19,
+            "25": 26,
+            "30": 282,
+            "40": 178,
+            "50": 7
+          },
+          "msP50P95": [27, 67.7],
+          "wallsP50P95": [1, 2],
+          "distinctYakuSignatures": 71
+        },
+        "lessons": {
+          "questions": 512,
+          "noWin": 0,
+          "walls": 1970,
+          "nonbasic": 148,
+          "ordinaryOpen": 154,
+          "ordinaryClosed": 210,
+          "outcomes": {
+            "closedRon": 258,
+            "openRon": 128,
+            "closedTsumo": 76,
+            "openTsumo": 50
+          },
+          "yaku": {
+            "riichi": 331,
+            "chiitoitsu": 62,
+            "ippatsu": 84,
+            "tanyao": 93,
+            "pinfu": 82,
+            "yakuhaiHatsu": 30,
+            "menzenTsumo": 76,
+            "sanshokuDoujun": 14,
+            "ittsuu": 10,
+            "yakuhaiRoundWind": 34,
+            "yakuhaiHaku": 28,
+            "chanta": 5,
+            "yakuhaiChun": 27,
+            "honitsu": 8,
+            "iipeikou": 34,
+            "yakuhaiSeatWind": 29,
+            "houtei": 5,
+            "haitei": 5,
+            "sanankou": 5,
+            "doubleRiichi": 3,
+            "toitoi": 2
+          },
+          "yakuman": {},
+          "han": {
+            "1": 75,
+            "2": 117,
+            "3": 120,
+            "4": 85,
+            "5": 57,
+            "6": 34,
+            "7": 12,
+            "8": 7,
+            "9": 2,
+            "10": 2,
+            "12": 1
+          },
+          "fu": {
+            "20": 17,
+            "25": 62,
+            "30": 260,
+            "40": 155,
+            "50": 18
+          },
+          "msP50P95": [121.3, 254.3],
+          "wallsP50P95": [6, 6],
+          "distinctYakuSignatures": 100
+        }
+      },
+      "pairs": {
+        "bothOrdinary": 362,
+        "bothNonbasic": 62,
+        "gains": 86,
+        "losses": 2
+      }
+    },
+    {
+      "size": 512,
+      "seed": "scoring-heldout-20261227",
+      "ruleset": "default",
+      "sanma": true,
+      "alternatives": ["first", "lessons"],
+      "result": {
+        "first": {
+          "questions": 512,
+          "noWin": 0,
+          "walls": 533,
+          "nonbasic": 118,
+          "ordinaryOpen": 125,
+          "ordinaryClosed": 269,
+          "outcomes": {
+            "openRon": 82,
+            "closedTsumo": 124,
+            "closedRon": 239,
+            "openTsumo": 67
+          },
+          "yaku": {
+            "yakuhaiSeatWind": 45,
+            "yakuhaiRoundWind": 38,
+            "riichi": 358,
+            "menzenTsumo": 122,
+            "ippatsu": 83,
+            "pinfu": 61,
+            "yakuhaiHatsu": 37,
+            "chiitoitsu": 45,
+            "iipeikou": 26,
+            "ittsuu": 10,
+            "honitsu": 11,
+            "yakuhaiHaku": 37,
+            "yakuhaiChun": 35,
+            "chanta": 4,
+            "tanyao": 36,
+            "rinshan": 7,
+            "haitei": 4,
+            "houtei": 3,
+            "doubleRiichi": 1,
+            "sanankou": 5,
+            "toitoi": 3
+          },
+          "yakuman": {
+            "kokushi": 3
+          },
+          "han": {
+            "1": 27,
+            "2": 62,
+            "3": 98,
+            "4": 114,
+            "5": 93,
+            "6": 64,
+            "7": 29,
+            "8": 14,
+            "9": 6,
+            "10": 2,
+            "13": 3
+          },
+          "fu": {
+            "0": 3,
+            "20": 21,
+            "25": 45,
+            "30": 191,
+            "40": 227,
+            "50": 25
+          },
+          "msP50P95": [16.7, 42.7],
+          "wallsP50P95": [1, 1],
+          "distinctYakuSignatures": 93
+        },
+        "lessons": {
+          "questions": 512,
+          "noWin": 0,
+          "walls": 1736,
+          "nonbasic": 223,
+          "ordinaryOpen": 83,
+          "ordinaryClosed": 206,
+          "outcomes": {
+            "closedRon": 256,
+            "closedTsumo": 139,
+            "openTsumo": 50,
+            "openRon": 67
+          },
+          "yaku": {
+            "chiitoitsu": 88,
+            "riichi": 389,
+            "menzenTsumo": 137,
+            "tanyao": 33,
+            "pinfu": 67,
+            "iipeikou": 58,
+            "yakuhaiHatsu": 29,
+            "yakuhaiSeatWind": 33,
+            "yakuhaiRoundWind": 26,
+            "honitsu": 23,
+            "ippatsu": 76,
+            "ittsuu": 16,
+            "yakuhaiHaku": 32,
+            "yakuhaiChun": 24,
+            "chanta": 6,
+            "sanankou": 12,
+            "rinshan": 18,
+            "chinitsu": 2,
+            "haitei": 3,
+            "toitoi": 6,
+            "houtei": 3,
+            "doubleRiichi": 2,
+            "honroutou": 1,
+            "ryanpeikou": 2
+          },
+          "yakuman": {
+            "kokushi": 3
+          },
+          "han": {
+            "1": 15,
+            "2": 49,
+            "3": 89,
+            "4": 111,
+            "5": 86,
+            "6": 75,
+            "7": 39,
+            "8": 25,
+            "9": 11,
+            "10": 6,
+            "11": 1,
+            "13": 4,
+            "15": 1
+          },
+          "fu": {
+            "0": 3,
+            "20": 25,
+            "25": 88,
+            "30": 160,
+            "40": 197,
+            "50": 39
+          },
+          "msP50P95": [48.8, 162.6],
+          "wallsP50P95": [2, 6],
+          "distinctYakuSignatures": 110
+        }
+      },
+      "pairs": {
+        "bothOrdinary": 285,
+        "bothNonbasic": 114,
+        "gains": 109,
+        "losses": 4
+      }
+    },
+    {
+      "size": 128,
+      "seed": "scoring-rules-holdout",
+      "ruleset": "alternate",
+      "sanma": false,
+      "alternatives": ["first", "lessons"],
+      "result": {
+        "first": {
+          "questions": 128,
+          "noWin": 0,
+          "walls": 142,
+          "nonbasic": 14,
+          "ordinaryOpen": 49,
+          "ordinaryClosed": 65,
+          "outcomes": {
+            "closedRon": 53,
+            "closedTsumo": 23,
+            "openRon": 44,
+            "openTsumo": 8
+          },
+          "yaku": {
+            "riichi": 76,
+            "tanyao": 27,
+            "sanshokuDoujun": 3,
+            "ippatsu": 28,
+            "menzenTsumo": 23,
+            "pinfu": 19,
+            "yakuhaiSeatWind": 10,
+            "yakuhaiRoundWind": 6,
+            "yakuhaiHatsu": 10,
+            "yakuhaiHaku": 7,
+            "yakuhaiChun": 10,
+            "iipeikou": 3,
+            "chiitoitsu": 6,
+            "honitsu": 1,
+            "ittsuu": 1,
+            "haitei": 1
+          },
+          "yakuman": {},
+          "han": {
+            "1": 40,
+            "2": 38,
+            "3": 19,
+            "4": 21,
+            "5": 4,
+            "6": 4,
+            "7": 1,
+            "8": 1
+          },
+          "fu": {
+            "20": 6,
+            "25": 6,
+            "30": 75,
+            "40": 40,
+            "50": 1
+          },
+          "msP50P95": [25.4, 67.1],
+          "wallsP50P95": [1, 2],
+          "distinctYakuSignatures": 36
+        },
+        "lessons": {
+          "questions": 128,
+          "noWin": 0,
+          "walls": 557,
+          "nonbasic": 49,
+          "ordinaryOpen": 36,
+          "ordinaryClosed": 43,
+          "outcomes": {
+            "closedRon": 60,
+            "closedTsumo": 24,
+            "openRon": 36,
+            "openTsumo": 8
+          },
+          "yaku": {
+            "riichi": 82,
+            "tanyao": 22,
+            "sanshokuDoujun": 7,
+            "chiitoitsu": 27,
+            "ippatsu": 28,
+            "menzenTsumo": 24,
+            "pinfu": 21,
+            "yakuhaiSeatWind": 9,
+            "yakuhaiRoundWind": 3,
+            "iipeikou": 8,
+            "yakuhaiHatsu": 10,
+            "yakuhaiHaku": 5,
+            "yakuhaiChun": 10,
+            "honitsu": 4,
+            "chanta": 1,
+            "sanankou": 2,
+            "doubleRiichi": 2,
+            "haitei": 1
+          },
+          "yakuman": {},
+          "han": {
+            "1": 33,
+            "2": 25,
+            "3": 27,
+            "4": 25,
+            "5": 7,
+            "6": 6,
+            "7": 3,
+            "8": 2
+          },
+          "fu": {
+            "20": 8,
+            "25": 27,
+            "30": 58,
+            "40": 31,
+            "50": 4
+          },
+          "msP50P95": [125.3, 213.3],
+          "wallsP50P95": [6, 7],
+          "distinctYakuSignatures": 49
+        }
+      },
+      "pairs": {
+        "bothOrdinary": 79,
+        "bothNonbasic": 14,
+        "gains": 35,
+        "losses": 0
+      }
+    },
+    {
+      "size": 128,
+      "seed": "scoring-rules-holdout",
+      "ruleset": "alternate",
+      "sanma": true,
+      "alternatives": ["first", "lessons"],
+      "result": {
+        "first": {
+          "questions": 128,
+          "noWin": 0,
+          "walls": 139,
+          "nonbasic": 29,
+          "ordinaryOpen": 35,
+          "ordinaryClosed": 64,
+          "outcomes": {
+            "closedRon": 57,
+            "closedTsumo": 32,
+            "openRon": 22,
+            "openTsumo": 17
+          },
+          "yaku": {
+            "chiitoitsu": 13,
+            "riichi": 89,
+            "honitsu": 3,
+            "menzenTsumo": 32,
+            "ippatsu": 27,
+            "pinfu": 18,
+            "tanyao": 4,
+            "yakuhaiHatsu": 14,
+            "yakuhaiSeatWind": 12,
+            "toitoi": 2,
+            "sanankou": 2,
+            "yakuhaiRoundWind": 6,
+            "yakuhaiChun": 14,
+            "yakuhaiHaku": 9,
+            "haitei": 1,
+            "iipeikou": 9,
+            "rinshan": 2,
+            "ittsuu": 1
+          },
+          "yakuman": {},
+          "han": {
+            "1": 17,
+            "2": 22,
+            "3": 17,
+            "4": 26,
+            "5": 20,
+            "6": 15,
+            "7": 8,
+            "8": 1,
+            "9": 2
+          },
+          "fu": {
+            "20": 7,
+            "25": 13,
+            "30": 53,
+            "40": 45,
+            "50": 10
+          },
+          "msP50P95": [24.3, 67.2],
+          "wallsP50P95": [1, 2],
+          "distinctYakuSignatures": 46
+        },
+        "lessons": {
+          "questions": 128,
+          "noWin": 0,
+          "walls": 465,
+          "nonbasic": 56,
+          "ordinaryOpen": 23,
+          "ordinaryClosed": 49,
+          "outcomes": {
+            "closedRon": 64,
+            "closedTsumo": 34,
+            "openTsumo": 14,
+            "openRon": 16
+          },
+          "yaku": {
+            "chiitoitsu": 22,
+            "riichi": 96,
+            "doubleRiichi": 2,
+            "menzenTsumo": 34,
+            "rinshan": 3,
+            "honitsu": 5,
+            "ippatsu": 28,
+            "pinfu": 19,
+            "ittsuu": 5,
+            "yakuhaiHatsu": 10,
+            "yakuhaiRoundWind": 7,
+            "yakuhaiChun": 15,
+            "tanyao": 5,
+            "iipeikou": 17,
+            "yakuhaiHaku": 6,
+            "haitei": 1,
+            "chanta": 1,
+            "sanankou": 4,
+            "yakuhaiSeatWind": 8,
+            "toitoi": 2,
+            "chinitsu": 1
+          },
+          "yakuman": {},
+          "han": {
+            "1": 11,
+            "2": 22,
+            "3": 12,
+            "4": 29,
+            "5": 18,
+            "6": 16,
+            "7": 12,
+            "8": 4,
+            "9": 3,
+            "12": 1
+          },
+          "fu": {
+            "20": 6,
+            "25": 22,
+            "30": 44,
+            "40": 44,
+            "50": 12
+          },
+          "msP50P95": [102.6, 217.6],
+          "wallsP50P95": [4, 6],
+          "distinctYakuSignatures": 58
+        }
+      },
+      "pairs": {
+        "bothOrdinary": 70,
+        "bothNonbasic": 27,
+        "gains": 29,
+        "losses": 2
+      }
+    }
+  ]
+}

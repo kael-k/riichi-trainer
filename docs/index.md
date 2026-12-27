@@ -12,6 +12,7 @@ depends on the objective, and why an unavailable estimate is not a safe discard.
 
 ## Follow the question
 
+- **Why do I see some winning hands more often in scoring practice?** The [scoring question mix](./dev/architecture.md#which-scoring-questions-get-shown) explains how the trainer keeps ordinary hands while finding less familiar yaku and fu calculations.
 - **Why is this tile dangerous?** [Danger and conditional loss](./model/danger.md) separates a suji
   or wall argument from a modeled ron probability, and probability from the points you could pay.
 - **Which tile helps my hand?** [The solo projection](./model/win-probability.md) explains improving

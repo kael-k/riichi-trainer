@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createMatch } from '../../core/match'
 import { playWall } from '../../core/round'
 import { mulberry32 } from '../../core/rng'
@@ -14,6 +14,7 @@ import {
 } from '../../core/tiles'
 import type { WinContext } from '../../core/yaku'
 import { completeWall } from '../../core/wall'
+import * as walls from '../../core/wall'
 import { useLog } from '../../store/log'
 import { decodeScoringUrl, type ScoringUrl } from './scoringUrl'
 import { scoringDetail, useScoringRound, type Answer, type ScoringOptions } from './useScoringRound'
@@ -142,6 +143,31 @@ describe('scoringDetail', () => {
 })
 
 describe('useScoringRound', () => {
+  it('deals a selected native win from the fresh trainer and replays its exact grade without searching', async () => {
+    const candidates = [1, 5, 12].map((id) => completeWall([], false, true, `scoring-test-${id}`))
+    const offered = [...candidates]
+    const dealWall = vi.spyOn(walls, 'completeWall').mockImplementation(() => {
+      if (!offered.length) throw new Error('unexpected wall search')
+      return offered.shift()!
+    })
+    const roll = vi.spyOn(Math, 'random').mockReturnValue(0.8)
+    try {
+      const first = await deal(generated())
+      expect(dealWall).toHaveBeenCalledTimes(3)
+      expect(first.current.round!.wall).toEqual(candidates[2])
+      expect(first.current.actual!.yaku.map((y) => y.name)).toContain('sanshokuDoujun')
+      const params = new URLSearchParams(first.current.situationQuery())
+      const replay = await deal(decodeScoringUrl(params))
+      expect(replay.current.round!.log).toEqual(first.current.round!.log)
+      expect(replay.current.situation).toEqual(first.current.situation)
+      expect(replay.current.actual).toEqual(first.current.actual)
+      expect(dealWall).toHaveBeenCalledTimes(3)
+    } finally {
+      roll.mockRestore()
+      dealWall.mockRestore()
+    }
+  })
+
   it('deals a hand with a precomputed score', async () => {
     const result = await deal(fixtureWall('round-seed'))
     expect(result.current.situation!.concealed.length).toBeGreaterThan(0)
