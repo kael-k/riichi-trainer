@@ -1,4 +1,7 @@
 import { readFileSync } from 'node:fs'
+import { importTenhou } from '../src/core/tenhouImport'
+import { parseTenhou, serializeTenhouOrdered } from '../src/core/tiles'
+import { wallWithHands } from '../src/core/wall'
 import { expect, test, type Page } from '@playwright/test'
 
 /**
@@ -52,15 +55,130 @@ test('a loaded game steps forward, its log growing and priced', async ({ page })
   }
   const log = page.getByTestId('session-panel').or(page.getByTestId('log-drawer'))
   await expect(log.getByText(/discarded/).first()).toBeVisible()
-  // the watched seat's first free discard, priced under Heuristic (up to ~2 s a row, queued)
-  await expect(log.getByText(/^Heuristic \(/).first()).toBeVisible({ timeout: 60_000 })
-
-  await expect(log.getByText(/^Heuristic reference \(assuming Placement\):/).first()).toBeVisible({
+  const discard = log
+    .getByRole('listitem')
+    .filter({ hasText: /discarded/ })
+    .first()
+  await expect(discard.getByText(/^Heuristic reference \(assuming Placement\):/)).toBeVisible({
     timeout: 60_000,
   })
+  await expect(discard.getByText(/what-if|Raw tile efficiency|best shortlisted/)).toHaveCount(0)
+  await discard.getByRole('button', { name: 'Show details', exact: true }).click()
+  await expect(discard.getByText(/^Heuristic \(Points, what-if\)/)).toBeVisible()
+  await expect(discard.getByText(/^Raw tile efficiency/)).toBeVisible()
 
   expect(errors).toEqual([])
 })
+
+test('Match settings switch the log rating without moving the replay, and the focused log keeps actual calls', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  const fixture = 'src/core/testdata/houou-open-read.json'
+  // This position is intentionally a completed public call, not an offer or an inferred pass.
+  const imported = importTenhou(JSON.parse(readFileSync(fixture, 'utf8')))
+  if ('error' in imported) throw new Error(imported.error)
+  const history = imported.game.rounds[0].log
+  const at = history.findIndex(
+    (a, i) =>
+      a.kind === 'call' &&
+      a.seat !== 0 &&
+      history.slice(0, i).some((e) => e.kind === 'discard' && e.seat === 0),
+  )
+  expect(at).toBeGreaterThan(0)
+  await page.goto('/match')
+  await page.getByLabel('Load a game').setInputFiles(fixture)
+  await expect(position(page)).toHaveText(/ · 0\//)
+  for (let i = 0; i <= at; i++) await page.keyboard.press('ArrowRight')
+  const cursor = await position(page).innerText()
+  const log = page.getByTestId('session-panel').or(page.getByTestId('log-drawer'))
+  const open = async () => {
+    if (!(await log.count())) await nav(page, 'Show log').click()
+  }
+  const close = async () => {
+    if (await page.getByTestId('log-drawer').count()) await page.keyboard.press('Escape')
+  }
+  await open()
+  const publicCall = log.getByRole('listitem').first()
+  await expect(publicCall).toContainText(/(Chi|Pon|Kan).*from/)
+  expect(await publicCall.getByRole('img').count()).toBeGreaterThanOrEqual(3)
+  await expect(publicCall.getByRole('button', { name: 'Show details' })).toHaveCount(0)
+  const own = log
+    .getByRole('listitem')
+    .filter({ hasText: /discarded/ })
+    .first()
+  await expect(own.getByText(/^Heuristic reference/)).toBeVisible({ timeout: 45_000 })
+  await nav(page, 'All seats').click()
+  await expect(publicCall.getByRole('button', { name: 'Show details' })).toBeVisible()
+  await nav(page, 'This seat + calls').click()
+  await close()
+  await nav(page, 'Settings').click()
+  const rating = page.getByRole('combobox', { name: 'Log rating algorithm' })
+  await expect(rating).toHaveValue('heuristic')
+  await rating.selectOption('efficiency')
+  await nav(page, 'Close').click()
+  await expect(position(page)).toHaveText(cursor)
+  await open()
+  await expect(own.getByText(/^Raw tile efficiency/)).toBeVisible({ timeout: 45_000 })
+  await expect(own.getByText(/^Heuristic/)).toHaveCount(0)
+  await expect(own.getByRole('button', { name: 'Compare discards' })).toBeVisible()
+  await page.reload()
+  await nav(page, 'Settings').click()
+  await expect(rating).toHaveValue('efficiency')
+})
+
+for (const reveal of [false, true]) {
+  test(`All seats shows a live bot's review only when hands are revealed (reveal=${reveal})`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'riichi-trainer-settings',
+        JSON.stringify({ version: 3, state: { botDelay: 0 } }),
+      )
+    })
+    const wall = wallWithHands(
+      ['2468m2468p9s2345z', '123456m23p77s55z1z'].map(parseTenhou),
+      false,
+      false,
+      'bot-yakuhai',
+    )
+    await page.goto('/match?sanma=0&aka=0&wall=' + serializeTenhouOrdered(wall))
+    if (reveal) {
+      await nav(page, 'Settings').click()
+      await page.getByLabel('Show opponent hands').check()
+      await nav(page, 'Close').click()
+    }
+    await page
+      .getByTestId('hand-strip')
+      .locator('button')
+      .filter({ has: page.locator('use[href="#tile-5z"]') })
+      .first()
+      .click()
+    const log = page.getByTestId('session-panel').or(page.getByTestId('log-drawer'))
+    if (!(await log.count())) await nav(page, 'Show log').click()
+    const call = log.getByRole('listitem').filter({ hasText: /S: Pon/ })
+    await expect(call).toHaveCount(1)
+    await expect(call.getByRole('img')).toHaveCount(3)
+    await expect(call.getByRole('button', { name: 'Show details' })).toHaveCount(0)
+    await nav(page, 'All seats').click()
+    const discard = log
+      .getByRole('listitem')
+      .filter({ hasText: /Turn 1: S discarded/ })
+      .first()
+    await expect(discard).toBeVisible()
+    for (const action of [call, discard]) {
+      await expect(action.getByRole('button', { name: 'Compare discards' })).toHaveCount(0)
+      if (reveal) {
+        await expect(action.getByText(/^Heuristic bot/)).toBeVisible({ timeout: 45000 })
+        await expect(action.getByRole('button', { name: 'Show details' })).toBeVisible()
+      } else {
+        await expect(action.getByText(/Heuristic|shanten|what-if|Pricing/)).toHaveCount(0)
+        await expect(action.getByRole('button', { name: 'Show details' })).toHaveCount(0)
+      }
+    }
+  })
+}
 
 test('H4 explains the open dealer read in the real review worker', async ({ page }) => {
   await page.goto('/match')
@@ -73,6 +191,11 @@ test('H4 explains the open dealer read in the real review worker', async ({ page
     await page.getByRole('button', { name: 'Show log' }).click()
   }
   const log = page.getByTestId('session-panel').or(page.getByTestId('log-drawer'))
+  const discard = log
+    .getByRole('listitem')
+    .filter({ hasText: /discarded/ })
+    .first()
+  await discard.getByRole('button', { name: 'Show details', exact: true }).click()
   const read = log.getByText(/^Heuristic read: East: 2 open melds/).first()
   await expect(read).toBeVisible({ timeout: 60_000 })
   await expect(read).toContainText('possible Pinzu flush')

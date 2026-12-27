@@ -7,7 +7,7 @@
     "filterAll": "全部",
     "filterMistakes": "失误",
     "noMistakes": "暂无失误。",
-    "filterSeat": "本家",
+    "filterSeat": "本席及宣告",
     "filterAllSeats": "全部座位",
     "showDetail": "显示详情",
     "copyHand": "以天凤格式复制",
@@ -465,6 +465,8 @@
     }
   },
   "match": {
+    "logRating": "日志评价算法",
+    "logRatingHelp": "仅更改对局日志的摘要，不影响各席的打法。展开操作可查看其他分析。",
     "setup": {
       "format": "赛制",
       "seats": "座位",
@@ -531,9 +533,10 @@
       "discard": "第{{turn}}巡：{{wind}}打出{{tile}}",
       "discardForced": "第{{turn}}巡：{{wind}}打出{{tile}}（立直中摸切）",
       "riichi": "{{wind}}立直",
-      "call": "{{wind}}：{{kind}} {{from}}的牌",
+      "call": "{{wind}}：{{kind}} {{tiles}} + {{from}}的 {{called}}",
       "kita": "{{wind}}拔北",
-      "kan": "{{wind}}杠{{tile}}",
+      "ankan": "{{wind}}：暗杠 {{tile}}",
+      "kakan": "{{wind}}：加杠 {{tile}}",
       "pao": "{{win}}（包牌责任：{{wind}}）",
       "exportFailed": "导出失败——无法重建这场对局",
       "notice": {
@@ -563,6 +566,8 @@
       "unsupported": "无三麻数据",
       "pending": "计算中…",
       "failed": "无法评估此操作",
+      "noRating": "暂无评价",
+      "provisionalLabel": "{{label}}（暂定）",
       "shapeLabel": "纯牌效率",
       "shapeCount": "{{shanten}}向听，未见有效牌{{unseen}}枚",
       "shapeCut": "{{tile}}：{{count}}",

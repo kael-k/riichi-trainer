@@ -194,9 +194,9 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
 
   // Every source of a native Match link (including pre-action log rows) must carry the
   // same fixed rules; neither the starting MatchState nor the wall can reconstruct them.
-  function situationQuery(log?: readonly LogEntry[]) {
+  function situationQuery(log?: readonly LogEntry[], seat = seatIndex) {
     return encodeSituation({
-      ...table.situation(seatIndex, log),
+      ...table.situation(seat, log),
       format: options.format,
       kiriageMangan: options.kiriageMangan,
     })
@@ -265,9 +265,12 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
     const row = actionRow(
       event,
       core,
-      (seat) =>
-        manualSeats.includes(seat) ? situationQuery(core.round.log.slice(0, logLength)) : undefined,
+      (seat, at) =>
+        manualSeats.includes(seat)
+          ? situationQuery(core.round.log.slice(0, event.kind === 'call' ? at : logLength), seat)
+          : undefined,
       comparison,
+      options.showOpponentHands || ('seat' in event && manualSeats.includes(event.seat)),
     )
     if (row) log(row)
   }

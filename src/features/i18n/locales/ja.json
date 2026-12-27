@@ -7,7 +7,7 @@
     "filterAll": "すべて",
     "filterMistakes": "ミス",
     "noMistakes": "まだミスはありません。",
-    "filterSeat": "この席",
+    "filterSeat": "自席＋宣言",
     "filterAllSeats": "全席",
     "showDetail": "詳細を表示",
     "copyHand": "天鳳形式でコピー",
@@ -465,6 +465,8 @@
     }
   },
   "match": {
+    "logRating": "ログの評価方式",
+    "logRatingHelp": "対局ログの要約にのみ適用され、各席の打ち方は変わりません。ほかの分析は各手の詳細で確認できます。",
     "setup": {
       "format": "フォーマット",
       "seats": "席",
@@ -531,9 +533,10 @@
       "discard": "{{turn}}巡目：{{wind}}が{{tile}}を捨てた",
       "discardForced": "{{turn}}巡目：{{wind}}が{{tile}}を捨てた（リーチ中のツモ切り）",
       "riichi": "{{wind}}がリーチ",
-      "call": "{{wind}}：{{from}}の牌に{{kind}}",
+      "call": "{{wind}}：{{kind}} {{tiles}} + {{from}}の {{called}}",
       "kita": "{{wind}}が北を抜いた",
-      "kan": "{{wind}}が{{tile}}をカン",
+      "ankan": "{{wind}}：暗槓 {{tile}}",
+      "kakan": "{{wind}}：加槓 {{tile}}",
       "pao": "{{win}}（包：{{wind}}が責任払い）",
       "exportFailed": "エクスポート失敗——対局を再構築できませんでした",
       "notice": {
@@ -563,6 +566,8 @@
       "unsupported": "三人麻雀のデータなし",
       "pending": "計算中…",
       "failed": "この行動を評価できませんでした",
+      "noRating": "評価なし",
+      "provisionalLabel": "{{label}}（暫定）",
       "shapeLabel": "牌効率（形のみ）",
       "shapeCount": "{{shanten}}向聴・見えていない受け入れ{{unseen}}枚",
       "shapeCut": "{{tile}}：{{count}}",

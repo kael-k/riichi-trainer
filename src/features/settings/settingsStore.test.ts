@@ -65,6 +65,32 @@ describe('settingsStore table section', () => {
     expect(state.chinitsu).toEqual({ suit: 'p', hands: 'both', noten: false })
   })
 
+  it.each([undefined, 'statistical', 'unknown', 'efficiency'])(
+    'hydrates Match review without changing any seat or trainer: %s',
+    async (logRating) => {
+      localStorage.setItem(
+        'riichi-trainer-settings',
+        JSON.stringify({
+          version: 3,
+          state: {
+            theme: 'dark',
+            match: logRating ? { logRating } : undefined,
+            folding: { feedbackAtEnd: true },
+          },
+        }),
+      )
+      const { useSettings } = await import('./settingsStore')
+      const s = useSettings.getState()
+      expect(s.match.logRating).toBe(logRating === 'efficiency' ? 'efficiency' : 'heuristic')
+      expect(s.folding.feedbackAtEnd).toBe(true)
+      expect(s.theme).toBe('dark')
+      s.update('match', { logRating: 'efficiency' })
+      expect(
+        JSON.parse(localStorage.getItem('riichi-trainer-settings')!).state.match.logRating,
+      ).toBe('efficiency')
+    },
+  )
+
   it('merges a partial chinitsu section field by field', async () => {
     localStorage.setItem(
       'riichi-trainer-settings',

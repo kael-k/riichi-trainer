@@ -18,7 +18,13 @@ import {
 import { requestDiscardAnalysis, settledDiscardAnalysis } from './discardAnalysisClient'
 import './comparison.css'
 
-export function CompareDiscardsButton({ comparison }: { comparison: DiscardComparison }) {
+export function CompareDiscardsButton({
+  comparison,
+  compact = false,
+}: {
+  comparison: DiscardComparison
+  compact?: boolean
+}) {
   const { t } = useTranslation()
   const [open, setOpen] = useState<DiscardComparison>()
   return (
@@ -26,11 +32,12 @@ export function CompareDiscardsButton({ comparison }: { comparison: DiscardCompa
       <button
         type="button"
         aria-haspopup="dialog"
-        className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-teal-800 underline-offset-2 hover:underline dark:text-teal-300"
+        title={compact ? t('comparison.title') : undefined}
+        className="inline-flex min-h-11 items-center justify-center gap-2 text-xs font-semibold text-teal-800 underline-offset-2 hover:underline dark:text-teal-300"
         onClick={() => setOpen(comparison)}
       >
         <Columns3 aria-hidden="true" className="size-3.5" />
-        {t('comparison.title')}
+        <span className={compact ? 'sr-only' : undefined}>{t('comparison.title')}</span>
       </button>
       {open === comparison && (
         <ComparisonDialog comparison={comparison} close={() => setOpen(undefined)} />

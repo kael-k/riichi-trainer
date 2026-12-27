@@ -284,6 +284,10 @@ test('linked deep closed hand prices the competing ordinary route and explains i
   // the minimum-shanten and ordinary projections distinct instead of adding them.
   const recommendation = log.getByText(/Heuristic reference.*push: discard/)
   await expect(recommendation.locator('use[href="#tile-5z"]')).toHaveCount(1)
+  await recommendation
+    .locator('xpath=ancestor::li')
+    .getByRole('button', { name: 'Show details', exact: true })
+    .click()
   await expect(recommendation).toContainText('best push follows the ordinary-hand route')
   const dialog = await openComparison(page)
   const nine = dialog.getByRole('button', { name: 'Inspect 9p', exact: true })

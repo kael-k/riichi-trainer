@@ -39,6 +39,7 @@ import {
   type SeatConfig,
 } from '../settings/tableSettings'
 import { useAdvancedSettings } from '../settings/useAdvancedSettings'
+import { MatchLogSettings } from './MatchLogSettings'
 import { decodeSituation, emptySituation, WINDS, type Wind } from '../situation/urlCodec'
 import { useUrlData } from '../situation/useUrlData'
 import { KitaKanControls, kitaKanVisible } from '../table/KitaKanControls'
@@ -574,6 +575,7 @@ function MatchBoard({ config, onExit }: { config: MatchConfig; onExit: () => voi
     <BoardStage
       title={t('trainer.match.title')}
       app="match"
+      settings={<MatchLogSettings />}
       // the log follows the eye: whoever the board is drawn from is whose actions it shows first
       logHero={perspective}
       // alpha: not every match rule is modelled yet — said once here
@@ -771,6 +773,7 @@ export function MatchPage() {
     return (
       <BoardStage
         title={t('trainer.match.title')}
+        settings={<MatchLogSettings />}
         intro={{ text: `${t('trainer.match.intro')}\n\n${t('common.alphaNote')}` }}
       >
         <MatchSetup onStart={transition} onLoad={(loaded) => transition(null, loaded)} />

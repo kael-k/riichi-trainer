@@ -122,6 +122,36 @@ describe('replayRows', () => {
     expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length)
   })
 
+  it('shows every recorded public declaration exactly once, with caller, source and physical meld', () => {
+    let calls = 0
+    for (const [round, record] of game.rounds.entries()) {
+      for (const [at, entry] of record.log.entries()) {
+        if (entry.kind === 'call') {
+          calls++
+          const announcements = rows.filter(
+            (r) => r.round === round && r.at === at && r.key === 'log.match.call',
+          )
+          expect(announcements).toHaveLength(1)
+          const row = announcements[0]
+          expect(row).toMatchObject({
+            seat: entry.seat,
+            tableAnnouncement: true,
+            params: { kind: entry.call.kind },
+          })
+          const previous = record.log.slice(0, at).findLast((e) => e.kind === 'discard')!
+          expect(row.params?.called).toBe(tileCode(previous.tile.id, previous.tile.red))
+          expect(String(row.params?.tiles).split(' ')).toHaveLength(entry.call.from.length)
+        }
+        if (entry.kind === 'kita' || entry.kind === 'ankan' || entry.kind === 'kakan')
+          expect(
+            rows.filter((r) => r.round === round && r.at === at && r.tableAnnouncement),
+          ).toHaveLength(1)
+      }
+    }
+    expect(calls).toBeGreaterThan(10)
+    expect(rows.filter((r) => r.key === 'log.match.call')).toHaveLength(calls)
+  })
+
   it('captures own recorded tiles and public context before the chosen discard, never future draws or concealed opponents', () => {
     const free = rows.filter((row) => row.comparison)
     expect(free.length).toBeGreaterThan(100)

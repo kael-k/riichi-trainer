@@ -1,9 +1,9 @@
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { HONOR, PIN, parseTenhou } from '../../core/tiles'
-import { dealtIndices, wallWithHand } from '../../core/wall'
+import { dealtIndices, wallWithHands, wallWithHand } from '../../core/wall'
 import { useLog } from '../../store/log'
-import { emptySituation, type Situation } from '../situation/urlCodec'
+import { decodeSituation, emptySituation, type Situation } from '../situation/urlCodec'
 import { linkedSeats, useMatchRound, type MatchOptions } from './useMatchRound'
 
 // no `?wall=` link behind these tests — every round comes from ordinary local play, never a
@@ -99,6 +99,126 @@ describe('useMatchRound', () => {
       expect(rows.filter((entry) => entry.seat !== 0).every((entry) => !entry.comparison)).toBe(
         true,
       )
+    },
+  )
+
+  it.each(['chi', 'pon', 'minkan', 'pass'] as const)(
+    'logs the awarded manual %s, not its offer, and restores the claim at its rewind',
+    (kind) => {
+      useLog.getState().clear()
+      const wall = wallWithHands(
+        ['2468m2468p9s2345z', kind === 'chi' ? '78s24689m2468p12z' : '999s24689m2468p1z'].map(
+          parseTenhou,
+        ),
+        false,
+        true,
+        'logged-claim',
+      )
+      const situation = { ...NO_LINK, wall }
+      const { result } = renderHook(() =>
+        useMatchRound(
+          {
+            ...BARE,
+            aka: true,
+            seats: { modes: ['manual', 'manual', 'tsumogiri', 'tsumogiri'] },
+          },
+          situation,
+        ),
+      )
+      const nine = parseTenhou('9s')[0]
+      act(() => result.current.discard(result.current.hand.findIndex((t) => t.id === nine.id)))
+      const offer = result.current.claim
+      if (offer?.kind !== 'discard' || offer.seat !== 1) throw new Error('expected South claim')
+      const calls = () =>
+        useLog.getState().entries.filter((e) => e.key === 'log.match.call' && e.seat === 1)
+      expect(calls()).toHaveLength(0)
+      if (kind === 'pass') {
+        act(() => result.current.answer({ kind }))
+        expect(calls()).toHaveLength(0)
+        return
+      }
+      const option = offer.options.find((op) => op.kind === kind)!
+      act(() => result.current.answer({ kind, from: option.from }))
+      expect(calls()).toHaveLength(1)
+      const [call] = calls()
+      expect(call).toMatchObject({
+        tableAnnouncement: true,
+        params: { kind, called: '9s', wind: 'S', from: 'E' },
+      })
+      const rewind = decodeSituation(new URLSearchParams(call.situation))
+      expect(rewind.seat).toBe('S')
+      expect(rewind.log.map((e) => e.kind)).toEqual(['discard'])
+      const played = decodeSituation(new URLSearchParams(result.current.situationQuery()))
+      expect(played.log.filter((e) => e.kind === 'call' && e.seat === 1)).toHaveLength(1)
+    },
+  )
+
+  it.each(['kita', 'ankan'] as const)(
+    'keeps the public %s announcement, but never the replacement tile, in the focused log',
+    (kind) => {
+      useLog.getState().clear()
+      const sanma = kind === 'kita'
+      const hand = parseTenhou(sanma ? '123456p23456s24z' : '1111m2468p2468s2z')
+      const situation = {
+        ...NO_LINK,
+        sanma,
+        wall: wallWithHand(0, hand, sanma, false, 'show-declaration'),
+      }
+      const { result } = renderHook(() => useMatchRound({ ...BARE, sanma }, situation))
+      act(() => (kind === 'kita' ? result.current.kita() : result.current.kan(hand[0].id)))
+      const announcements = useLog.getState().entries.filter((e) => e.tableAnnouncement)
+      expect(announcements).toHaveLength(1)
+      expect(announcements[0]).toMatchObject({ key: `log.match.${kind}`, seat: 0 })
+      expect(announcements[0].params).toEqual(
+        kind === 'kita' ? { wind: 'E' } : { wind: 'E', tile: '1m' },
+      )
+      expect(announcements[0].stats).toBeUndefined()
+    },
+  )
+
+  it.each([false, true])(
+    'matches bot calls to the native decisions, pricing bot hands only if revealed (revealed=%s)',
+    (showOpponentHands) => {
+      useLog.getState().clear()
+      const situation = {
+        ...NO_LINK,
+        wall: wallWithHands(
+          ['2468m2468p9s2345z', '123456m23p77s55z1z'].map(parseTenhou),
+          false,
+          false,
+          'bot-yakuhai',
+        ),
+      }
+      const { result } = renderHook(() =>
+        useMatchRound(
+          {
+            ...BARE,
+            showOpponentHands,
+            seats: { modes: ['manual', 'efficiency', 'tsumogiri', 'tsumogiri'] },
+          },
+          situation,
+        ),
+      )
+      act(() => result.current.discard(result.current.hand.findIndex((t) => t.id === HONOR + 4)))
+      expect(useLog.getState().entries.find((e) => e.key === 'log.match.call')).toMatchObject({
+        seat: 1,
+        params: { kind: 'pon', called: '5z', wind: 'S', from: 'E' },
+      })
+      playToSettlement(result)
+      const [round] = result.current.tenhouRounds
+      const calls = round.log.filter((e) => e.kind === 'call')
+      expect(calls.length).toBeGreaterThan(0)
+      const rows = useLog.getState().entries.filter((e) => e.key === 'log.match.call')
+      expect(rows.map((e) => [e.seat, e.params?.kind])).toEqual(
+        calls.map((e) => [e.seat, e.call.kind]),
+      )
+      expect(rows.every((row) => row.tableAnnouncement && !row.situation)).toBe(true)
+      const others = useLog.getState().entries.filter((e) => e.seat !== undefined && e.seat !== 0)
+      expect(others.every((e) => !e.comparison)).toBe(true)
+      for (const row of others.filter((e) =>
+        ['log.match.call', 'log.match.discard'].includes(e.key),
+      ))
+        expect(Boolean(row.stats)).toBe(showOpponentHands)
     },
   )
 
