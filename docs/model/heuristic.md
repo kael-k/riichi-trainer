@@ -191,7 +191,7 @@ entire value of a riichi hand on top of the draw forecast.
 
 The declaration tile must survive first. The comparison prices the stick, ron eligibility
 including discard furiten, seen tiles and locked future discards. A delayed declaration
-cannot collect double riichi. Points or placement use the same currency as the discard.
+cannot collect double riichi. For a declared win only, the model [averages ura-dora payments over publicly unaccounted indicator copies](./heuristic-riichi-ura.md) rather than assuming the hidden indicators all miss. Points or placement use the same currency as the discard.
 All three branches hold the board fixed; this is not an estimate of a particular opponent's
 response to riichi. It does not force taking tenpai.
 

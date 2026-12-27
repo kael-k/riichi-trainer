@@ -5,7 +5,8 @@ import type { BoardCost } from './evModel'
 import { HOUOU_HAND_SCORE } from './hououPrior'
 import { waits } from './policy'
 import { SANMA_RON_PER_OPPONENT } from './sanmaPrior'
-import { scoreHand } from './score'
+import { scoreHand, type ScoreInput } from './score'
+import { uraOutcomes } from './riichiUra'
 
 const STICK = 1000
 
@@ -43,6 +44,13 @@ export function hououDeclarationEdge(
   const melds = [...view.melds]
   const indicators = view.doraIndicators.map((t) => t.id)
   const redMask = view.aka === true && live.some((t) => akaBit(t)) ? unseenFiveMask(view) : 0
+  const ura = new Map<number, ReturnType<typeof uraOutcomes>>()
+  // Placement utility is nonlinear. Apply it to each actual payment, not the mean points.
+  const gains = new Map<number, number>()
+  const gainFor = (payment: number) => {
+    if (!gains.has(payment)) gains.set(payment, value(payment + pot))
+    return gains.get(payment)!
+  }
   const outcomes = (declare: boolean, double: boolean) => {
     let ronP = 0,
       ronValue = 0,
@@ -58,7 +66,7 @@ export function hououDeclarationEdge(
         const concealed = [...view.concealed, { id: tile, red }]
         for (const tsumo of [false, true]) {
           if (!tsumo && furiten) continue
-          const score = scoreHand({
+          const input: ScoreInput = {
             concealed,
             melds,
             doraIndicators: indicators,
@@ -78,10 +86,24 @@ export function hououDeclarationEdge(
               haitei: false,
               houtei: false,
             },
-          })
+          }
+          const score = scoreHand(input)
           if (!score) continue
           const p = (copies / pool) * (tsumo ? 1 : share)
-          const gain = value(score.payments.total + pot) // own stick is recovered, not extra profit
+          let gain = gainFor(score.payments.total) // own stick is recovered, not extra profit
+          if (declare && !score.yakuman.length && score.han < 13) {
+            let scenarios = ura.get(tile)
+            if (!scenarios) {
+              scenarios = uraOutcomes(view, board.unseen, tile)
+              ura.set(tile, scenarios)
+            }
+            for (const { han, probability, indicators } of scenarios) {
+              if (!han) continue
+              const withUra = scoreHand({ ...input, uraIndicators: indicators })!
+              gain +=
+                probability * (gainFor(withUra.payments.total) - gainFor(score.payments.total))
+            }
+          }
           if (tsumo) {
             tsumoP += p
             tsumoValue += p * gain
