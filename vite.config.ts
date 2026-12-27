@@ -46,10 +46,25 @@ export default defineConfig({
     }),
   ],
   test: {
-    // Explicit, so vitest never collects `e2e/*.spec.ts` — those are Playwright's.
-    include: ['src/**/*.test.{ts,tsx}'],
-    environment: 'jsdom',
     globals: true,
     setupFiles: './src/test/setup.ts',
+    // The mahjong engine is deliberately independent of the DOM. Keep jsdom for
+    // everything else (including future components) and preserve file isolation.
+    projects: [
+      {
+        extends: true,
+        test: { name: 'engine', include: ['src/core/**/*.test.ts'], environment: 'node' },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'app',
+          // e2e/*.spec.ts belongs to Playwright, never to either unit project.
+          include: ['src/**/*.test.{ts,tsx}'],
+          exclude: ['src/core/**/*.test.ts'],
+          environment: 'jsdom',
+        },
+      },
+    ],
   },
 })
