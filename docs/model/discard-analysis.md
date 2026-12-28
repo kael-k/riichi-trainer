@@ -40,6 +40,14 @@ Unknown conditional score above the exact search boundary stays null. A locked r
 not receive a non-riichi scoring forecast. These projections neither model actual opponent ron
 releases nor all interruption hazards, so they are not real-world win rates.
 
+For eligible deep closed yonma hands, `ordinaryAlternative` retains the bot's separate ordinary
+advance-only projections. The [ordinary-hand comparison](./heuristic-redraws.md) adds
+`targetShanten` shared by all candidates, `twoDrawProgress` for reaching that target with the
+best intervening cut and `withExchanges` for a separate approximate continuation over the same
+own-draw horizon. The latter can spend a draw to widen acceptance at unchanged shanten.
+These are public solo shape estimates. None supplies a payment, enters a grade, or alters
+the immediate-discard calculation.
+
 ### Immediate discard competing event
 
 The `initialDiscardScenario` couples the solo completion marginal with the modeled immediate

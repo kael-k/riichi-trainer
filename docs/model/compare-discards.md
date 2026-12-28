@@ -91,6 +91,26 @@ full-table result blank even when the inspector can price individual seats. If o
 the cost on a hit depends on _which_ seat would be paid; don't add per-seat raw percentages or
 average their prices equally.
 
+## When seven pairs hides a useful block
+
+For some closed four-player hands, many discards have the same shanten and ukeire because
+seven pairs is closest. To see what they do to a hand of four sets and a pair, open **Offense**
+and sort by **Ordinary ≤3 · 2 draws**. The number in the heading changes with the hand.
+All rows use the same target. Each row allows the best intervening discard after seeing only
+the first draw.
+
+For example, with `14688m2233p0s3457z`, 2m and 4p visible outside the hand, eight discards
+leave 3-shanten and 21 improving copies. Discarding West or North keeps the 46m block and
+the red five. Either has a **73.87%** chance of reaching ordinary 3-shanten within two own draws.
+Discarding 4m gives **30.42%** and discarding the red five gives **60.29%**. This comparison
+values the five's shape alone. It gives no bonus for redness and assumes nobody calls.
+
+Inspect a tile to see the longer solo estimates. The bot's ordinary route throws back a draw
+that leaves ordinary shanten unchanged. **Solo win with exchanges** allows keeping such a draw
+when it gives more improving copies. Both estimates can describe the same winning draw.
+Keep them separate from each other and from **Push EV**. See the
+[calculation and limits](./heuristic-redraws.md).
+
 ## How reliable are these numbers?
 
 A genbutsu rules out ron from the relevant opponent. Suji or a wall can eliminate a particular

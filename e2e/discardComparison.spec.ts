@@ -313,6 +313,9 @@ test('linked deep closed hand prices the competing ordinary route and explains i
   await nine.click()
   await expect(dialog.getByText('Ordinary hand alternative', { exact: true })).toBeVisible()
   await expect(dialog.getByText('Ordinary-route solo win', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('Reach 3-shanten or better in two own draws')).toBeVisible()
+  await expect(dialog.getByText('Tenpai with exchanges', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('Solo win with exchanges', { exact: true })).toBeVisible()
   await expect(dialog.getByText(/do not add these probabilities/)).toBeVisible()
 })
 
@@ -341,11 +344,12 @@ test('linked South hand orders every candidate by points push EV, or raw efficie
           const found = Array.from(row.querySelectorAll('td')).find(
             (c) => c.firstElementChild?.textContent === label,
           )?.lastElementChild?.textContent
-          return found && found !== '—' ? Number(found.replace(/,/g, '')) : null
+          return found && found !== '—' ? Number(found.replace(/[,%]/g, '')) : null
         }
         return {
           code: row.querySelector('button')?.getAttribute('aria-label'),
           push: field('Push EV (pt)'),
+          progress: field('Ordinary ≤3 · 2 draws'),
           shanten: field('Shanten')!,
           ukeire: field('Ukeire')!,
         }
@@ -368,6 +372,30 @@ test('linked South hand orders every candidate by points push EV, or raw efficie
   await expect(dialog.getByRole('button', { name: /^Inspect / }).first()).toHaveAccessibleName(
     'Inspect 1m',
   )
+
+  await sort.selectOption('push')
+  await dialog.getByRole('button', { name: 'Offense', exact: true }).click()
+  await expect(sort).toHaveValue('ordinaryProgress')
+  await sort.selectOption('ukeire')
+  await sort.selectOption('ordinaryProgress')
+  const progress = await data()
+  const values = progress.map((r) => r.progress!)
+  expect(values.every(Number.isFinite)).toBe(true)
+  expect(values).toEqual([...values].sort((a, b) => b - a))
+  for (const [tile, percent] of [
+    ['3z', 73.87],
+    ['4z', 73.87],
+    ['4m', 30.42],
+    ['6m', 24.36],
+    ['0s', 60.29],
+  ] as const) {
+    const row = dialog.locator('.comparison-row').filter({
+      has: page.getByRole('button', { name: 'Inspect ' + tile, exact: true }),
+    })
+    await expect(row.getByText(percent + '%', { exact: true })).toBeVisible()
+  }
+  await dialog.getByRole('button', { name: 'Overview', exact: true }).click()
+  await expect(sort).toHaveValue('push')
   await dialog.getByRole('button', { name: 'Close', exact: true }).click()
   await closeLog(page)
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
