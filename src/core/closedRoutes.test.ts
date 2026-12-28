@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { decodeLog } from './actionLog'
 import { evTurnDecision } from './algorithm'
-import { competingClosedRoutes, ordinaryRouteOutlook } from './closedRoutes'
+import { competingClosedRoutes, ordinaryProjection, ordinaryRouteOutlook } from './closedRoutes'
 import { analyzeDiscards } from './discardAnalysis'
 import { evaluateDiscards } from './efficiency'
 import { rankDiscards } from './ev'
 import { HOUOU, STATISTICAL } from './evModel'
 import { handFromTenhou } from './hand'
 import { createMatch } from './match'
-import { seatView } from './round'
+import { createRound, seatView } from './round'
 import { chiitoiShanten, shanten, standardShanten } from './shanten'
 import { actionStats, replayTo } from './table'
 import { parseTenhou } from './tiles'
@@ -39,7 +39,12 @@ function after(view: ReturnType<typeof fixture>, tile: number) {
   return { ...view.hand, counts }
 }
 /** Exact public two-draw oracle, choosing the intervening discard before the second draw. */
-function twoDraws(view: ReturnType<typeof fixture>, discard: number) {
+function twoDraws(
+  view: ReturnType<typeof fixture>,
+  discard: number,
+  distance = shanten,
+  target = 2,
+) {
   const hand = after(view, discard),
     pool = Uint8Array.from(view.seen, (n) => 4 - n)
   const total = pool.reduce((sum, n) => sum + n, 0)
@@ -56,7 +61,7 @@ function twoDraws(view: ReturnType<typeof fixture>, discard: number) {
       for (let b = 0; b < 34; b++) {
         if (!pool[b]) continue
         hand.counts[b]++
-        if (shanten(hand) <= 2) ways += pool[b]
+        if (distance(hand) <= target) ways += pool[b]
         hand.counts[b]--
       }
       best = Math.max(best, ways)
@@ -115,12 +120,87 @@ describe('Deep closed Yonma competing routes', () => {
       12,
     )
     expect(
+      evidence.offense.ordinaryAlternative?.withExchanges.selfDrawWinByHorizon.value,
+    ).toBeCloseTo(0.12022003188882184, 12)
+    expect(
       rankDiscards(view, { model: STATISTICAL }).every((r) => r.outlook?.route === undefined),
     ).toBe(true)
     expect(evaluateDiscards(view.hand, view.seen, false)).toEqual(shape)
     expect(twoDraws(view, nineM)).toEqual({ successful: 4128, total: 12432 })
     expect(twoDraws(view, nineP)).toEqual({ successful: 6198, total: 12432 })
   })
+  it('keeps a wider wait only after spending an actual draw on the exchange', () => {
+    // 24s needs 3s, which is exhausted. 5s can leave 45s and 6s can leave 46s.
+    // The only winning orders in this reduced pool are 56s and 65s.
+    const hand = handFromTenhou('123456m123p2477s')
+    const seen = new Uint8Array(34).fill(4)
+    for (const tile of parseTenhou('56s4z')) seen[tile.id]--
+    expect(ordinaryRouteOutlook(hand, seen, 2).soloWin).toBe(0)
+    expect(ordinaryProjection(hand, seen, 1).outlook.soloWin).toBe(0)
+    expect(ordinaryProjection(hand, seen, 2).outlook.soloWin).toBeCloseTo(2 / 6, 12)
+    expect(ordinaryProjection(hand, seen, 2).outlook.soloTenpai).toBeCloseTo(1, 12)
+    seen[id('5s')]++
+    expect(ordinaryProjection(hand, seen, 2).outlook.soloWin).toBe(0)
+  })
+
+  it('counts isolated redraws when a concealed quad masks a fifth-copy wait', () => {
+    const hand = handFromTenhou('1111m234567p123s')
+    expect(standardShanten(hand)).toBe(1)
+    const seen = hand.counts.slice()
+    expect(ordinaryRouteOutlook(hand, seen, 1).soloTenpai).toBe(1)
+    expect(ordinaryProjection(hand, seen, 2, 0).twoDrawProgress).toBe(1)
+    expect(ordinaryProjection(hand, seen, 1, 0).twoDrawProgress).toBeNull()
+  })
+
+  it('values an intact block despite a seven-pairs tie and gives every cut the same target', () => {
+    const options = { ...rules, match: createMatch(false), wins: true, calls: true, riichi: true }
+    const state = createRound([], 4, options, 'redraw-control')
+    const seat = state.players[1]
+    const tiles = '14688m2233p0s3457z'
+    seat.hand = handFromTenhou(tiles)
+    seat.concealed = parseTenhou(tiles)
+    seat.drawn = seat.concealed.at(-1)
+    state.doraIndicators = parseTenhou('2m')
+    state.visible.fill(0)
+    for (const t of parseTenhou('2m4p')) state.visible[t.id]++
+    state.liveWall.length = 68
+    const v = seatView(state, options, 1)
+    const classic = evaluateDiscards(v.hand, v.seen)
+    expect(classic.filter((c) => c.shanten === 3 && c.ukeireCount === 21)).toHaveLength(8)
+    const rows = analyzeDiscards(v).candidates
+    const route = (tile: string) =>
+      rows.find((r) => r.tile.id === id(tile))!.offense.ordinaryAlternative!
+    for (const [tile, ways] of [
+      ['3z', 10548],
+      ['4m', 4344],
+      ['6m', 3478],
+      ['0s', 8609],
+    ] as const) {
+      expect(twoDraws(v, id(tile), standardShanten, 3)).toEqual({ successful: ways, total: 14280 })
+      const row = rows.find((r) => r.tile.id === id(tile))!.offense
+      expect(row.expectedGain.value).toBeNull()
+      expect(route(tile).targetShanten).toBe(3)
+      expect(route(tile).twoDrawProgress.value).toBeCloseTo(ways / 14280, 12)
+    }
+    // Equal public counts give equal shape value. No call-order or wind priority.
+    expect(route('3z')).toEqual(route('4z'))
+    const seen = v.seen.slice()
+    seen[id('3z')] += 2
+    const odds = (tile: string) =>
+      ordinaryProjection(after(v, id(tile)), seen, 17, 3).twoDrawProgress!
+    expect(odds('3z')).toBeGreaterThan(odds('4z'))
+    const win = (tile: string) => route(tile).withExchanges.selfDrawWinByHorizon.value!
+    for (const cut of ['4m', '6m', '0s']) {
+      expect(win('3z')).toBeGreaterThan(win(cut))
+      expect(route('3z').twoDrawProgress.value).toBeGreaterThan(route(cut).twoDrawProgress.value!)
+    }
+    // The playing estimate remains available even when the two projections disagree.
+    expect(route('4m').selfDrawWinByHorizon.value).toBeGreaterThan(
+      route('3z').selfDrawWinByHorizon.value!,
+    )
+    expect(evaluateDiscards(v.hand, v.seen)).toEqual(classic)
+  })
+
   it('excludes exact, standard-dominant, melded, sanma, kokushi-dominant and short-horizon roots', () => {
     const v = fixture(),
       check = (h: typeof v.hand, sanma = false, draws = 15, depth = 2) =>
@@ -140,23 +220,32 @@ describe('Deep closed Yonma competing routes', () => {
       const hand = after(v, id(cut)),
         seen = v.seen.slice(),
         snapshot = { counts: Array.from(hand.counts), seen: Array.from(seen) }
-      let earlier = { soloWin: 0, soloTenpai: 0 }
-      for (const draws of [0, 2, 5, 10, 15]) {
-        const out = ordinaryRouteOutlook(hand, seen, draws)
-        expect(out.soloTenpai).toBeGreaterThanOrEqual(earlier.soloTenpai - 1e-12)
-        expect(out.soloWin).toBeGreaterThanOrEqual(earlier.soloWin - 1e-12)
-        expect(out.soloWin).toBeLessThanOrEqual(out.soloTenpai)
-        expect(out.soloTenpai).toBeLessThanOrEqual(1 + 1e-12)
-        if (draws < standardShanten(hand)) expect(out.soloTenpai).toBe(0)
-        if (draws <= standardShanten(hand)) expect(out.soloWin).toBe(0)
-        expect(out.score).toBeUndefined()
-        earlier = out
+      for (const estimate of [
+        ordinaryRouteOutlook,
+        (h: typeof hand, s: typeof seen, n: number) => {
+          const projected = ordinaryProjection(h, s, n)
+          expect(projected.baseline).toEqual(ordinaryRouteOutlook(h, s, n))
+          return projected.outlook
+        },
+      ]) {
+        let earlier = { soloWin: 0, soloTenpai: 0 }
+        for (const draws of [0, 2, 5, 10, 15]) {
+          const out = estimate(hand, seen, draws)
+          expect(out.soloTenpai).toBeGreaterThanOrEqual(earlier.soloTenpai - 1e-12)
+          expect(out.soloWin).toBeGreaterThanOrEqual(earlier.soloWin - 1e-12)
+          expect(out.soloWin).toBeLessThanOrEqual(out.soloTenpai)
+          expect(out.soloTenpai).toBeLessThanOrEqual(1 + 1e-12)
+          if (draws < standardShanten(hand)) expect(out.soloTenpai).toBe(0)
+          if (draws <= standardShanten(hand)) expect(out.soloWin).toBe(0)
+          expect(out.score).toBeUndefined()
+          earlier = out
+        }
+        expect({ counts: Array.from(hand.counts), seen: Array.from(seen) }).toEqual(snapshot)
+        expect(estimate(hand, new Uint8Array(34).fill(4), 15)).toMatchObject({
+          soloWin: 0,
+          soloTenpai: 0,
+        })
       }
-      expect({ counts: Array.from(hand.counts), seen: Array.from(seen) }).toEqual(snapshot)
-      expect(ordinaryRouteOutlook(hand, new Uint8Array(34).fill(4), 15)).toMatchObject({
-        soloWin: 0,
-        soloTenpai: 0,
-      })
     }
   })
 })

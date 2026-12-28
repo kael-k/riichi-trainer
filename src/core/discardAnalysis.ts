@@ -1,6 +1,6 @@
 import type { SeatView } from './algorithm'
 import { akaLostOnDiscard, akaBit, knownAka, unseenFiveMask } from './aka'
-import { competingClosedRoutes, ordinaryRouteOutlook } from './closedRoutes'
+import { competingClosedRoutes, ordinaryProjection } from './closedRoutes'
 import { assessDiscards, type ThreatDanger, type ThreatView } from './danger'
 import type { DealInTerm } from './dealIn'
 import {
@@ -57,6 +57,11 @@ export interface OffensiveEvidence {
    * added to the minimum-shanten estimate; no winning leaf is priced. */
   ordinaryAlternative?: {
     shanten: number
+    /** All cuts use the same goal, one ordinary step below the pre-discard hand. */
+    targetShanten: number
+    twoDrawProgress: EvidenceNumber
+    /** Separate teaching scenario. The policy still collapses non-advancing draws. */
+    withExchanges: { tenpaiByHorizon: EvidenceNumber; selfDrawWinByHorizon: EvidenceNumber }
     tenpaiByHorizon: EvidenceNumber
     selfDrawWinByHorizon: EvidenceNumber
   }
@@ -263,6 +268,7 @@ export function analyzeDiscards(view: SeatView): DiscardAnalysis {
   const ordinaryByKind = new Map<TileId, NonNullable<OffensiveEvidence['ordinaryAlternative']>>()
   const routeCompetition =
     !view.riichi && competingClosedRoutes(hand, view.sanma, draws, DEFAULT_EXACT_MAX_SHANTEN)
+  const targetShanten = routeCompetition ? standardShanten(hand) - 1 : undefined
   for (const { tile, equivalentCopies } of variants) {
     hand.counts[tile.id]--
     const improving = ukeire(hand, seen, view.sanma)
@@ -279,10 +285,20 @@ export function analyzeDiscards(view: SeatView): DiscardAnalysis {
         scoring: { ...opts.scoring!, knownAka: aka & ~akaBit(tile.id) },
       })
     }
-    if (routeCompetition && !ordinaryByKind.has(tile.id)) {
-      const ordinary = ordinaryRouteOutlook(hand, seen, draws)
+    if (targetShanten !== undefined && !ordinaryByKind.has(tile.id)) {
+      const {
+        baseline: ordinary,
+        outlook: withExchanges,
+        twoDrawProgress,
+      } = ordinaryProjection(hand, seen, draws, targetShanten)
       ordinaryByKind.set(tile.id, {
         shanten: standardShanten(hand),
+        targetShanten,
+        twoDrawProgress: twoDrawProgress === null ? unknown() : derived(twoDrawProgress),
+        withExchanges: {
+          tenpaiByHorizon: derived(withExchanges.soloTenpai),
+          selfDrawWinByHorizon: derived(withExchanges.soloWin),
+        },
         tenpaiByHorizon: derived(ordinary.soloTenpai),
         selfDrawWinByHorizon: derived(ordinary.soloWin),
       })

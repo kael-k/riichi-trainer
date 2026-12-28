@@ -228,6 +228,16 @@ function Review({
   if (!first) return <p>{t('comparison.empty')}</p>
   const sorted = sortedRows(rows, sort, reverse).filter((r) => !filter || r.best || r.chosen)
   const views: Perspective[] = solo ? ['overview', 'offense'] : ['overview', 'offense', 'defense']
+  // In deep competing hands, show the same ordinary-hand goal for every cut
+  // in place of the unpriced conditional-payment column.
+  const target = first.offense.ordinaryAlternative?.targetShanten
+  const showProgress =
+    target !== undefined &&
+    rows.every(
+      (r) =>
+        r.candidate.offense.ordinaryAlternative?.targetShanten === target &&
+        r.values.ordinaryProgress !== null,
+    )
   // Wide: a purpose-sized comparison, not a spreadsheet of every field at once.
   // Narrow: surface two useful measures per row; every measure remains in the disclosure.
   const groups: Record<Perspective, Metric[]> = {
@@ -236,19 +246,31 @@ function Review({
       'ukeire',
       ...(solo ? (['speed', 'win', 'gain'] as const) : (['gain', 'risk', 'defense'] as const)),
     ],
-    offense: ['shanten', 'ukeire', 'speed', 'win', 'value', 'gain'],
+    offense: [
+      'shanten',
+      'ukeire',
+      'speed',
+      'win',
+      showProgress ? 'ordinaryProgress' : 'value',
+      'gain',
+    ],
     defense: ['risk', 'cost', 'defense'],
   }
   if (comparison.mode === 'speed' && !groups.overview.includes('speed'))
     groups.overview.splice(2, 0, 'speed')
   if (initialSort === 'push') groups.overview.unshift('push')
   if (comparison.legacyScores?.length) groups.overview.push('grade')
+  // A deep ordinary route has no scored leaves. When switching to Offense from
+  // an unavailable sort, start on the comparison that has data.
+  const offenseSort = showProgress ? 'ordinaryProgress' : 'gain'
   const fields = groups[perspective]
   const compact: Metric[] =
     perspective === 'defense' || (defenseDrill && perspective === 'overview')
       ? ['risk', 'defense']
       : perspective === 'offense'
-        ? ['win', 'gain']
+        ? showProgress
+          ? ['ordinaryProgress', 'win']
+          : ['win', 'gain']
         : ['shanten', 'ukeire']
   if (comparison.legacyScores?.length && perspective === 'overview') compact[1] = 'grade'
   else if (comparison.mode === 'offense' && perspective === 'overview') compact[1] = 'gain'
@@ -268,7 +290,7 @@ function Review({
   const fmt = (metric: Metric, n: number | null) =>
     n === null
       ? '—'
-      : ['win', 'risk', 'speed'].includes(metric)
+      : ['win', 'risk', 'speed', 'ordinaryProgress'].includes(metric)
         ? n > 0 && n < 0.00005
           ? '<' + percent.format(0.0001)
           : percent.format(n)
@@ -281,7 +303,7 @@ function Review({
   const colLabel = (field: Sort) =>
     field === 'objective' && comparison.mode === 'match'
       ? t('log.stats.shapeLabel')
-      : t('comparison.fields.' + field)
+      : t('comparison.fields.' + field, { target })
   return (
     <>
       <p className="mb-1 text-xs leading-relaxed text-neutral-600 dark:text-neutral-300">
@@ -315,7 +337,7 @@ function Review({
                 setPerspective(v)
                 if (!groups[v].includes(sort as Metric) && sort !== 'objective' && sort !== 'tile')
                   setOrder(
-                    v === 'overview' ? initialSort : v === 'offense' ? 'gain' : 'defense',
+                    v === 'overview' ? initialSort : v === 'offense' ? offenseSort : 'defense',
                     false,
                   )
               }}
@@ -371,6 +393,7 @@ function Review({
             speed: first.speed.ownDraws,
             draws: first.offense.horizonOwnDraws,
           })}
+          {showProgress && <> {t('comparison.ordinaryHelp', { target })}</>}
         </p>
       )}
       <table className="comparison-grid w-full text-sm tabular-nums">

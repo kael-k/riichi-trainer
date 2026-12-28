@@ -41,8 +41,10 @@ No change to exact shallow roots, sanma, kokushi-dominant roots, melded hands, t
 efficiency/shanten functions, or the historical Statistical model. The ordinary chain uses the
 existing conditional closed-hand fallback price (including honba); it has no scored leaves,
 so the inspector exposes it separately without inventing a conditional payment or gross
-offensive EV. Other same-shanten improvements, shallow competing routes, a full ordinary /
-chiitoitsu / kokushi joint search, and call screening remain open limitations.
+offensive EV. The [two-draw comparison](./heuristic-redraws.md) also estimates a continuation
+that can exchange tiles at unchanged shanten for teaching. The playing policy still collapses
+misses. Shallow competing routes, a joint ordinary / chiitoitsu / kokushi search and call
+screening remain open limitations.
 
 | Cut  | Before: points push EV | After: points push EV | Before: placement push EV | After: placement push EV |
 | ---- | ---------------------: | --------------------: | ------------------------: | -----------------------: |

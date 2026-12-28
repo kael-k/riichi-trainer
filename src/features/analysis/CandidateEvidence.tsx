@@ -341,6 +341,7 @@ export function CandidateEvidence({
 }) {
   const { t, pct, pts, range, origin } = useEvidence()
   const { offense, speed, defense } = candidate
+  const ordinary = offense.ordinaryAlternative
   const { risk, loss, conditional, scope } = comparisonDefense(candidate, comparison)
   const scenario = offense.initialDiscardScenario
   const solo = scope === 'solo'
@@ -393,24 +394,28 @@ export function CandidateEvidence({
           {' · '}
           {t('offenseNote')}
         </p>
-        {offense.ordinaryAlternative && (
-          <section>
-            <p className={noteClass}>{t('ordinaryAlternative')}</p>
+        {ordinary && (
+          <section className="space-y-2">
+            <h5 className="text-xs font-semibold">{t('ordinaryAlternative')}</h5>
             <dl className={factsClass}>
+              <Fact label={t('ordinaryShanten')} value={String(ordinary.shanten)} />
               <Fact
-                label={t('ordinaryShanten')}
-                value={String(offense.ordinaryAlternative.shanten)}
+                label={t('ordinaryProgress', { target: ordinary.targetShanten })}
+                value={pct(ordinary.twoDrawProgress.value)}
+                note={ordinary.twoDrawProgress.value !== null && t('ordinaryExact')}
+              />
+              <Fact label={t('ordinaryTenpai')} value={pct(ordinary.tenpaiByHorizon.value)} />
+              <Fact label={t('ordinaryWin')} value={pct(ordinary.selfDrawWinByHorizon.value)} />
+              <Fact
+                label={t('exchangeTenpai')}
+                value={pct(ordinary.withExchanges.tenpaiByHorizon.value)}
               />
               <Fact
-                label={t('ordinaryTenpai')}
-                value={pct(offense.ordinaryAlternative.tenpaiByHorizon.value)}
-              />
-              <Fact
-                label={t('ordinaryWin')}
-                value={pct(offense.ordinaryAlternative.selfDrawWinByHorizon.value)}
+                label={t('exchangeWin')}
+                value={pct(ordinary.withExchanges.selfDrawWinByHorizon.value)}
               />
             </dl>
-            <p className={noteClass}>{t('ordinaryNote')}</p>
+            <p className={noteClass}>{t('ordinaryNote', { draws: offense.horizonOwnDraws })}</p>
           </section>
         )}
         {!solo && (
