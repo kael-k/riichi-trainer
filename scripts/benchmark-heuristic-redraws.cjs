@@ -8,7 +8,8 @@ const { join } = require('node:path')
 const { execFile } = require('node:child_process')
 const { promisify } = require('node:util')
 const execute = promisify(execFile)
-const namespace = 'redraws-holdout-v1'
+// Set the same BENCHMARK_NAMESPACE for both play runs and compare to use a fresh panel.
+const namespace = process.env.BENCHMARK_NAMESPACE || 'redraws-holdout-v1'
 const keys = []
 const layouts = [0, 1]
 const blocks = [0, 1, 2, 3]

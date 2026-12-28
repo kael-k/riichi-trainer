@@ -7,6 +7,7 @@ import {
   DEFAULT_EV_SEAT,
   foldEv,
   rankDiscards,
+  reconsiderBlock,
   kitaWorthIt,
   riichiWorthIt,
   winWorthIt,
@@ -303,6 +304,9 @@ export type EvTurnDecision = {
     riichiOpportunity?: number
     /** Continuation selected for the best shortlisted push, even if folding wins. */
     pushRoute?: 'ordinary'
+    /** A two-draw dominance check and a second, exchange-aware valuation
+     * superseded the advance-only order. The raw push score is unchanged. */
+    block?: NonNullable<ReturnType<typeof reconsiderBlock>>['evidence']
   }
 }
 
@@ -319,9 +323,15 @@ export function evTurnDecision(view: SeatView, opts = evOptions(view)): EvTurnDe
   const kan = !owesDiscard && bestKan(view, ranked[0])
   if (kan) return { action: kan }
   if (!owesDiscard && kitaWorthIt(view, opts)) return { action: { kind: 'kita' } }
-  const push = ranked[0]
   const fold = foldEv(view, opts)
-  const pushing = push !== undefined && push.ev >= fold.ev
+  const pushing = ranked[0] !== undefined && ranked[0].ev >= fold.ev
+  const review = pushing && !owesDiscard ? reconsiderBlock(view, opts, ranked) : undefined
+  // A shape refinement cannot cross the original fold threshold.
+  const block =
+    review && review.row.ev >= fold.ev && review.evidence.exchangeAfter >= fold.ev
+      ? review
+      : undefined
+  const push = block?.row ?? ranked[0]
   const tile = pushing ? push.tile : fold.tile
   const riichiOpportunity = pushing
     ? push.terms.find((term) => term.kind === 'riichiOpportunity')?.points
@@ -332,6 +342,7 @@ export function evTurnDecision(view: SeatView, opts = evOptions(view)): EvTurnDe
       branch: pushing ? 'push' : 'fold',
       push: push?.ev ?? null,
       fold: fold.ev,
+      ...(block && { block: block.evidence }),
       ...(push?.outlook?.route === 'ordinary' && { pushRoute: 'ordinary' as const }),
       ...(riichiOpportunity !== undefined && { riichiOpportunity }),
     },
@@ -350,6 +361,7 @@ export function evTurnDecision(view: SeatView, opts = evOptions(view)): EvTurnDe
  * here and a named function in `ev.ts`, so this file holds no arithmetic of its own:
  *
  * - `turn` is `rankDiscards` against `foldEv`, with `bestKan` reading the same ranking.
+ *   A quiet push can recheck tied seven-pairs shapes with `reconsiderBlock`.
  * - `call` is `bestCall` — every branch open at claim time, the pass included, priced as a hand.
  *   It is what lets this seat take a daiminkan: `chooseCall` never could, since every open kan is
  *   shanten-neutral and its rule demands a strict improvement.

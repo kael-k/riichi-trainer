@@ -141,7 +141,7 @@ function progress(
 type Level = { width: number; changes: number; gain: number }
 
 /** Build the same representative chain for the playing policy and the inspector.
- * Only the inspector needs to enumerate substitutions after misses. */
+ * Only the inspector and the block recheck enumerate substitutions after misses. */
 function ordinaryChain(
   hand: Hand,
   seen: Uint8Array,
@@ -241,8 +241,8 @@ export function ordinaryRouteOutlook(hand: Hand, seen: Uint8Array, draws: number
   return advanceOnly(ordinaryChain(hand, seen, draws, false))
 }
 
-/** On-demand teaching comparison. All three estimates refer to the same
- * physical discard. Never add probabilities or price either teaching metric. */
+/** Three overlapping estimates for the same discard. The inspector shows
+ * them separately. Only the block recheck reprices both sides with exchanges. */
 export function ordinaryProjection(hand: Hand, seen: Uint8Array, draws: number, target?: number) {
   const chain = ordinaryChain(hand, seen, draws, true, target)
   return {

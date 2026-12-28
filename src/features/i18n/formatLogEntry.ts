@@ -439,14 +439,37 @@ export function formatStatsLines(
             tile: tileCode(action.tile),
           }),
         )
-        if (comparison)
+        if (comparison?.block) {
+          const block = comparison.block
+          const pct = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 })
+          facts.push(
+            t('log.stats.policyBlock', {
+              from: tileCode(block.from),
+              tile: tileCode(action.tile),
+            }),
+            t('log.stats.policyBlockProgress', {
+              target: block.target,
+              before: pct.format(block.before),
+              after: pct.format(block.after),
+              overallBefore: pct.format(block.overallBefore),
+              overallAfter: pct.format(block.overallAfter),
+            }),
+            t('log.stats.policyBlockValue', {
+              before: value(block.exchangeBefore),
+              after: value(block.exchangeAfter),
+              push: value(comparison.push),
+              fold: value(comparison.fold),
+            }),
+          )
+        } else if (comparison) {
           facts.push(
             t('log.stats.policyPushVsFold', {
               push: value(comparison.push),
               fold: value(comparison.fold),
             }),
           )
-        if (comparison?.pushRoute === 'ordinary') facts.push(t('log.stats.policyOrdinaryRoute'))
+          if (comparison.pushRoute === 'ordinary') facts.push(t('log.stats.policyOrdinaryRoute'))
+        }
         if (comparison?.riichiOpportunity !== undefined)
           facts.push(
             t('log.stats.riichiOpportunity', { value: value(comparison.riichiOpportunity) }),

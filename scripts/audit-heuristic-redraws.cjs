@@ -105,9 +105,12 @@ if (process.argv[4] === '--controls') {
         if (!alt) continue
         alternatives++
         assert(!sanma && alt.withExchanges && alt.twoDrawProgress.value !== null)
-        delete alt.withExchanges
-        delete alt.targetShanten
-        delete alt.twoDrawProgress
+        // Compare the full contract when both checkouts support exchanges.
+        if (!engines[0].ordinaryProjection) {
+          delete alt.withExchanges
+          delete alt.targetShanten
+          delete alt.twoDrawProgress
+        }
       }
       assert.deepEqual(results[1], results[0])
     }

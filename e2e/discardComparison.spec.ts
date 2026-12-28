@@ -334,6 +334,23 @@ test('linked South hand orders every candidate by points push EV, or raw efficie
   await closeLog(page)
   await page.getByRole('button', { name: 'Pass', exact: true }).click()
   await choice(page, '3z').click()
+  const log = await openLog(page)
+  const recommendation = log.getByText(/Heuristic reference.*push: discard/).first()
+  await expect(recommendation).toBeVisible({ timeout: 45_000 })
+  await expect(recommendation.locator('use[href="#tile-3z"]')).toHaveCount(1)
+  await recommendation
+    .locator('xpath=ancestor::li')
+    .getByRole('button', { name: 'Show details', exact: true })
+    .click()
+  await expect(recommendation.locator('use[href="#tile-4m"]')).toHaveCount(1)
+  await expect(recommendation).toContainText('keeps the same seven-pairs ukeire')
+  await expect(recommendation).toContainText(
+    'ordinary 3-shanten or better rises from 30.42% to 73.87%',
+  )
+  await expect(recommendation).toContainText('With exchanges the push scores are +0.64 → +0.68')
+  await expect(recommendation).toContainText(
+    'The Push EV table keeps the original points estimates.',
+  )
   const dialog = await openComparison(page)
   const sort = dialog.getByRole('combobox', { name: 'Sort by' })
   await expect(sort).toHaveValue('push', { timeout: 45_000 })
@@ -359,6 +376,7 @@ test('linked South hand orders every candidate by points push EV, or raw efficie
     .poll(async () => (await data()).filter((r) => r.push !== null).length, { timeout: 45_000 })
     .toBe(11)
   const original = await data()
+  expect(original[0].code).toBe('Inspect 4m')
   expect(original).toHaveLength(11)
   const scores = original.map((r) => r.push!)
   expect(new Set(scores).size).toBeGreaterThan(2)

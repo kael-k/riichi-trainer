@@ -60,7 +60,7 @@ export interface OffensiveEvidence {
     /** All cuts use the same goal, one ordinary step below the pre-discard hand. */
     targetShanten: number
     twoDrawProgress: EvidenceNumber
-    /** Separate teaching scenario. The policy still collapses non-advancing draws. */
+    /** Also used to recheck specific tied pushes. Raw per-cut scores remain advance-only. */
     withExchanges: { tenpaiByHorizon: EvidenceNumber; selfDrawWinByHorizon: EvidenceNumber }
     tenpaiByHorizon: EvidenceNumber
     selfDrawWinByHorizon: EvidenceNumber
