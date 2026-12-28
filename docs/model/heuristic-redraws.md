@@ -56,7 +56,8 @@ In the linked South Match regression from #89, cutting West and cutting North ea
 Making two more West copies visible favors cutting West in the controlled test.
 The 17-draw projected solo win changes from 8.09% to 11.74% for West and 8.42% to 11.05%
 for 4m. Tenpai with exchanges still narrowly favors cutting 4m (55.11% versus 55.01%).
-The playing recommendation stays 4m. This example cannot establish a preferred wind order.
+The original recommendation was 4m. The [live block recheck](./heuristic-blocks.md) now
+selects West. This example cannot establish a preferred wind order.
 
 ## Independent checks
 
@@ -85,7 +86,7 @@ Intervals resample 64 paired boards 20,000 times with seed 33912191. These inclu
 even unchanged choices. There is Monte Carlo error in each reference rate. The exchange rule
 resembles the reference policy by design, so this checks fidelity to that policy only.
 
-## Why the bot still ignores exchanges
+## Why the general policy change was rejected
 
 An isolated experiment fed the exchange estimate into the existing points and placement
 calculations, keeping all weights fixed. Points choices changed on 10 boards, yielding
@@ -128,7 +129,7 @@ Timing excludes module load, worker startup, transport and rendering.
 
 ## Reproduce
 
-Run from the change checkout with Node 26 and `npm ci`. Use fresh scratch paths. Only
+Run this historical comparison from commit `b84bcfb` with Node 26 and `npm ci`. Use fresh scratch paths. Only
 the copied source in the scratch directory enables the rejected playing experiment.
 
 ```sh

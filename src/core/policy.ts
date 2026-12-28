@@ -30,7 +30,7 @@ export type SeatAlgorithm = 'efficiency' | 'defense' | 'tsumogiri' | 'manual' | 
  */
 
 /** Winds that are worth a yaku to this player: the round wind, their seat wind, and dragons. */
-function isValuableHonor(id: TileId, round: TileId, seat: TileId): boolean {
+export function isValuableHonor(id: TileId, round: TileId, seat: TileId): boolean {
   return isDragon(id) || id === round || id === seat
 }
 

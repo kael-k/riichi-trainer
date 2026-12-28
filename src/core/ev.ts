@@ -2,7 +2,13 @@ import { hououDeclarationEdge } from './hououRiichi'
 import type { Meld } from './agari'
 import { akaLostOnDiscard, knownAka, unseenFiveMask } from './aka'
 import type { SeatView, WinCandidate } from './algorithm'
-import { competingClosedRoutes, ordinaryCandidates, ordinaryRouteOutlook } from './closedRoutes'
+import { blockAlternatives } from './blockAlternatives'
+import {
+  competingClosedRoutes,
+  ordinaryCandidates,
+  ordinaryRouteOutlook,
+  ordinaryProjection,
+} from './closedRoutes'
 import { combineThreats, dealInRisk, type DealInRisk } from './dealIn'
 import { evaluateDiscards } from './efficiency'
 import { tileCount } from './hand'
@@ -25,6 +31,7 @@ import {
   availableCalls,
   hasLiveTileForMeld,
   isFuriten,
+  isValuableHonor,
   kuikaeDiscards,
   shantenAfterCall,
   waits,
@@ -347,6 +354,54 @@ function pricedDiscards(view: SeatView, opts: EvOptions, plannedCuts?: HououCuts
       : [...board.dora, ...candidates.filter((tile) => akaLostOnDiscard(view.hand, aka, tile))]
   priced.sort(byValue(tieDora))
   return priced
+}
+
+/** Only a live, quiet push gets this second opinion. Keep the advance-only
+ * ranking and exhaustive points what-if on their original, uniform basis.
+ * Compare BOTH sides with the same exchange model and the seat's objective.
+ * Never sum this projection with the original or apply it to a pass or call. */
+export function reconsiderBlock(view: SeatView, opts: EvOptions, ranked: readonly DiscardEv[]) {
+  if (opts.model?.name !== 'houou') return
+  const conflict = blockAlternatives(view, ranked)
+  if (!conflict) return
+  const model = opts.model
+  const { board, threats, risks, combined } = context(view, model)
+  if (threats.length || board.drawsLeft < 2) return
+  const value = valuer(view, model, opts.objective ?? 'points')
+  const cost = model.giveUpCost(threats, board)
+  const reprice = (tile: TileId, hand: SeatView['hand']) => {
+    const { outlook } = ordinaryProjection(hand, view.seen, board.drawsLeft)
+    const terms = evTerms(tile, view, model, value, board, threats, risks, combined, outlook, cost)
+    return terms.reduce((sum, t) => sum + t.points, 0)
+  }
+  const from = ranked[0].tile
+  const prior = reprice(from, conflict.before)
+  // Among equally priced exchanges keep a live yakuhai opportunity before
+  // the deterministic kind tie-break. A singleton needs two more copies.
+  const yakuhai = (id: TileId) =>
+    Number(view.seen[id] <= 2 && isValuableHonor(id, view.prevalentWind, view.seatWind))
+  const best = conflict.alternatives
+    .map((a) => ({ ...a, exchange: reprice(a.row.tile, a.hand) }))
+    .sort(
+      (a, b) =>
+        b.exchange - a.exchange ||
+        yakuhai(a.row.tile) - yakuhai(b.row.tile) ||
+        a.row.tile - b.row.tile,
+    )[0]
+  if (best.exchange <= prior) return
+  return {
+    row: best.row,
+    evidence: {
+      from,
+      target: conflict.target,
+      before: conflict.ordinary,
+      after: best.ordinary,
+      overallBefore: conflict.overall,
+      overallAfter: best.overall,
+      exchangeBefore: prior,
+      exchangeAfter: best.exchange,
+    },
+  }
 }
 
 /** Snapshot at the same seam as finishTurn: visible copy counts do not change when a

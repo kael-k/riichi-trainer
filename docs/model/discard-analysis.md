@@ -46,7 +46,9 @@ advance-only projections. The [ordinary-hand comparison](./heuristic-redraws.md)
 best intervening cut and `withExchanges` for a separate approximate continuation over the same
 own-draw horizon. The latter can spend a draw to widen acceptance at unchanged shanten.
 These are public solo shape estimates. None supplies a payment, enters a grade, or alters
-the immediate-discard calculation.
+the immediate-discard calculation. In a narrow [live block comparison](./heuristic-blocks.md),
+the Heuristic can reprice two or more tied shapes with exchanges. The turn log reports that
+comparison separately from the exhaustive points table.
 
 ### Immediate discard competing event
 

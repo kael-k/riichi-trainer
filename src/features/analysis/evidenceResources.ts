@@ -30,7 +30,7 @@ const en = {
   exchangeTenpai: 'Tenpai with exchanges',
   exchangeWin: 'Solo win with exchanges',
   ordinaryNote:
-    'Both estimates cover {{draws}} own draws. The bot’s ordinary route keeps only draws that lower ordinary shanten. The teaching estimate allows one exchange per shanten level to increase the number of improving copies. Each exchange costs one draw. The routes overlap, so do not add these probabilities.',
+    'Both estimates cover {{draws}} own draws. The first keeps only draws that lower ordinary shanten. The second allows one exchange per level to widen acceptance. Each exchange costs one draw. The bot may use this check when seven-pairs cuts tie but leave different ordinary shanten. The routes overlap, so do not add these probabilities.',
   locked: 'Scoring projection unavailable under locked riichi',
   scenario: 'Initial-discard sensitivity',
   survivesWin: 'Survives this discard & self-draw wins',
@@ -139,7 +139,7 @@ const it: EvidenceStrings = {
   exchangeTenpai: 'Tenpai con cambi',
   exchangeWin: 'Tsumo con cambi',
   ordinaryNote:
-    'Entrambe le stime coprono {{draws}} pescate proprie. Per la mano normale il bot conserva solo le pescate che riducono lo shanten. La stima didattica consente un cambio per livello di shanten per aumentare le copie utili. Ogni cambio costa una pescata. I percorsi si sovrappongono, quindi non sommare le probabilità.',
+    'Entrambe le stime coprono {{draws}} pescate proprie. La prima conserva solo le pescate che riducono lo shanten della mano normale. La seconda consente un cambio per livello di shanten per aumentare le copie utili. Ogni cambio costa una pescata. Il bot può usare questo confronto se due scarti equivalenti per le sette coppie lasciano uno shanten diverso per la mano normale. I percorsi si sovrappongono, quindi non sommare le probabilità.',
   locked: 'Stima dei punti non disponibile con riichi già dichiarato',
   scenario: 'Sensibilità allo scarto iniziale',
   survivesWin: 'Scarto senza ron e vittoria per tsumo',
@@ -249,7 +249,7 @@ const ja: EvidenceStrings = {
   exchangeTenpai: '手替わり込みの聴牌率',
   exchangeWin: '手替わり込みのツモ和了率',
   ordinaryNote:
-    'どちらも自分のツモ{{draws}}回以内の推定です。ボットは一般形の向聴数が下がる牌だけを残します。学習用の推定では、各向聴数で受け入れを広げる手替わりを1回まで認め、そのたびにツモを1回使います。経路が重なるため、確率は足さないでください。',
+    'どちらも自分のツモ{{draws}}回以内の推定です。上段は一般形の向聴数が下がる牌だけを残します。下段は各向聴数で受け入れを広げる手替わりを1回まで認め、そのたびにツモを1回使います。七対子で同等の打牌でも一般形の向聴数が異なる場合、ボットも手替わりを考慮することがあります。経路が重なるため、確率は足さないでください。',
   locked: '立直後の打点推定は利用不可',
   scenario: '初回打牌の感度分析',
   survivesWin: '放銃せず自摸和了',
@@ -355,7 +355,7 @@ const zh: EvidenceStrings = {
   exchangeTenpai: '考虑改良的听牌率',
   exchangeWin: '考虑改良的自摸和牌率',
   ordinaryNote:
-    '两项估计均计算自己摸牌 {{draws}} 次以内的结果。电脑在普通形路线中只保留降低向听数的牌。教学估计在每个向听阶段允许一次扩大进张的改良，每次改良消耗一次摸牌机会。路线有重叠，请勿将概率相加。',
+    '两项估计均计算自己摸牌 {{draws}} 次以内的结果。第一项只保留降低普通形向听数的牌。第二项在每个向听阶段允许一次扩大进张的改良，每次改良消耗一次摸牌机会。若两种弃牌对七对子同样有利、普通形向听数却不同，电脑也可能考虑改良。路线有重叠，请勿将概率相加。',
   locked: '立直锁定后无法估计得分',
   scenario: '首次弃牌敏感性',
   survivesWin: '本次未放铳且自摸和牌',
