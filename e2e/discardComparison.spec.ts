@@ -2,11 +2,11 @@ import { expect, test, type Page } from '@playwright/test'
 import { dealtIndices, fullWallSize, wallWithPinned } from '../src/core/wall'
 import { parseTenhou, serializeTenhouOrdered } from '../src/core/tiles'
 
-function fixtureWall(hand: string, seats: number, sanma: boolean, aka: boolean) {
+function fixtureWall(hand: string, seats: number, sanma: boolean, aka: boolean, indicator = '8s') {
   const tiles = parseTenhou(hand)
   const pinned = new Map(dealtIndices(0, seats).map((slot, i) => [slot, tiles[i]]))
   pinned.set(seats * 13, tiles[13])
-  pinned.set(fullWallSize(sanma) - 6, parseTenhou('8s')[0])
+  pinned.set(fullWallSize(sanma) - 6, parseTenhou(indicator)[0])
   return serializeTenhouOrdered(wallWithPinned(pinned, sanma, aka, 'comparison-ui'))
 }
 
@@ -265,6 +265,24 @@ test('recorded match offers comparisons of played discards, not the next questio
     timeout: 45_000,
   })
   expect(await comparison.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+})
+
+test('Match recommends a narrower wait outside the three widest tenpai cuts', async ({ page }) => {
+  test.setTimeout(90_000)
+  await init(page)
+  const wall = fixtureWall('112334445566p99s', 4, false, false, '6p')
+  await page.goto('/match?wall=' + wall + '&aka=0&sanma=0&seat=E')
+  await closeLog(page)
+  const firstCut = choice(page, '1p')
+  await expect(firstCut).toBeEnabled()
+  await firstCut.press('Enter')
+  await expect(page.getByRole('button', { name: 'Undo last action' })).toBeEnabled()
+  const log = await openLog(page)
+  // Check the live placement policy in the worker. The exhaustive points
+  // comparison already had 4p before the policy could consider it.
+  const recommendation = log.getByText(/Heuristic reference.*push: discard/).first()
+  await expect(recommendation).toBeVisible({ timeout: 45_000 })
+  await expect(recommendation.locator('use[href="#tile-4p"]')).toHaveCount(1)
 })
 
 test('linked deep closed hand prices the competing ordinary route and explains it separately', async ({

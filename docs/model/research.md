@@ -7,6 +7,9 @@ second model a learner can select today.
 
 ## Changes to the playing Heuristic
 
+- [Scoring every tenpai discard](./heuristic-ready-cuts.md) explains when a narrow wait is the only
+  one with a yaku, with independent draw checks and paired matches in both variants.
+
 - [Competing ordinary and seven-pairs routes](./heuristic-closed-routes.md): a separate deep ordinary-hand continuation and the held-out draw experiments.
 
 - [Closed ready hands waiting on a five](./heuristic-ready-five.md): splitting unseen red and plain
