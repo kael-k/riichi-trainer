@@ -285,30 +285,37 @@ test('Match recommends a narrower wait outside the three widest tenpai cuts', as
   await expect(recommendation.locator('use[href="#tile-4p"]')).toHaveCount(1)
 })
 
-test('Match explains the riichi dragon tie with unseen ura indicators', async ({ page }) => {
-  test.setTimeout(90_000)
-  await init(page)
-  const wall = fixtureWall('123456p234789s56z', 4, false, false, '8p')
-  await page.goto('/match?wall=' + wall + '&aka=0&sanma=0&seat=E')
-  await closeLog(page)
-  // Take a non-tenpai cut to review the recommendation without a declaration prompt.
-  await choice(page, '1p').press('Enter')
-  await expect(page.getByRole('button', { name: 'Undo last action' })).toBeEnabled()
-  const log = await openLog(page)
-  const recommendation = log.getByText(/Heuristic reference.*push: discard/).first()
-  await expect(recommendation).toBeVisible({ timeout: 45_000 })
-  await expect(recommendation.locator('use[href="#tile-6z"]')).toHaveCount(1)
-  await recommendation
-    .locator('xpath=ancestor::li')
-    .getByRole('button', { name: 'Show details', exact: true })
-    .click()
-  // Four Red indicators can make White ura dora. Only three Whites can indicate Green.
-  await expect(recommendation.locator('use[href="#tile-7z"]')).toHaveCount(1)
-  await expect(recommendation.locator('use[href="#tile-5z"]')).toHaveCount(2)
-  await expect(recommendation).toContainText('If you win after riichi, 4 unseen copies')
-  await expect(recommendation).toContainText('two ura dora, versus 3')
-  await expect(recommendation).toContainText('breaks the tie without changing the push scores')
-})
+for (const [family, pair, cut, indicator, kept] of [
+  ['dragon', '56z', '6z', '7z', '5z'],
+  ['wind', '23z', '3z', '1z', '2z'],
+]) {
+  test(`Match explains the riichi ${family} tie with unseen ura indicators`, async ({ page }) => {
+    test.setTimeout(90_000)
+    await init(page)
+    const wall = fixtureWall('123456p234789s' + pair, 4, false, false, '8p')
+    await page.goto('/match?wall=' + wall + '&aka=0&sanma=0&seat=E')
+    await closeLog(page)
+    // Take a non-tenpai cut to review the recommendation without a declaration prompt.
+    await choice(page, '1p').press('Enter')
+    await expect(page.getByRole('button', { name: 'Undo last action' })).toBeEnabled()
+    const log = await openLog(page)
+    const recommendation = log.getByText(/Heuristic reference.*push: discard/).first()
+    await expect(recommendation).toBeVisible({ timeout: 45_000 })
+    await expect(recommendation.locator(`use[href="#tile-${cut}"]`)).toHaveCount(1)
+    await recommendation
+      .locator('xpath=ancestor::li')
+      .getByRole('button', { name: 'Show details', exact: true })
+      .click()
+    // The kept singleton is also the indicator for the other wait.
+    await expect(recommendation.locator(`use[href="#tile-${indicator}"]`)).toHaveCount(1)
+    await expect(recommendation.locator(`use[href="#tile-${kept}"]`)).toHaveCount(2)
+    await expect(recommendation).toContainText('If you win after riichi, 4 unseen copies')
+    await expect(recommendation).toContainText('two ura dora, versus 3')
+    await expect(recommendation).toContainText('breaks the tie without changing the push scores')
+    if (family === 'wind')
+      await expect(recommendation).toContainText('brings your next draw sooner')
+  })
+}
 
 test('linked deep closed hand prices the competing ordinary route and explains it separately', async ({
   page,

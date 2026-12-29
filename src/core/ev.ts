@@ -1,4 +1,4 @@
-import { dragonTankiTie, hououDeclarationEdge } from './hououRiichi'
+import { honorTankiTie, hououDeclarationEdge } from './hououRiichi'
 import type { Meld } from './agari'
 import { akaLostOnDiscard, knownAka, unseenFiveMask } from './aka'
 import type { SeatView, WinCandidate } from './algorithm'
@@ -159,7 +159,7 @@ export interface DiscardEv {
   outlook?: Outlook
   terms: EvTerm[]
   /** Conditional ura comparison only. No term or score is changed. */
-  dragonTie?: NonNullable<ReturnType<typeof dragonTankiTie>>
+  honorTie?: NonNullable<ReturnType<typeof honorTankiTie>>
 }
 
 /** What a seat is playing for. `'points'` maximises the score; `'placement'` maximises the Tenhou
@@ -370,13 +370,13 @@ function pricedDiscards(view: SeatView, opts: EvOptions, plannedCuts?: HououCuts
     a.terms.some((t) => t.kind === 'riichiOpportunity' && t.points > 0) &&
     b.terms.some((t) => t.kind === 'riichiOpportunity' && t.points > 0)
   ) {
-    const tie = dragonTankiTie(view, board, value, a.tile, b.tile)
+    const tie = honorTankiTie(view, board, value, a.tile, b.tile)
     if (tie) {
       if (tie.kept === a.tile) {
         priced[0] = b
         priced[1] = a
       }
-      priced[0].dragonTie = tie
+      priced[0].honorTie = tie
     }
   }
   return priced

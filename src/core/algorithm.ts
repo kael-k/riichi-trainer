@@ -302,7 +302,7 @@ export type EvTurnDecision = {
     push: number | null
     fold: number
     riichiOpportunity?: number
-    dragonTie?: DiscardEv['dragonTie']
+    honorTie?: DiscardEv['honorTie']
     /** Continuation selected for the best shortlisted push, even if folding wins. */
     pushRoute?: 'ordinary'
     /** A two-draw dominance check and a second, exchange-aware valuation
@@ -344,7 +344,7 @@ export function evTurnDecision(view: SeatView, opts = evOptions(view)): EvTurnDe
       push: push?.ev ?? null,
       fold: fold.ev,
       ...(block && { block: block.evidence }),
-      ...(pushing && push.dragonTie && { dragonTie: push.dragonTie }),
+      ...(pushing && push.honorTie && { honorTie: push.honorTie }),
       ...(push?.outlook?.route === 'ordinary' && { pushRoute: 'ordinary' as const }),
       ...(riichiOpportunity !== undefined && { riichiOpportunity }),
     },

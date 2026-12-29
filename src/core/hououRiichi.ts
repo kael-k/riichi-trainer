@@ -3,10 +3,10 @@ import type { SeatView } from './algorithm'
 import type { DealInRisk } from './dealIn'
 import type { BoardCost } from './evModel'
 import { HOUOU_HAND_SCORE } from './hououPrior'
-import { waits } from './policy'
+import { isFuriten, isValuableHonor, waits } from './policy'
 import { SANMA_RON_PER_OPPONENT } from './sanmaPrior'
 import { scoreHand } from './score'
-import { doraFromIndicator, isDragon, type ParsedTile, type TileId } from './tiles'
+import { doraFromIndicator, HONOR, isDragon, isWind, type ParsedTile, type TileId } from './tiles'
 
 const STICK = 1000
 
@@ -61,47 +61,83 @@ function declarationScorer(view: SeatView, board: BoardCost) {
     })
 }
 
-/** Both top cuts must already tie and earn a positive immediate declaration
- * term. With just two singleton dragons and no other known dragon, the only
- * possible wait after either cut is the other dragon (including chiitoitsu).
- * Its predecessor is two steps forward in the three-dragon indicator cycle.
- * The original cut stays known, and the winning copy is never its own indicator. */
-export function dragonTankiTie(
+/** The caller has already established two equally priced immediate riichi
+ * discards. A lone honor cannot complete a sequence. With no other member
+ * of this honor family in the hand, kokushi is also impossible. */
+export function honorTankiTie(
   view: SeatView,
   board: BoardCost,
   value: (points: number) => number,
   a: TileId,
   b: TileId,
 ) {
+  const winds = isWind(a) && isWind(b)
   if (
-    !isDragon(a) ||
-    !isDragon(b) ||
+    (!winds && !(isDragon(a) && isDragon(b))) ||
     view.doraIndicators.length !== 1 ||
     view.hand.counts[a] !== 1 ||
     view.hand.counts[b] !== 1 ||
-    view.seen[a] !== 1 ||
-    view.seen[b] !== 1 ||
+    view.seen[a] !== view.seen[b] ||
+    !board.unseen[a] ||
     view.players.some((p) => p.riichi || p.melds.length)
   )
     return
-  const predecessor = (id: TileId) => doraFromIndicator(doraFromIndicator(id))
-  const kept = predecessor(a) === b ? b : a
+
+  if (winds) {
+    const dora = doraFromIndicator(view.doraIndicators[0].id, view.sanma)
+    const guest = (id: TileId) =>
+      id !== dora &&
+      !isValuableHonor(id, view.prevalentWind, view.seatWind) &&
+      !(view.sanma && id === HONOR + 3)
+    // A third wind group or a kita would also earn ura from a wind
+    // indicator. Removing a winning copy could change that group's payout.
+    if (
+      !guest(a) ||
+      !guest(b) ||
+      view.nuki ||
+      view.concealed.some((t) => isWind(t.id) && t.id !== a && t.id !== b) ||
+      view.river.some((t) => t.id === a || t.id === b) ||
+      isFuriten([a, b], view.seat, view.discardHistory ?? [])
+    )
+      return
+  } else if (
+    view.seen[a] !== 1 ||
+    view.seen.some((n, id) => n > 0 && isDragon(id) && id !== a && id !== b)
+  )
+    return
+
+  // Both originals remain known. The extra winning tile is never its own
+  // predecessor. Only the retained pair can earn ura from these indicators.
+  const predecessor = (id: TileId) => {
+    const twice = doraFromIndicator(doraFromIndicator(id))
+    return winds ? doraFromIndicator(twice) : twice
+  }
+  const left = board.unseen[predecessor(a)]
+  const right = board.unseen[predecessor(b)]
+  if (left === right) return
+  const kept = left > right ? a : b
   const cut = kept === a ? b : a
   const indicator = predecessor(kept)
-  if (view.seen[indicator] !== 0) return
   const otherIndicator = predecessor(cut)
   const copies = board.unseen[indicator],
     otherCopies = board.unseen[otherIndicator]
-  if (copies <= otherCopies) return
 
-  // All non-dragon indicator contributions coincide on mirrored wins.
-  // Check the two differing outcomes with the actual scorer, including
-  // green-only yakuman, limits and the seat's utility. Do not add to EV.
+  // Conditional on the owner calling their own wind in either branch,
+  // the seat farther along draw order leaves fewer intervening draws.
+  // Veto a conflict. Never infer a call probability or buy tempo with EV.
+  const comparePon = winds && board.unseen[a] >= 2
+  if (comparePon) {
+    const n = view.players.length
+    const offset = (wind: TileId) => (wind - view.seatWind + n) % n
+    if (offset(cut) < offset(kept)) return
+  }
+
+  // Score both conditional wins. Limits can erase the gain.
   const score = declarationScorer(view, board)
   const first = firstTurn(view)
   const pot = STICK * view.match.riichiSticks
   const complete = (tile: TileId) => [
-    ...view.concealed.filter((t) => t.id === tile || !isDragon(t.id)),
+    ...view.concealed.filter((t) => t.id !== (tile === a ? b : a)),
     { id: tile, red: false },
   ]
   let improves = false
@@ -122,7 +158,15 @@ export function dragonTankiTie(
     if (gain < 0) return
     if (gain > 0) improves = true
   }
-  if (improves) return { kept, indicator, otherIndicator, copies, otherCopies }
+  if (improves)
+    return {
+      kept,
+      indicator,
+      otherIndicator,
+      copies,
+      otherCopies,
+      ...(comparePon && { earlierReturn: true }),
+    }
 }
 
 /** Houou-only decision at the declaration seam, after a closed hand reaches tenpai. Compare

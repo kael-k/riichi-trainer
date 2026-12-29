@@ -115,11 +115,13 @@ In this hand the Heuristic now recommends **West**. Equally visible North has th
 The original points table still ranks 4m first. Expand the Match recommendation for the
 [two checks that change the decision](./heuristic-blocks.md) and the scores with exchanges.
 
-## Why do tied dragons give different recommendations?
+## Why do tied honor waits give different recommendations?
 
-When two unexposed singleton dragons offer equally priced immediate riichi waits,
-the Heuristic may prefer the pair with more possible ura indicators. Expand the
-Match log for the counts. See [dragon payouts and wind timing](./heuristic-honors.md).
+When two dragons or two guest winds offer equally priced immediate riichi
+waits, the Heuristic may prefer the pair with more possible ura indicators.
+If an opponent could pon a wind, that choice also has to return the turn
+sooner assuming each owner would call their own wind. Expand the Match log
+for the counts. See [honor payouts and wind timing](./heuristic-honors.md).
 
 ## How reliable are these numbers?
 

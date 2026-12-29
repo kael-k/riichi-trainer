@@ -470,10 +470,10 @@ export function formatStatsLines(
           )
           if (comparison.pushRoute === 'ordinary') facts.push(t('log.stats.policyOrdinaryRoute'))
         }
-        if (comparison?.dragonTie) {
-          const tie = comparison.dragonTie
+        if (comparison?.honorTie) {
+          const tie = comparison.honorTie
           facts.push(
-            t('log.stats.policyDragonTie', {
+            t('log.stats.policyHonorTie', {
               kept: tileCode(tie.kept),
               indicator: tileCode(tie.indicator),
               copies: tie.copies,
@@ -481,6 +481,7 @@ export function formatStatsLines(
               otherCopies: tie.otherCopies,
             }),
           )
+          if (tie.earlierReturn) facts.push(t('log.stats.policyWindReturn'))
         }
         if (comparison?.riichiOpportunity !== undefined)
           facts.push(

@@ -123,9 +123,9 @@ for (const sanma of [false, true]) {
       const [before, after] = decisions
       assert.equal(after.comparison.push, before.comparison.push)
       assert.equal(after.comparison.fold, before.comparison.fold)
-      if (after.comparison.dragonTie) reviewed++
+      if (after.comparison.honorTie) reviewed++
       if (before.action.tile === after.action.tile) continue
-      assert(after.comparison.dragonTie)
+      assert(after.comparison.honorTie)
       const difference = [false, true].map(
         (tsumo) => oracle(v, after.action.tile, tsumo) - oracle(v, before.action.tile, tsumo),
       )
