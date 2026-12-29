@@ -470,6 +470,18 @@ export function formatStatsLines(
           )
           if (comparison.pushRoute === 'ordinary') facts.push(t('log.stats.policyOrdinaryRoute'))
         }
+        if (comparison?.dragonTie) {
+          const tie = comparison.dragonTie
+          facts.push(
+            t('log.stats.policyDragonTie', {
+              kept: tileCode(tie.kept),
+              indicator: tileCode(tie.indicator),
+              copies: tie.copies,
+              otherIndicator: tileCode(tie.otherIndicator),
+              otherCopies: tie.otherCopies,
+            }),
+          )
+        }
         if (comparison?.riichiOpportunity !== undefined)
           facts.push(
             t('log.stats.riichiOpportunity', { value: value(comparison.riichiOpportunity) }),

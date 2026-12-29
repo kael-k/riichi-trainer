@@ -115,6 +115,12 @@ In this hand the Heuristic now recommends **West**. Equally visible North has th
 The original points table still ranks 4m first. Expand the Match recommendation for the
 [two checks that change the decision](./heuristic-blocks.md) and the scores with exchanges.
 
+## Why do tied dragons give different recommendations?
+
+When two unexposed singleton dragons offer equally priced immediate riichi waits,
+the Heuristic may prefer the pair with more possible ura indicators. Expand the
+Match log for the counts. See [dragon payouts and wind timing](./heuristic-honors.md).
+
 ## How reliable are these numbers?
 
 A genbutsu rules out ron from the relevant opponent. Suji or a wall can eliminate a particular

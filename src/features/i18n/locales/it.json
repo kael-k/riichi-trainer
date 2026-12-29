@@ -708,6 +708,7 @@
       "policyBlock": "Contando solo le pescate che riducono lo shanten si preferiva {{from}}. Scartare {{tile}} mantiene lo stesso ukeire per le sette coppie e lascia la mano normale uno shanten più vicina al tenpai.",
       "policyBlockProgress": "Considerando tutte le coppie di pescate proprie tra le tessere non viste, la probabilità di raggiungere {{target}} shanten o meno con la mano normale sale da {{before}} a {{after}}. Quella di ridurre lo shanten complessivo sale da {{overallBefore}} a {{overallAfter}}.",
       "policyBlockValue": "Con i cambi il confronto diventa {{before}} → {{after}}. Il valore iniziale della spinta consigliata era {{push}} contro {{fold}} per la difesa. La tabella EV in spinta conserva le stime iniziali in punti.",
+      "policyDragonTie": "Se vinci dopo il riichi, le {{copies}} copie non viste di {{indicator}} possono far valere la coppia di {{kept}} due ura dora, contro le {{otherCopies}} copie di {{otherIndicator}} per l’altra attesa. Questo criterio risolve la parità senza modificare i valori di attacco.",
       "policyPushVsFold": "miglior attacco tra i candidati {{push}} contro difesa {{fold}}",
       "policyKan": "kan di {{tile}} prima di scartare",
       "policyKita": "estrai Nord prima di scartare",

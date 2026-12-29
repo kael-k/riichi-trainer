@@ -6,6 +6,7 @@ import { HOUOU_HAND_SCORE } from './hououPrior'
 import { waits } from './policy'
 import { SANMA_RON_PER_OPPONENT } from './sanmaPrior'
 import { scoreHand } from './score'
+import { doraFromIndicator, isDragon, type ParsedTile, type TileId } from './tiles'
 
 const STICK = 1000
 
@@ -18,6 +19,110 @@ function ronPerOpponent(dealer: boolean, sanma: boolean): number {
   const cohort = dealer ? HOUOU_HAND_SCORE.dealer : HOUOU_HAND_SCORE.nonDealer
   const total = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0)
   return total(cohort.ronSamples) / total(cohort.tsumoSamples) / 3
+}
+
+function firstTurn(view: SeatView) {
+  return (
+    view.turn === 1 && !view.river.length && view.players.every((p) => !p.melds.length && !p.nuki)
+  )
+}
+
+function declarationScorer(view: SeatView, board: BoardCost) {
+  const melds = [...view.melds]
+  const indicators = view.doraIndicators.map((t) => t.id)
+  return (
+    concealed: ParsedTile[],
+    tile: TileId,
+    tsumo: boolean,
+    declare: boolean,
+    double: boolean,
+    uraIndicators: TileId[] = [],
+  ) =>
+    scoreHand({
+      concealed,
+      melds,
+      doraIndicators: indicators,
+      uraIndicators,
+      kita: view.nuki,
+      rules: board.rules,
+      ctx: {
+        round: view.prevalentWind,
+        seat: view.seatWind,
+        winTile: tile,
+        tsumo,
+        riichi: declare && !double,
+        doubleRiichi: declare && double,
+        ippatsu: false,
+        rinshan: false,
+        chankan: false,
+        haitei: false,
+        houtei: false,
+      },
+    })
+}
+
+/** Both top cuts must already tie and earn a positive immediate declaration
+ * term. With just two singleton dragons and no other known dragon, the only
+ * possible wait after either cut is the other dragon (including chiitoitsu).
+ * Its predecessor is two steps forward in the three-dragon indicator cycle.
+ * The original cut stays known, and the winning copy is never its own indicator. */
+export function dragonTankiTie(
+  view: SeatView,
+  board: BoardCost,
+  value: (points: number) => number,
+  a: TileId,
+  b: TileId,
+) {
+  if (
+    !isDragon(a) ||
+    !isDragon(b) ||
+    view.doraIndicators.length !== 1 ||
+    view.hand.counts[a] !== 1 ||
+    view.hand.counts[b] !== 1 ||
+    view.seen[a] !== 1 ||
+    view.seen[b] !== 1 ||
+    view.players.some((p) => p.riichi || p.melds.length)
+  )
+    return
+  const predecessor = (id: TileId) => doraFromIndicator(doraFromIndicator(id))
+  const kept = predecessor(a) === b ? b : a
+  const cut = kept === a ? b : a
+  const indicator = predecessor(kept)
+  if (view.seen[indicator] !== 0) return
+  const otherIndicator = predecessor(cut)
+  const copies = board.unseen[indicator],
+    otherCopies = board.unseen[otherIndicator]
+  if (copies <= otherCopies) return
+
+  // All non-dragon indicator contributions coincide on mirrored wins.
+  // Check the two differing outcomes with the actual scorer, including
+  // green-only yakuman, limits and the seat's utility. Do not add to EV.
+  const score = declarationScorer(view, board)
+  const first = firstTurn(view)
+  const pot = STICK * view.match.riichiSticks
+  const complete = (tile: TileId) => [
+    ...view.concealed.filter((t) => t.id === tile || !isDragon(t.id)),
+    { id: tile, red: false },
+  ]
+  let improves = false
+  for (const tsumo of [false, true]) {
+    const payment = (tile: TileId, hit: boolean) =>
+      score(complete(tile), tile, tsumo, true, first, hit ? [predecessor(tile)] : [])?.payments
+        .total
+    const base = payment(kept, false),
+      hit = payment(kept, true)
+    if (
+      base === undefined ||
+      hit === undefined ||
+      payment(cut, false) !== base ||
+      payment(cut, true) !== hit
+    )
+      return
+    const gain = value(hit + pot) - value(base + pot)
+    if (gain < 0) return
+    if (gain > 0) improves = true
+  }
+  if (improves) return { kept, indicator, otherIndicator, copies, otherCopies }
 }
 
 /** Houou-only decision at the declaration seam, after a closed hand reaches tenpai. Compare
@@ -38,10 +143,8 @@ export function hououDeclarationEdge(
   const share = ronPerOpponent(view.dealer, view.sanma)
   const pot = STICK * view.match.riichiSticks
   const furiten = view.furiten
-  const first =
-    view.turn === 1 && !view.river.length && view.players.every((p) => !p.melds.length && !p.nuki)
-  const melds = [...view.melds]
-  const indicators = view.doraIndicators.map((t) => t.id)
+  const first = firstTurn(view)
+  const scoreWin = declarationScorer(view, board)
   const redMask = view.aka === true && live.some((t) => akaBit(t)) ? unseenFiveMask(view) : 0
   const outcomes = (declare: boolean, double: boolean) => {
     let ronP = 0,
@@ -58,27 +161,7 @@ export function hououDeclarationEdge(
         const concealed = [...view.concealed, { id: tile, red }]
         for (const tsumo of [false, true]) {
           if (!tsumo && furiten) continue
-          const score = scoreHand({
-            concealed,
-            melds,
-            doraIndicators: indicators,
-            uraIndicators: [],
-            kita: view.nuki,
-            rules: board.rules,
-            ctx: {
-              round: view.prevalentWind,
-              seat: view.seatWind,
-              winTile: tile,
-              tsumo,
-              riichi: declare && !double,
-              doubleRiichi: declare && double,
-              ippatsu: false,
-              rinshan: false,
-              chankan: false,
-              haitei: false,
-              houtei: false,
-            },
-          })
+          const score = scoreWin(concealed, tile, tsumo, declare, double)
           if (!score) continue
           const p = (copies / pool) * (tsumo ? 1 : share)
           const gain = value(score.payments.total + pot) // own stick is recovered, not extra profit
