@@ -10,7 +10,7 @@ export type OpenRowEvidence = {
 
 type Public = Pick<SeatView, 'seat' | 'players' | 'discardHistory' | 'sanma'>
 
-/** A replay watch, not a risk estimate. Count the opponent's own completed discards even
+/** A public discard-row cue, not itself a risk estimate. Count the opponent's own completed discards even
  * if a call removed one from the river; without the full history the row is unknown. */
 export function openRowEvidence(view: Public, seat: number): OpenRowEvidence | null {
   if (view.sanma || seat === view.seat || !view.discardHistory) return null

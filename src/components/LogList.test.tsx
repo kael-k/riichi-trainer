@@ -231,7 +231,7 @@ describe('LogList seat filter', () => {
 describe('LogList stats lines', () => {
   beforeEach(() => useLog.setState({ entries: [] }))
 
-  it('shows the imported-replay open-hand watch without assigning it a ron risk', async () => {
+  it('shows the late imported-replay open threat with an estimated ron risk', async () => {
     const imported = importTenhou(openReadFixture)
     if ('error' in imported) throw new Error(imported.error)
     const {
@@ -245,11 +245,12 @@ describe('LogList stats lines', () => {
       stats: { round, rules, at: 53, importedReplay: true },
     })
 
-    const watch = await screen.findByText(/^Open-hand watch: South:/)
-    expect(watch.textContent).toContain('1 open meld')
-    expect(watch.textContent).toContain('Discard row 3 threshold met')
-    expect(watch.textContent).toContain('Possible tenpai, not priced into EV')
-    expect(watch.textContent).not.toMatch(/%|ron risk/)
+    const read = await screen.findByText(/^Heuristic read: South:/)
+    expect(read.textContent).toContain('1 open meld')
+    expect(read.textContent).toContain('Discard row 3 threshold met')
+    expect(read.textContent).toContain('estimated tenpai 35%')
+    expect(read.textContent).toMatch(/ron risk/)
+    expect(screen.queryByText(/^Open-hand watch: South:/)).toBeNull()
     expect(screen.getByText(/Heuristic read: East:/)).toBeTruthy()
   })
 
