@@ -539,6 +539,19 @@ export function formatStatsLines(
           )
           if (comparison.pushRoute === 'ordinary') facts.push(t('log.stats.policyOrdinaryRoute'))
         }
+        if (comparison?.honorTie) {
+          const tie = comparison.honorTie
+          facts.push(
+            t('log.stats.policyHonorTie', {
+              kept: tileCode(tie.kept),
+              indicator: tileCode(tie.indicator),
+              copies: tie.copies,
+              otherIndicator: tileCode(tie.otherIndicator),
+              otherCopies: tie.otherCopies,
+            }),
+          )
+          if (tie.earlierReturn) facts.push(t('log.stats.policyWindReturn'))
+        }
         if (comparison?.riichiOpportunity !== undefined)
           facts.push(
             t('log.stats.riichiOpportunity', { value: value(comparison.riichiOpportunity) }),

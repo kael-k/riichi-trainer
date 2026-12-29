@@ -1,4 +1,4 @@
-import { hououDeclarationEdge } from './hououRiichi'
+import { honorTankiTie, hououDeclarationEdge } from './hououRiichi'
 import type { Meld } from './agari'
 import { akaLostOnDiscard, knownAka, unseenFiveMask } from './aka'
 import type { SeatView, WinCandidate } from './algorithm'
@@ -158,6 +158,8 @@ export interface DiscardEv {
   /** What the hand does if it keeps going — absent for a tile priced as a pure fold. */
   outlook?: Outlook
   terms: EvTerm[]
+  /** Conditional ura comparison only. No term or score is changed. */
+  honorTie?: NonNullable<ReturnType<typeof honorTankiTie>>
 }
 
 /** What a seat is playing for. `'points'` maximises the score; `'placement'` maximises the Tenhou
@@ -353,6 +355,30 @@ function pricedDiscards(view: SeatView, opts: EvOptions, plannedCuts?: HououCuts
       ? board.dora
       : [...board.dora, ...candidates.filter((tile) => akaLostOnDiscard(view.hand, aka, tile))]
   priced.sort(byValue(tieDora))
+  // Break an exact two-way tie only after all regular prices, including
+  // declaration and defense. A positive opportunity requires legal tenpai
+  // and immediate riichi beating both waiting and staying silent.
+  const [a, b, third] = priced
+  if (
+    model.name === 'houou' &&
+    b &&
+    a.ev === b.ev &&
+    third?.ev !== a.ev &&
+    !threats.length &&
+    a.dealIn === 0 &&
+    b.dealIn === 0 &&
+    a.terms.some((t) => t.kind === 'riichiOpportunity' && t.points > 0) &&
+    b.terms.some((t) => t.kind === 'riichiOpportunity' && t.points > 0)
+  ) {
+    const tie = honorTankiTie(view, board, value, a.tile, b.tile)
+    if (tie) {
+      if (tie.kept === a.tile) {
+        priced[0] = b
+        priced[1] = a
+      }
+      priced[0].honorTie = tie
+    }
+  }
   return priced
 }
 
