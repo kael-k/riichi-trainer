@@ -93,6 +93,11 @@ export function EfficiencySoloPage() {
     <BoardStage
       title={t('trainer.efficiencySolo.title')}
       app="efficiencySolo"
+      onTsumogiri={
+        round.actingPlayable && !round.finished && !round.judging && round.drawn
+          ? () => round.discard(round.hand.length)
+          : undefined
+      }
       settings={
         advanced && (
           <>

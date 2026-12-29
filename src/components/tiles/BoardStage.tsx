@@ -1,5 +1,13 @@
 import { ArrowLeft, Info, ScrollText } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { SettingsButton } from '../../features/settings/SettingsDialog'
@@ -10,6 +18,7 @@ import {
   useSettings,
 } from '../../features/settings/settingsStore'
 import type { TableApp } from '../../features/settings/tableSettings'
+import { hasOpenModal } from '../../lib/modalKeyboard'
 import { useMediaQuery } from '../../lib/useMediaQuery'
 import { useLog, type LogEntry } from '../../store/log'
 import { InfoPopover } from '../InfoPopover'
@@ -39,6 +48,8 @@ interface BoardStageProps {
    *  plus the guess controls) through `board` instead so the stage centres it rather than pinning
    *  it to the hand strip. */
   hand?: ReactNode
+  /** Supplied only while the viewing player can legally discard their actual draw. */
+  onTsumogiri?: () => void
   /** Transient per-turn controls — the claim prompt, kita/kan, the riichi arm — floated over the
    *  board's own bottom edge rather than laid out in the hand strip below it. The strip is
    *  `shrink-0`, so anything given real layout there comes straight out of the board area's own
@@ -192,6 +203,7 @@ function SessionPanel({ logHero, logEntries }: Pick<BoardStageProps, 'logHero' |
 export function BoardStage({
   board,
   hand,
+  onTsumogiri,
   controls,
   keepSeatControlsClear = false,
   status,
@@ -227,6 +239,38 @@ export function BoardStage({
   // is shut by default and pauses the clock for as long as it is open
   const docked = wide && logOpen
   const drawerOpen = logOpen && !wide
+  const rightClick = useSettings((s) => s.rightClickTsumogiri)
+  // A trackpad's secondary click is a mouse pointer too. Some browsers synthesize a plain
+  // MouseEvent on a long press; do not infer a real right click from contextmenu.button alone.
+  const secondaryDown = useRef<EventTarget | null>(null)
+  const rememberPointer = (event: PointerEvent<HTMLDivElement>) => {
+    secondaryDown.current =
+      event.pointerType === 'mouse' && event.button === 2 ? event.currentTarget : null
+  }
+  const handleContextMenu =
+    rightClick && onTsumogiri && !end && !drawerOpen
+      ? (event: MouseEvent<HTMLDivElement>) => {
+          const target = event.target
+          const fromMouse = secondaryDown.current === event.currentTarget
+          secondaryDown.current = null
+          // A keyboard context-menu key or a touch long-press is not a right mouse click.
+          // A portalled dialog still bubbles through React, not through the playing surface.
+          if (
+            !fromMouse ||
+            event.button !== 2 ||
+            event.defaultPrevented ||
+            hasOpenModal() ||
+            !(target instanceof Element) ||
+            !event.currentTarget.contains(target) ||
+            target.closest(
+              'button:not([data-hand-tile]), a, input, select, textarea, [role="button"], [data-no-tsumogiri]',
+            )
+          )
+            return
+          event.preventDefault()
+          onTsumogiri()
+        }
+      : undefined
 
   useMobileFullscreen()
 
@@ -391,6 +435,8 @@ export function BoardStage({
               room inside it and the square shrinks to fit rather than overflowing by that much. */}
             <div
               data-testid="board-area"
+              onPointerDownCapture={handleContextMenu ? rememberPointer : undefined}
+              onContextMenu={handleContextMenu}
               className={
                 flow && !board
                   ? // `flow`: the content is a river that grows, not a board that is posed. Anchored
@@ -434,7 +480,10 @@ export function BoardStage({
                 // board being small. `--gutter` is measured off the same container the square
                 // measures itself against.
                 <div className="pointer-events-none absolute inset-0 hidden [--gutter:calc((100cqw-min(100cqw,100cqh/var(--table-height-share,1))*var(--board-scale,1))/2)] [--hud-w:clamp(7rem,calc(var(--gutter)-1rem),8rem)] short:block">
-                  <div className="pointer-events-auto absolute top-2 right-2 w-[var(--hud-w)]">
+                  <div
+                    data-no-tsumogiri
+                    className="pointer-events-auto absolute top-2 right-2 w-[var(--hud-w)]"
+                  >
                     <StatusCard>{status}</StatusCard>
                   </div>
                 </div>
@@ -482,6 +531,7 @@ export function BoardStage({
                 // wrapper must never intercept a tap meant for the felt under it
                 <div className="pointer-events-none absolute inset-x-2 bottom-2 flex justify-center">
                   <div
+                    data-no-tsumogiri
                     className={`pointer-events-auto max-w-full overflow-x-auto rounded-xl bg-white/95 p-2 shadow-lg ring-1 ring-black/10 dark:bg-neutral-900/95 dark:ring-white/10 ${keepSeatControlsClear ? 'seat-clear-controls' : ''}`}
                   >
                     {controls}
@@ -505,6 +555,8 @@ export function BoardStage({
             this strip leaves. */}
           <div
             data-testid="hand-strip"
+            onPointerDownCapture={handleContextMenu ? rememberPointer : undefined}
+            onContextMenu={handleContextMenu}
             className={`flex max-h-[35svh] shrink-0 justify-center overflow-auto pr-[max(0.5rem,env(safe-area-inset-right))] pb-[calc(0.5rem+env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] [container-type:inline-size] ${tableAndHand ? 'short:px-2' : ''}`}
           >
             {hand}

@@ -80,6 +80,7 @@ function TileButton({ id, red, onClick, disabled, className = '' }: TileButtonPr
     <button
       type="button"
       onClick={onClick}
+      data-hand-tile
       disabled={disabled}
       className={`flex min-h-11 flex-col items-center justify-start rounded p-0.5 transition-transform active:scale-95 ${className}`}
     >

@@ -390,6 +390,16 @@ export function FoldingPage() {
     <BoardStage
       title={t('trainer.folding.title')}
       app="folding"
+      onTsumogiri={
+        canAct &&
+        viewingManual &&
+        bottomDrawn &&
+        !round.judging &&
+        !round.claim &&
+        !round.riichiArmed
+          ? () => round.discard(bottomHand.length)
+          : undefined
+      }
       intro={{ text: t('trainer.folding.intro'), wikiUrl: TRAINER_WIKI.folding }}
       settings={settingsRows}
       onLogOpen={round.setLogPaused}

@@ -64,6 +64,7 @@
     "botDelayInfo": "对手是模拟的，本可立刻出牌。这段延迟会在他们每个回合让牌桌停顿片刻，就像真实牌桌上出牌前会思考一样，让你看清每家打出了什么。设为 0 则全速进行。",
     "botDelayOff": "关闭",
     "botDelayValue": "{{seconds}}秒",
+    "rightClickTsumogiri": "右键点击牌桌或手牌，打出刚摸的牌",
     "boardAnimation": "牌桌动画"
   },
   "wind": {
