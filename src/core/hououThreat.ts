@@ -2,6 +2,7 @@ import type { SeatView } from './algorithm'
 import type { ThreatView } from './danger'
 import { dealInRisk, type DealInRisk } from './dealIn'
 import { HOUOU_OPEN_PRIOR } from './hououPrior'
+import { openRowEvidence } from './reviewOpenRow'
 import { SANMA_OPEN_PRIOR, SANMA_OPEN_READINESS } from './sanmaPrior'
 import { doraFromIndicator, HONOR, isDragon, suitOf } from './tiles'
 
@@ -32,7 +33,7 @@ interface InferredThreat {
   sanma?: boolean
 }
 
-// Uncalibrated starting assumptions, deliberately limited to multi-open hands. Turn increases
+// Uncalibrated starting assumptions for the existing multi-open read. Turn increases
 // readiness; two calls on a quiet early table are not treated like a declaration. Dama with no
 // melds remains outside this inference. See docs/model/heuristic.md before tuning these.
 const OPEN_READINESS = [
@@ -42,6 +43,13 @@ const OPEN_READINESS = [
   { early: 0.42, late: 0.78 },
   { early: 0.82, late: 0.95 },
 ] as const
+
+// A single open set in the third discard row is a useful but weak threat read.
+// A structural ready hand may be furiten or lack a yaku. These intentionally
+// conservative readiness anchors and the weaker flush cue are provisional,
+// not a human tenpai or legal-ron calibration. See heuristic-open-rows.md.
+const LATE_ONE_READINESS = { first: 0.35, later: 0.4 } as const
+const LATE_ONE_FLUSH_CAP = 0.25
 
 /** Uses only revealed melds, rivers (including called-away discards), board and indicator dora.
  * It never reads a concealed opponent hand. An open player's wait is not locked, so tiles
@@ -53,7 +61,12 @@ export function inferHououThreats(view: SeatView): InferredThreat[] {
     if (seat === view.seat || player.riichi) return []
     const fixedMelds = player.melds.length
     const openMelds = player.melds.filter((meld) => meld.kind !== 'ankan').length
-    if (openMelds < 2) return []
+    // Retain the original multi-open gate; supplement it only for yonma with
+    // one open meld and at least 13 completed discards by that opponent.
+    // Called-away discards count. Ankan/Kita alone do not open a hand.
+    const row = openMelds === 1 ? openRowEvidence(view, seat) : null
+    const lateOne = row?.row === 3
+    if (openMelds < 2 && !lateOne) return []
     const tiles = player.melds.flatMap((meld) => meld.tiles)
     const suits = new Set(tiles.map((tile) => suitOf(tile.id)).filter((suit) => suit !== 'z'))
     const suit = suits.size === 1 ? suits.values().next().value : undefined
@@ -70,7 +83,7 @@ export function inferHououThreats(view: SeatView): InferredThreat[] {
         ? {
             suit,
             confidence: Math.min(
-              0.9,
+              lateOne ? LATE_ONE_FLUSH_CAP : 0.9,
               0.35 + 0.12 * suitMelds + (0.24 * (otherSuit - 2 * sameSuit)) / otherSuit,
             ),
             honoursMelded,
@@ -92,13 +105,20 @@ export function inferHououThreats(view: SeatView): InferredThreat[] {
       ) + (view.sanma ? player.nuki * (1 + dora.filter((id) => id === HONOR + 3).length) : 0)
     // A single-suit hint may be confounded by ordinary efficiency. Let it raise readiness only
     // once there is enough discard evidence; a yakuhai already on the table is stronger evidence.
-    if (fixedMelds === 2 && view.turn < (flush || yakuhaiHan > 0 ? 6 : 8)) return []
+    if (!lateOne && fixedMelds === 2 && view.turn < (flush || yakuhaiHan > 0 ? 6 : 8)) return []
     const { early, late } = (view.sanma ? SANMA_OPEN_READINESS : OPEN_READINESS)[fixedMelds]
+    // A one-call hand with additional closed kans has more fixed groups, so
+    // use the existing group-count readiness when it does exceed the late cue.
+    const lateProgress = lateOne ? Math.min(1, (row.discards - 13) / 5) : 0
+    const rowReadiness = lateOne
+      ? LATE_ONE_READINESS.first +
+        (LATE_ONE_READINESS.later - LATE_ONE_READINESS.first) * lateProgress
+      : 0
     return [
       {
         view: { seat, discards, passed: [] },
         open: {
-          tenpai: early + (late - early) * progress,
+          tenpai: Math.max(rowReadiness, early + (late - early) * progress),
           openMelds,
           yakuhaiHan,
           visibleDora,

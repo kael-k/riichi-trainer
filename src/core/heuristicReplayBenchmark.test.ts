@@ -128,10 +128,19 @@ it('bounds the remaining exhaustive path without pricing another owed discard', 
   expect(candidate.bounds?.ownTenpai).toBe(true)
   const quietScenario = candidate.outcomes.find((o) => o.name === 'no-release')!
   const fullScenario = candidate.outcomes.find((o) => o.name === 'full-tsumogiri')!
-  expect(quietScenario.residual).toBe(1)
-  expect(quietScenario.known).toBe(0)
-  expect(quietScenario.interval?.low).toBe(candidate.bounds?.low)
-  expect(quietScenario.interval?.high).toBe(candidate.bounds?.high)
+  // No release means no own ron; the newly modeled late open opponents
+  // may still win on this owed discard. Bounds cover the surviving mass.
+  expect(quietScenario.risk).toBeGreaterThan(0)
+  expect(quietScenario.residual).toBeCloseTo(1 - quietScenario.risk, 12)
+  expect(quietScenario.known).toBeLessThan(0)
+  expect(quietScenario.interval?.low).toBeCloseTo(
+    quietScenario.known + quietScenario.residual * candidate.bounds!.low,
+    12,
+  )
+  expect(quietScenario.interval?.high).toBeCloseTo(
+    quietScenario.known + quietScenario.residual * candidate.bounds!.high,
+    12,
+  )
   expect(fullScenario.ron).toBeGreaterThan(0)
   expect(fullScenario.residual).toBeLessThan(1)
   expect(

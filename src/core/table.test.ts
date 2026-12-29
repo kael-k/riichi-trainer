@@ -708,7 +708,7 @@ describe('actionStats', () => {
     })
   })
 
-  it('shows a late one-open opponent as an unpriced watch on discards and calls', () => {
+  it('prices a late one-open opponent as a provisional read on discards and calls', () => {
     const imported = importTenhou(openRead)
     if ('error' in imported) throw new Error(imported.error)
     const {
@@ -719,12 +719,20 @@ describe('actionStats', () => {
     expect(discard?.kind).toBe('discard')
     expect(discard?.policy?.openReads?.map(({ seat, rowWatch }) => ({ seat, rowWatch }))).toEqual([
       { seat: 2, rowWatch: 3 }, // The dealer's 13th discard includes one called away.
+      { seat: 3, rowWatch: 3 },
     ])
-    expect(discard?.policy?.openWatches).toEqual([{ seat: 3, wind: 1, row: 3, melds: 1 }])
+    expect(discard?.policy?.openReads?.find((r) => r.seat === 3)).toMatchObject({
+      evidence: { openMelds: 1, tenpai: 0.35, flush: { confidence: 0.25 } },
+      recorded: { risk: expect.any(Number) },
+      lossIfRon: expect.any(Number),
+    })
+    expect(discard?.policy?.openWatches).toBeUndefined()
     const call = actionStats({ round, rules, at: 58 })
     expect(call?.kind).toBe('call')
-    expect(call?.policy?.openReads).toBeUndefined()
-    expect(call?.policy?.openWatches).toEqual([{ seat: 3, wind: 1, row: 3, melds: 1 }])
+    expect(call?.policy?.openReads).toMatchObject([
+      { seat: 3, wind: 1, rowWatch: 3, evidence: { openMelds: 1, tenpai: 0.36 } },
+    ])
+    expect(call?.policy?.openWatches).toBeUndefined()
   })
 
   it('keeps earlier priced reads below the row threshold and counts called-away discards', () => {

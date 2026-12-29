@@ -19,6 +19,19 @@ function c419View() {
   return seatView(core.round, core.options, 3)
 }
 
+// These toy inventories isolate wall arithmetic and the actor's noten status.
+// Explicitly remove opponent threats rather than relying on the historical
+// omission of third-row one-meld reads in C419's real public board.
+function quietToyView(view: SeatView): SeatView {
+  return {
+    ...view,
+    players: view.players.map((p, seat) =>
+      seat === view.seat ? p : { ...p, melds: [], riichi: false },
+    ),
+    threats: [],
+  }
+}
+
 function assumeSupported(shadow: HeuristicShadow) {
   if (!shadow.supported) throw new Error(shadow.reason)
   return shadow
@@ -51,9 +64,20 @@ describe('heuristic final-orbit replay diagnostic', () => {
       { step: 1, seat: 0, phase: 'draw' },
       { step: 2, seat: 1, phase: 'draw' },
     ])
-    expect(shadow.scenarios['no-release']).toEqual([
-      { kind: 'exhaustive-tenpai-unknown', step: 2, probability: 1, ownTenpai: true },
-    ])
+    // No release still prices the one owed discard against late open threats.
+    // Exhaustion consumes precisely the mass that survives that cut.
+    const noRelease = shadow.scenarios['no-release']
+    const immediate = noRelease.filter((event) => event.kind === 'immediate-deal-in')
+    expect(immediate.length).toBeGreaterThan(0)
+    expect(immediate.every((event) => event.step === 0)).toBe(true)
+    const risk = immediate.reduce((sum, event) => sum + event.probability, 0)
+    expect(noRelease).toHaveLength(immediate.length + 1)
+    expect(noRelease.at(-1)).toMatchObject({
+      kind: 'exhaustive-tenpai-unknown',
+      step: 2,
+      ownTenpai: true,
+    })
+    expect(noRelease.at(-1)!.probability).toBeCloseTo(1 - risk, 12)
     expect(shadow.scenarios['half-tsumogiri']).toContainEqual(
       expect.objectContaining({
         kind: 'own-ron',
@@ -107,11 +131,21 @@ describe('heuristic final-orbit replay diagnostic', () => {
       concealed: parseTenhou('567m234p55s'),
       hand: handFromTenhou('567m234p55s', 2),
     }
+    const swapped = assumeSupported(shadowFinalOrbit(swapsWaitIntoRiver, plain(MAN + 4), rules))
+    expect(swapped.scenarios['full-tsumogiri'].some((e) => e.kind === 'own-ron')).toBe(false)
+    expect(swapped.scenarios['full-tsumogiri'].at(-1)).toMatchObject({
+      kind: 'exhaustive-tenpai-unknown',
+      step: 2,
+      ownTenpai: true,
+    })
     expect(
-      assumeSupported(shadowFinalOrbit(swapsWaitIntoRiver, plain(MAN + 4), rules)).scenarios[
-        'full-tsumogiri'
-      ],
-    ).toEqual([{ kind: 'exhaustive-tenpai-unknown', step: 2, probability: 1, ownTenpai: true }])
+      swapped.scenarios['full-tsumogiri'].every(
+        (e) =>
+          e.kind === 'exhaustive-tenpai-unknown' ||
+          (e.kind === 'immediate-deal-in' && e.step === 0),
+      ),
+    ).toBe(true)
+    checkMass(swapped)
   })
 
   it('scores no-yaku waits only where the actual draw phase supplies a yaku', () => {
@@ -136,7 +170,7 @@ describe('heuristic final-orbit replay diagnostic', () => {
   })
 
   it('consumes an exact four-tile toy bag without replacement and settles a split tsumo plus sticks', () => {
-    const view = c419View()
+    const view = quietToyView(c419View())
     const seen = new Uint8Array(NUM_TILE_TYPES).fill(4)
     seen[MAN + 4] = 3 // one completing tile
     seen[0] = 1 // three misses
@@ -164,7 +198,7 @@ describe('heuristic final-orbit replay diagnostic', () => {
   })
 
   it('splits exhaustive mass by whether the chosen last cut preserves structural tenpai', () => {
-    const base = c419View()
+    const base = quietToyView(c419View())
     const shape = '67m234p159s'
     const draw1s = parseTenhou('1s')[0]
     const draw7z = parseTenhou('7z')[0]

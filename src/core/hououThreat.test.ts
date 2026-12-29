@@ -84,7 +84,7 @@ describe('Houou open threats', () => {
     )
   })
 
-  it('does not read ordinary early calls, a one-call hand, or closed kans as an open threat', () => {
+  it('does not read ordinary early calls, a one-call hand without third-row history, or closed kans as an open threat', () => {
     expect(inferHououThreats(fixture([meld('123p', 'chi')], '19m19s1234z', 13))).toEqual([])
     expect(
       inferHououThreats(fixture([meld('123p', 'chi'), meld('456p', 'chi')], '19m', 4)),
@@ -92,6 +92,43 @@ describe('Houou open threats', () => {
     expect(
       inferHououThreats(fixture([meld('7777p', 'ankan'), meld('4444s', 'ankan')], '19m', 12)),
     ).toEqual([])
+  })
+
+  it('supplements yonma with one open set at 13 chronological discards and keeps weak flush evidence', () => {
+    const base = fixture([meld('123p', 'chi')], '19m19s1234z2m6s3m8s', 13)
+    const history = [...base.players[0].river.map((tile) => ({ seat: 0, tile }))]
+    expect(history).toHaveLength(12)
+    const before = { ...base, discardHistory: history }
+    expect(inferHououThreats(before)).toEqual([])
+    // The 13th historical discard was called away. The river is still twelve.
+    const calledAway = parseTenhou('9p')[0]
+    const late = { ...before, discardHistory: [...history, { seat: 0, tile: calledAway }] }
+    const [read] = inferHououThreats(late)
+    expect(read.open).toMatchObject({ openMelds: 1, tenpai: 0.35, flush: { confidence: 0.25 } })
+    const risks = hououOpenRisk(read, late.seen)
+    expect(risks[calledAway.id].probability).toBe(0)
+    expect(risks[id('5p')].probability).toBeGreaterThan(0)
+    expect(risks.every((risk) => risk.probability <= read.open.tenpai + 1e-12)).toBe(true)
+    const extra = parseTenhou('22456z').map((tile) => ({ seat: 0, tile }))
+    expect(
+      inferHououThreats({ ...late, discardHistory: [...late.discardHistory, ...extra] })[0].open
+        .tenpai,
+    ).toBeCloseTo(0.4)
+    expect(inferHououThreats({ ...late, discardHistory: undefined })).toEqual([])
+    expect(inferHououThreats({ ...late, sanma: true })).toEqual([])
+    expect(
+      inferHououThreats({
+        ...late,
+        players: late.players.map((p, i) => (i === 0 ? { ...p, riichi: true } : p)),
+      }),
+    ).toEqual([])
+    // An ankan alone is no call; an upgraded pon is still one open set.
+    const withKind = (kind: MeldKind) => ({
+      ...late,
+      players: late.players.map((p, i) => (i === 0 ? { ...p, melds: [meld('7777p', kind)] } : p)),
+    })
+    expect(inferHououThreats(withKind('ankan'))).toEqual([])
+    expect(inferHououThreats(withKind('minkan'))[0].open.openMelds).toBe(1)
   })
 
   it('uses sanma readiness, three-seat wind arithmetic, and exposed kita bonuses', () => {

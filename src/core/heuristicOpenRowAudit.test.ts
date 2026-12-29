@@ -67,6 +67,7 @@ type Observation = {
   melds: number
   flagged: boolean
   current: boolean
+  priced: boolean
   tenpai: boolean
 }
 
@@ -94,7 +95,11 @@ function sample(boards: Frozen[]) {
         throw new Error(`Invalid native pre-discard snapshot at ${seed}:${at}`)
       const view = seatView(core.round, core.options, actor)
       if (!view.discardHistory) throw new Error('native history required')
-      const current = new Set(inferHououThreats(view).map((t) => t.view.seat))
+      const threats = inferHououThreats(view)
+      // Preserve the archived pre-supplement multi-meld baseline; the original
+      // audit's counts and frozen inputs still describe the earlier comparison.
+      const current = new Set(threats.filter((t) => t.open.openMelds >= 2).map((t) => t.view.seat))
+      const priced = new Set(threats.map((t) => t.view.seat))
       snapshots++
       for (const [seat, player] of view.players.entries()) {
         if (seat === actor) continue
@@ -120,6 +125,7 @@ function sample(boards: Frozen[]) {
           seat,
           ...prediction,
           current: baseline,
+          priced: priced.has(seat),
           tenpai: shanten(hand) === 0,
         })
       }
@@ -138,7 +144,9 @@ it('replays the existing H4 fixture through public detection and scores opponent
   } = imported.game
   const { rows, snapshots, closed, riichi } = sample([{ seed: 'H4', profile: 'fixture', round }])
   expect(snapshots * 3).toBe(rows.length + closed + riichi)
-  expect(rows.some((r) => r.row === 3 && r.melds === 1 && !r.current && r.flagged)).toBe(true)
+  expect(
+    rows.some((r) => r.row === 3 && r.melds === 1 && !r.current && r.flagged && r.priced),
+  ).toBe(true)
   expect(rows.some((r) => r.tenpai)).toBe(true)
 })
 
@@ -150,6 +158,7 @@ function counts(rows: Observation[]) {
   return {
     all: tally(rows),
     current: tally(rows.filter((r) => r.current)),
+    priced: tally(rows.filter((r) => r.priced)),
     candidate: tally(rows.filter((r) => r.flagged)),
     supplemental: tally(rows.filter((r) => r.flagged || r.current)),
     both: tally(rows.filter((r) => r.flagged && r.current)),

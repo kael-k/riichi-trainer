@@ -154,16 +154,21 @@ The measured tables cannot be resampled by toggling a rule. For example, a candi
 
 ## Public reads on open hands
 
-The heuristic model now treats some undeclared open hands as potential threats. It requires at least two open
-melds and enough progression, or three or more fixed groups with at least two of them open.
-The readiness estimate increases with turn and fixed groups but does not assert tenpai. Early
-two-meld hands need visible yakuhai or flush evidence to enter sooner. Closed dama and one-call
-hands are not inferred in this version. A [replay-only comparison of the 3/2/1 discard-row
-read](./heuristic-open-rows.md) measures how often a supplemental open-hand watch would detect
-structural tenpai the live model misses. Yonma review shows that supplemental watch when an
-otherwise unpriced opponent reaches the threshold. It uses the opponent’s own complete discard
-history and does not change a discard or call’s estimated value. An already-priced opponent can
-show the row threshold as additional evidence, without assigning it a new tenpai probability.
+The Heuristic treats some undeclared open hands as potential threats. It keeps the early
+multi-meld read (at least two open sets and enough progression), and in yonma also prices
+a single open meld once that opponent has completed 13 discards: the third discard row.
+It uses complete discard history, including called-away tiles. Ankan and Kita do not open
+a hand. A previously unpriced single-open hand is not inferred in sanma, before the third
+row or without complete history. Closed dama is still outside the threat model.
+
+The early two-meld gate and all existing multi-meld weights are unchanged. For a single
+fixed open group in the late yonma read, the provisional readiness anchor rises from 35%
+at 13 discards to 40% at 18 or more. Additional fixed closed kans retain the existing
+group-count estimate when higher. The flush cue is capped at 25% confidence for these
+newly inferred single-open hands: one exposed group and a skewed river do not establish
+a flush. The [open-row read audit](./heuristic-open-rows.md) documents the evidence,
+sensitivity and caveats. The row threshold is a reason to look at the danger, not
+a declaration-equivalent or a command to fold.
 
 The four-player measured open wait prior is conditional on tenpai. The heuristic model multiplies it by the readiness
 estimate, and favours suit-compatible wait shapes when the melds fit together and the opponent's
@@ -175,7 +180,10 @@ against an open hand whose waits can change. No opponent concealed tiles are con
 The four-player **playing policy** prices the loss with measured open yaku columns, blending a baseline with plausible
 flush values, and uses visible yaku and dora as a minimum rather than adding them again. It does
 not reuse the riichi-only betaori cost for an inferred open hand. These readiness and suit weights
-are heuristic starting points, not measured posterior probabilities. Validate them on held-out
+are heuristic starting points, not measured posterior probabilities. A structurally ready
+hand can be furiten, dead-wait or yakuless. The playing policy uses the wait-prior reference;
+the discard inspector reports its conditional legal-completion scenario separately, and
+keeps unsupported estimates unknown, including any unpriced opponents in the aggregate. Validate them on held-out
 four-player logs; disagreement with a reviewer can identify positions to inspect, not calibrate
 a probability. The [discard inspector](./discard-analysis.md#candidate-specific-defense) separately attempts candidate-conditioned legal completions; its result need not equal the live threat-average price.
 
