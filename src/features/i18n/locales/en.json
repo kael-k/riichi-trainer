@@ -65,6 +65,7 @@
     "botDelayInfo": "The opponents are simulated, so they could act instantly. This holds the board for a moment on each of their turns instead, the way a real table has someone thinking before they discard — long enough to see what each seat actually threw. Set it to 0 to play at full speed.",
     "botDelayOff": "Off",
     "botDelayValue": "{{seconds}}s",
+    "rightClickTsumogiri": "Right-click the board or hand to discard the drawn tile",
     "boardAnimation": "Animate the board"
   },
   "wind": {

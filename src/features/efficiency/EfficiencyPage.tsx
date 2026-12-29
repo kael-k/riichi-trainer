@@ -306,6 +306,16 @@ export function EfficiencyPage() {
     <BoardStage
       title={t('trainer.efficiency.title')}
       app="efficiency"
+      onTsumogiri={
+        canAct &&
+        viewingManual &&
+        bottomDrawn &&
+        !round.judging &&
+        !round.claim &&
+        !round.riichiArmed
+          ? () => round.discard(bottomHand.length)
+          : undefined
+      }
       intro={{ text: t('trainer.efficiency.intro'), wikiUrl: TRAINER_WIKI.efficiency }}
       settings={settingsRows}
       onLogOpen={round.setLogPaused}

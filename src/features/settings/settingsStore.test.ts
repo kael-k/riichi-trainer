@@ -251,6 +251,19 @@ describe('settingsStore table section', () => {
     expect(useSettings.getState().boardAnimation).toBe(false)
   })
 
+  it('keeps right-click discard off for existing installs and persists an explicit opt-in', async () => {
+    localStorage.setItem(
+      'riichi-trainer-settings',
+      JSON.stringify({ version: 3, state: { theme: 'dark' } }),
+    )
+    const { useSettings } = await import('./settingsStore')
+    expect(useSettings.getState().rightClickTsumogiri).toBe(false)
+    useSettings.getState().setRightClickTsumogiri(true)
+    vi.resetModules()
+    const { useSettings: reloaded } = await import('./settingsStore')
+    expect(reloaded.getState()).toMatchObject({ rightClickTsumogiri: true, theme: 'dark' })
+  })
+
   it('kiriageMangan defaults off at the top level and survives a persist round-trip', async () => {
     const { useSettings } = await import('./settingsStore')
     expect(useSettings.getState().kiriageMangan).toBe(false)

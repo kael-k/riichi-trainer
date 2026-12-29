@@ -45,6 +45,15 @@ appears and walks the hand out from under the reader's finger. An empty overlay 
 `pointer-events-auto`, a dead zone on the felt, which is why an absent control is `undefined` and
 never a node that happens to render nothing.
 
+## Right-click discard
+
+**Settings → UI → Right-click the board or hand to discard the drawn tile** is a single
+preference, off by default. In Match, Efficiency (including solo), and Folding, right-click
+the play area or your hand to discard the separated draw, regardless of which tile is under
+the pointer. This is the same action as selecting the drawn tile: grading, logging and undo
+work normally. It never answers a prompt, chooses a riichi declaration, or discards after
+a chi or pon. Other drills, controls, logs and dialogs keep their usual context menu.
+
 ## Sizing
 
 **`--tile-w` goes on the outer div.** Set on the square itself, a `w-full` child collapses whenever

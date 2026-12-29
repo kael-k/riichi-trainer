@@ -121,6 +121,8 @@ export function UiSettings() {
   // does not mean off — `useBotDelay` resolves the same stored value either way, exactly as red
   // fives stay on with the Ruleset row hidden
   const advanced = useSettings((s) => s.advanced)
+  const rightClickTsumogiri = useSettings((s) => s.rightClickTsumogiri)
+  const setRightClickTsumogiri = useSettings((s) => s.setRightClickTsumogiri)
   const boardAnimation = useSettings((s) => s.boardAnimation)
   const setBoardAnimation = useSettings((s) => s.setBoardAnimation)
   // the size setting is a tablet/desktop control: below that the board fills its room whatever it
@@ -257,6 +259,14 @@ export function UiSettings() {
           </span>
         </SettingRow>
       )}
+      <SettingRow label={t('settings.rightClickTsumogiri')}>
+        <input
+          type="checkbox"
+          checked={rightClickTsumogiri}
+          onChange={(e) => setRightClickTsumogiri(e.target.checked)}
+          className="size-5"
+        />
+      </SettingRow>
       <SettingRow label={t('settings.boardAnimation')}>
         <input
           type="checkbox"

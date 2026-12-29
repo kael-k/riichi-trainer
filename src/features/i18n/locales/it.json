@@ -65,6 +65,7 @@
     "botDelayInfo": "Gli avversari sono simulati, quindi potrebbero giocare all'istante. Questa attesa ferma il tavolo per un momento a ogni loro turno, come a un tavolo vero dove qualcuno pensa prima di scartare — abbastanza da vedere cosa ha scartato ogni giocatore. Imposta 0 per giocare a piena velocità.",
     "botDelayOff": "Off",
     "botDelayValue": "{{seconds}}s",
+    "rightClickTsumogiri": "Clic destro sul tavolo o sulla mano per scartare la tessera appena pescata",
     "boardAnimation": "Anima il tavolo"
   },
   "wind": {

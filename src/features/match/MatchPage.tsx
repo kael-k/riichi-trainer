@@ -575,6 +575,15 @@ function MatchBoard({ config, onExit }: { config: MatchConfig; onExit: () => voi
     <BoardStage
       title={t('trainer.match.title')}
       app="match"
+      onTsumogiri={
+        canAct &&
+        viewingManual &&
+        bottomDrawn &&
+        !round.riichiArmed &&
+        !round.forbiddenDiscards?.includes(bottomDrawn.id)
+          ? () => round.discard(bottomHand.length)
+          : undefined
+      }
       settings={<MatchLogSettings />}
       // the log follows the eye: whoever the board is drawn from is whose actions it shows first
       logHero={perspective}

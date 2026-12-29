@@ -132,6 +132,9 @@ interface SettingsState extends Settings {
    *  not a property of any one board. */
   botDelay: number | null
   setBotDelay: (delay: number) => void
+  /** Mouse shortcut on playable discard surfaces only; independent of the river shading option. */
+  rightClickTsumogiri: boolean
+  setRightClickTsumogiri: (enabled: boolean) => void
   /** Animate the board — discards flying into the river, a meld appearing, the call banner. On by
    *  default; off leaves every state change instantaneous while the delay above still applies, and
    *  an OS-level "reduce motion" removes the motion regardless (`motion-safe:` at every use
@@ -219,6 +222,8 @@ export const useSettings = create<SettingsState>()(
       setTileScale: (tileScale) => set({ tileScale }),
       botDelay: null,
       setBotDelay: (botDelay) => set({ botDelay }),
+      rightClickTsumogiri: false,
+      setRightClickTsumogiri: (rightClickTsumogiri) => set({ rightClickTsumogiri }),
       boardAnimation: true,
       setBoardAnimation: (boardAnimation) => set({ boardAnimation }),
       sanma: false,
