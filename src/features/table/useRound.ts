@@ -89,6 +89,29 @@ export interface RoundEventContext {
 
 export type RoundEventHandler = (ctx: RoundEventContext) => RoundCommand
 
+export function roundSituation(
+  wall: readonly ParsedTile[],
+  log: readonly LogEntry[],
+  options: RoundOptions,
+  seatIndex: number,
+): Situation {
+  return {
+    wall: [...wall],
+    log: [...log],
+    round: WINDS[options.match.prevalentWind - HONOR] ?? 'E',
+    seat: WINDS[seatIndex] ?? 'E',
+    aka: options.aka,
+    sanma: options.sanma,
+    kyoku: options.match.round,
+    honba: options.match.honba,
+    dealerRepeat: options.match.dealerRepeat,
+    dealer: options.match.dealer,
+    riichiSticks: options.match.riichiSticks,
+    points: options.match.points,
+    ...(options.match.pao && { pao: options.match.pao }),
+  }
+}
+
 export interface UseRoundInput {
   wall: ParsedTile[]
   players: number
@@ -109,6 +132,13 @@ export interface UseRoundInput {
    *  did, and every caller that settles a round inside a synchronous `act()` still does. Read
    *  through a ref, so changing it mid-hand takes effect on the next turn. */
   pace?: number
+  /** Gather a replay transcript at the actual action boundaries. Only commit() may publish it:
+   * building the board can run during render or be discarded by StrictMode. */
+  collectReplay?: (core: TableCore) => {
+    event: (event: RoundEvent) => void
+    beforeDiscard: (entry: Extract<LogEntry, { kind: 'discard' }>) => void
+    commit: () => void
+  }
   onEvent?: RoundEventHandler
 }
 
@@ -193,6 +223,7 @@ export function useRound(input: UseRoundInput) {
   const builtFor = useRef<{ wall: ParsedTile[]; count: number } | undefined>(undefined)
   // replayed events waiting to be handed to the handler from the mount effect; see `build`
   const queued = useRef<RoundEvent[]>([])
+  const commitTranscript = useRef<(() => void) | undefined>(undefined)
   // a restart mid-drive must abandon the drive it came from
   const generation = useRef(0)
 
@@ -468,7 +499,18 @@ export function useRound(input: UseRoundInput) {
     // is not honoured mid-replay: the recording says what happened, and a handler cannot stop or
     // redeal a board that already played out this way.
     const log = fromLink ? (input.replay ?? []) : []
-    const consumed = replayLog(c.round, c.options, log, (event) => queued.current.push(event))
+    const transcript = input.collectReplay?.(c)
+    const consumed = replayLog(
+      c.round,
+      c.options,
+      log,
+      (event) => {
+        queued.current.push(event)
+        transcript?.event(event)
+      },
+      transcript?.beforeDiscard,
+    )
+    commitTranscript.current = transcript?.commit
     replayed.current = log.slice(0, consumed)
     capture(c)
     return c
@@ -492,6 +534,8 @@ export function useRound(input: UseRoundInput) {
   useEffect(() => {
     const c = ensureBuilt()
     // the replayed decisions reach the handler here, in play order, exactly once per build
+    commitTranscript.current?.()
+    commitTranscript.current = undefined
     const pending = queued.current
     queued.current = []
     for (const event of pending) report(c, event, true)
@@ -686,21 +730,12 @@ export function useRound(input: UseRoundInput) {
    *  since. Read off the live core rather than a snapshot — a record, not a render artifact. */
   function situation(seatIndex: number, log?: readonly LogEntry[]): Situation {
     const c = core.current
-    return {
-      wall: c ? [...c.round.wall] : [...input.wall],
-      log: [...(log ?? c?.round.log ?? [])],
-      round: WINDS[input.options.match.prevalentWind - HONOR] ?? 'E',
-      seat: WINDS[seatIndex] ?? 'E',
-      aka: input.options.aka,
-      sanma: input.options.sanma,
-      kyoku: input.options.match.round,
-      honba: input.options.match.honba,
-      dealerRepeat: input.options.match.dealerRepeat,
-      dealer: input.options.match.dealer,
-      riichiSticks: input.options.match.riichiSticks,
-      points: input.options.match.points,
-      ...(input.options.match.pao && { pao: input.options.match.pao }),
-    }
+    return roundSituation(
+      c?.round.wall ?? input.wall,
+      log ?? c?.round.log ?? [],
+      input.options,
+      seatIndex,
+    )
   }
 
   return {

@@ -655,7 +655,8 @@
         "sanchahou": "Triple ron: not modelled, so the round stops before it",
         "stopped": "The engine refuses the log's next action, so the round stops here",
         "pays": "The engine settles this round differently from the log (log → engine)"
-      }
+      },
+      "pass": "{{wind}} passed on {{offers}} from {{from}}: {{tile}}"
     },
     "stats": {
       "line": "{{label}}: {{facts}}",
@@ -714,7 +715,11 @@
       "policyPass": "pass",
       "policyCall": "{{kind}} with {{tiles}}",
       "policyNoCall": "no meld qualified for pricing",
-      "policyCallVsPass": "best call {{call}} vs pass {{pass}}"
+      "policyCallVsPass": "best call {{call}} vs pass {{pass}}",
+      "afterMeld": "After meld: {{shanten}} shanten, {{unseen}} unseen improving copies",
+      "raisedShanten": "Not priced: the meld increases shanten",
+      "screened": "Not priced: no qualifying open-hand route",
+      "ronNotRated": "Ron was available. Meld-versus-pass ratings do not evaluate declining a win."
     },
     "folding": {
       "safe": "Turn {{turn}}: threw {{tile}} — {{tier}}, the safest available",
@@ -867,6 +872,10 @@
       "defense": "Defensive EV (pt)",
       "grade": "Grading EV (pt)"
     },
-    "classicHints": "Classic best marks compare immediate shanten and ukeire. Shape and call hints stay in the original verdict."
+    "classicHints": "Classic best marks compare immediate shanten and ukeire. Shape and call hints stay in the original verdict.",
+    "defenseAgainst": "Defense against",
+    "allOpponents": "All opponents",
+    "modeledWatch": "Included in the readiness estimate",
+    "singleOpponent": "Values and safety labels apply to {{wind}} only, not the full table."
   }
 }

@@ -548,7 +548,8 @@
         "sanchahou": "三家和尚未支持，本局停在它之前",
         "stopped": "引擎不接受牌谱的下一步，本局停在这里",
         "pays": "引擎对本局的结算与牌谱不同（牌谱 → 引擎）"
-      }
+      },
+      "pass": "{{wind}}放弃了{{from}}打出的 {{tile}}（{{offers}}）"
     },
     "stats": {
       "line": "{{label}}：{{facts}}",
@@ -607,7 +608,11 @@
       "policyPass": "跳过",
       "policyCall": "用 {{tiles}} {{kind}}",
       "policyNoCall": "没有鸣牌通过筛选",
-      "policyCallVsPass": "最佳鸣牌 {{call}}，跳过 {{pass}}"
+      "policyCallVsPass": "最佳鸣牌 {{call}}，跳过 {{pass}}",
+      "afterMeld": "副露后：{{shanten}}向听，未见有效牌{{unseen}}张",
+      "raisedShanten": "未估值：副露增加向听数",
+      "screened": "未估值：没有符合条件的副露路线",
+      "ronNotRated": "此时可以荣和。副露与跳过的比较不评估放弃和牌。"
     },
     "folding": {
       "safe": "第 {{turn}} 巡: 打出 {{tile}}——{{tier}}，当前最安全",
@@ -758,6 +763,10 @@
       "defense": "防守期望得点",
       "grade": "评分期望得点"
     },
-    "classicHints": "经典模式的最佳标记比较当前向听数和进张数。牌形及副露建议见原评分。"
+    "classicHints": "经典模式的最佳标记比较当前向听数和进张数。牌形及副露建议见原评分。",
+    "defenseAgainst": "防守对象",
+    "allOpponents": "所有对手",
+    "modeledWatch": "已计入听牌估计",
+    "singleOpponent": "数值与安全度仅针对{{wind}}，不代表全桌。"
   }
 }

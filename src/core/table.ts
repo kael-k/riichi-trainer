@@ -24,6 +24,7 @@ import { tileCount, type Hand } from './hand'
 import {
   beginTurn,
   canChi,
+  claimOptions,
   concealedTiles,
   createRound,
   forbiddenDiscards,
@@ -42,7 +43,7 @@ import {
   type WinRecord,
 } from './round'
 import type { MatchState } from './match'
-import { availableCalls, isFuriten, type Call, type SeatAlgorithm } from './policy'
+import { isFuriten, type Call, type SeatAlgorithm } from './policy'
 import type { ParsedTile, RiverTile, TileId } from './tiles'
 import { INITIAL_HAND_SIZE, TILES_PER_KIND } from './wall'
 
@@ -571,7 +572,10 @@ export type ActionStats =
       kind: 'call'
       models: (CallPrice | UnsupportedPrice)[]
       policy?: HououPolicy
+      ronOffered?: true
       efficiency?: CallShape
+      /** Every legal meld at this decision; nullable point EV means screened, not zero. */
+      alternatives?: { call: Call; ev: number | null; shape: CallShape }[]
     }
 
 const PUBLIC_STATS_MODELS: readonly EvModelName[] = ['houou']
@@ -581,15 +585,15 @@ const REFERENCE_STATS_MODELS: readonly EvModelName[] = ['statistical', 'houou']
  * Prices `log[at]` under Heuristic (optionally the historical reference for diagnostics), on demand — `evOf`'s rule, and heavier: an exhaustive
  * ranking per model, so it belongs off the main thread and never in a getter.
  *
- * `null` for anything that is not a decision with a price: a kita, a kan, a win, an abort, a pass,
+ * `null` for anything that is not a decision with a price: a kita, a kan, a win, an abort, a ron offer,
  * and the discard of a seat already in riichi, which is tsumogiri by rule rather than by choice.
  */
 export function actionStats(job: StatsJob): ActionStats | null {
   const entry = job.round.log[job.at]
-  if (entry?.kind !== 'discard' && entry?.kind !== 'call') return null
+  if (entry?.kind !== 'discard' && entry?.kind !== 'call' && entry?.kind !== 'pass') return null
   const core = replayTo(job.round, job.rules, job.at)
   const seat = entry.seat
-  if (core.round.players[seat].riichiAt !== undefined) return null
+  if (entry.kind === 'discard' && core.round.players[seat].riichiAt !== undefined) return null
 
   const policyHead: PolicyHead = {
     objective: job.hououObjective ?? DEFAULT_EV_SEAT.objective,
@@ -701,25 +705,42 @@ export function actionStats(job: StatsJob): ActionStats | null {
     return { ...stats, danger: { tier, safest } }
   }
 
-  const { call, from } = entry
+  const lastDiscard = core.round.discards.at(-1)
+  if (!lastDiscard) return null
+  const call = entry.kind === 'call' ? entry.call : null
+  const from = entry.kind === 'call' ? entry.from : lastDiscard.seat
   // the claim is still open, so the discard it hangs on is the last one made
-  const tile = core.round.discards.at(-1)!.tile
+  const tile = lastDiscard.tile
   const chi = canChi(core.round, core.options, seat, from)
+  const offers = claimOptions(core.round, core.options, seat, tile, from)
+  // rankCalls compares melds with passing; it has no counterfactual for declining a win.
+  if (!offers.length) return null
+  if (offers.some((o) => o.kind === 'ron')) return { kind: 'call', models: [], ronOffered: true }
   if (
-    core.options.noKuikae &&
-    !availableCalls(view.hand, tile.id, chi, view.calledKan, true).some(
-      (legal) => legal.kind === call.kind && legal.from.join() === call.from.join(),
-    )
+    call &&
+    !offers.some((legal) => legal.kind === call.kind && legal.from.join() === call.from.join())
   )
     return null
+  let alternatives: Extract<ActionStats, { kind: 'call' }>['alternatives']
   const models = price((opts) => {
     const ranked = rankCalls(view, tile, chi, opts)
+    if (opts.model?.name === 'houou')
+      alternatives = offers.flatMap((offer) => {
+        if (offer.kind === 'ron') return []
+        const candidate: Call = { kind: offer.kind, from: offer.from }
+        const scored = ranked.find(
+          (r) => r.call?.kind === candidate.kind && r.call.from.join() === candidate.from.join(),
+        )
+        return [
+          { call: candidate, ev: scored?.ev ?? null, shape: callShape(view, tile.id, candidate) },
+        ]
+      })
     const made = ranked.find(
-      (row) => row.call?.kind === call.kind && row.call.from.join() === call.from.join(),
+      (row) => call && row.call?.kind === call.kind && row.call.from.join() === call.from.join(),
     )
     return {
       call: made?.ev ?? null,
-      // a call the log made was legal, so there was something to weigh and the pass is a row
+      // A real legal meld existed, even when every call branch was screened.
       pass: ranked.find((row) => row.call === null)!.ev,
       best: { call: ranked[0].call, ev: ranked[0].ev },
     }
@@ -737,5 +758,11 @@ export function actionStats(job: StatsJob): ActionStats | null {
         passValue: pass.ev,
       }
   }
-  return { kind: 'call', models, policy, efficiency: callShape(view, tile.id, call) }
+  return {
+    kind: 'call',
+    models,
+    policy,
+    alternatives,
+    efficiency: call ? callShape(view, tile.id, call) : undefined,
+  }
 }

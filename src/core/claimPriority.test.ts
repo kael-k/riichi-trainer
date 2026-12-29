@@ -44,6 +44,25 @@ describe('simultaneous discard claims', () => {
     expect(restored.seat).toBe(2)
   })
 
+  it('can report an explicit private pass before the public award; never emits an inferred one', () => {
+    const options = { ...opts, reportPrivatePasses: true }
+    const live = createRound(wall, 4, options)
+    replayLog(live, options, opening)
+    expect(answerClaim(live, options, { kind: 'pass' })).toMatchObject([
+      { kind: 'pass', seat: 1, from: 0, at: 1, offered: [chi] },
+      { kind: 'call', seat: 2, meld: { kind: 'pon' } },
+    ])
+    const bare = createRound(wall, 4, options)
+    const events: string[] = []
+    replayLog(
+      bare,
+      options,
+      live.log.filter((e) => e.kind !== 'pass'),
+      (event) => events.push(event.kind),
+    )
+    expect(events).not.toContain('pass')
+    expect(events).toContain('call')
+  })
   it('preserves the awarded chi in a native log from before the priority fix', () => {
     const state = createRound(wall, 4, opts)
     const legacy: LogEntry[] = [...opening, { kind: 'call', seat: 1, from: 0, call: chi }]

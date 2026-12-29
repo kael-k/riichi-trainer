@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { Tile } from '../../components/tiles/Tile'
 import { useSettings, type MatchLogRating } from '../settings/settingsStore'
 import type { DiscardAnalysis } from '../../core/discardAnalysis'
+import { openRowEvidence } from '../../core/reviewOpenRow'
+import { seatWind } from '../situation/urlCodec'
 import { tileCode } from '../../core/tiles'
 import { CandidateEvidence } from './CandidateEvidence'
 import {
@@ -222,7 +224,29 @@ function Review({
   const [expanded, setExpanded] = useState<string>()
   const solo = !!comparison.solo || comparison.snapshot.view.players.length === 1
   const defenseDrill = comparison.threats !== undefined && !solo
-  const rows = comparisonRows(analysis.candidates, comparison, analysis.matchPushScores)
+  const { view } = comparison.snapshot
+  const opponents = analysis.candidates[0]?.opponents ?? []
+  const watches = opponents
+    .map((o) => ({ opponent: o, watch: openRowEvidence(view, o.seat) }))
+    .filter((o) => o.watch?.flagged)
+  const wind = (seat: number) =>
+    t('windFull.' + seatWind(seat, view.match.dealer, view.players.length))
+  // Compare a fixed, named opponent for every tile; never rank differing priced subsets as if they
+  // represented the whole table. Leave the aggregate intact and selectable when coverage is partial.
+  const [selectedSeat, setSelectedSeat] = useState<number | undefined>(() =>
+    analysis.candidates.some((c) => c.defense.anyRonRisk.value === null)
+      ? (opponents.find((o) => o.openRead || o.yakuEvidence === 'riichi')?.seat ??
+        watches[0]?.opponent.seat)
+      : undefined,
+  )
+  const matchDefense = perspective === 'defense' && comparison.mode === 'match'
+  const defenseSeat = matchDefense ? selectedSeat : undefined
+  const rows = comparisonRows(
+    analysis.candidates,
+    comparison,
+    analysis.matchPushScores,
+    defenseSeat,
+  )
   const leaders = rows.filter((r) => r.best).length
   const first = analysis.candidates[0]
   if (!first) return <p>{t('comparison.empty')}</p>
@@ -375,6 +399,38 @@ function Review({
           </button>
         </div>
       </div>
+      {matchDefense && (
+        <section className="mb-3 rounded border border-neutral-200 px-3 py-2 text-xs dark:border-neutral-700">
+          <label className="flex flex-wrap items-center gap-2 font-semibold">
+            {t('comparison.defenseAgainst')}
+            <select
+              className="min-h-11 rounded border px-2 dark:bg-neutral-900"
+              value={selectedSeat ?? 'all'}
+              onChange={(e) =>
+                setSelectedSeat(e.target.value === 'all' ? undefined : Number(e.target.value))
+              }
+            >
+              <option value="all">{t('comparison.allOpponents')}</option>
+              {opponents.map((o) => (
+                <option key={o.seat} value={o.seat}>
+                  {wind(o.seat)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {watches.map(({ opponent: o, watch }) => (
+            <p key={o.seat}>
+              {t('log.stats.openWatch', { wind: wind(o.seat) })}:{' '}
+              {t('log.stats.openWatchMelds', { count: watch!.melds })} ·{' '}
+              {t('log.stats.openDiscardRow', { row: watch!.row })} ·{' '}
+              {o.openRead ? t('comparison.modeledWatch') : t('log.stats.openWatchUnpriced')}
+            </p>
+          ))}
+          {defenseSeat !== undefined && (
+            <p>{t('comparison.singleOpponent', { wind: wind(defenseSeat) })}</p>
+          )}
+        </section>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-neutral-200 text-xs text-neutral-600 dark:border-neutral-800 dark:text-neutral-300">
         <span>
           {t('comparison.subtitle', {
@@ -454,6 +510,14 @@ function Review({
                             </span>
                           )}
                         </span>
+                        {defenseSeat !== undefined && (
+                          <span className="text-xs font-normal">
+                            {t(
+                              'folding.tier.' +
+                                c.opponents.find((o) => o.seat === defenseSeat)!.geometry.tier,
+                            )}
+                          </span>
+                        )}
                         {(r.chosen || r.best) && (
                           <span
                             id={detailId + '-badges'}

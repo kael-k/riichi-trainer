@@ -29,7 +29,20 @@ export interface DiscardComparison {
 }
 
 export const sameVariant = (a: ParsedTile, b: ParsedTile) => a.id === b.id && a.red === b.red
-export function comparisonDefense(c: DiscardEvidence, d: DiscardComparison) {
+export function comparisonDefense(c: DiscardEvidence, d: DiscardComparison, seat?: number) {
+  if (seat !== undefined && d.mode === 'match') {
+    const opponent = c.opponents.find((o) => o.seat === seat)
+    const risk = opponent?.modeledLegalRonRisk.value ?? null
+    const conditional =
+      risk !== null && risk > 0 ? (opponent?.conditionalPointsLost.value ?? null) : null
+    // A single named opponent in isolation, not their attributed share of a full-table price.
+    return {
+      risk,
+      conditional,
+      loss: risk === 0 ? 0 : risk === null || conditional === null ? null : risk * conditional,
+      scope: 'opponent',
+    } as const
+  }
   const solo = d.solo || d.snapshot.view.players.length === 1
   const scope = solo ? 'solo' : d.threats !== undefined ? 'riichi' : 'all'
   const risk = solo
@@ -71,8 +84,9 @@ export function comparisonValues(
   c: DiscardEvidence,
   d: DiscardComparison,
   pushScores?: ReadonlyArray<{ tile: ParsedTile; ev: number }>,
+  defenseSeat?: number,
 ): Record<Metric, number | null> {
-  const { risk, loss, conditional } = comparisonDefense(c, d)
+  const { risk, loss, conditional } = comparisonDefense(c, d, defenseSeat)
   return {
     push: pushScores?.find((s) => sameVariant(c.tile, s.tile))?.ev ?? null,
     shanten: c.shanten,
@@ -121,9 +135,10 @@ export function comparisonRows(
   cs: DiscardEvidence[],
   d: DiscardComparison,
   pushScores?: ReadonlyArray<{ tile: ParsedTile; ev: number }>,
+  defenseSeat?: number,
 ): ComparisonRow[] {
   return cs.map((candidate) => {
-    const values = comparisonValues(candidate, d, pushScores)
+    const values = comparisonValues(candidate, d, pushScores, defenseSeat)
     return {
       candidate,
       values,

@@ -99,7 +99,13 @@ export function actionRow(
   comparison?: DiscardComparison,
   reviewHand = true,
 ): MatchRow | undefined {
-  if (!('seat' in event) || event.kind === 'draw' || event.kind === 'abort') return undefined
+  if (
+    !('seat' in event) ||
+    event.kind === 'draw' ||
+    event.kind === 'abort' ||
+    (event.kind === 'pass' && !reviewHand)
+  )
+    return undefined
   const { round, options } = core
   const seat = event.seat
   const wind = seatWind(seat, round.match.dealer, round.players.length)
@@ -107,7 +113,7 @@ export function actionRow(
     key,
     params: { ...params, wind },
     seat,
-    ...(event.kind !== 'discard' && { tableAnnouncement: true }),
+    ...(event.kind !== 'discard' && event.kind !== 'pass' && { tableAnnouncement: true }),
     situation: situationAt(seat, at),
     // A recommendation may name tiles still concealed. Keep hidden live bot hands out of review.
     ...(at !== undefined &&
@@ -144,6 +150,16 @@ export function actionRow(
           comparison.tile.red === event.tile.red && { comparison }),
       }
     }
+    case 'pass':
+      return row(
+        'log.match.pass',
+        {
+          from: seatWind(event.from, round.match.dealer, round.players.length),
+          tile: tileCode(event.tile.id, event.tile.red),
+          offers: [...new Set(event.offered.map((o) => o.kind))],
+        },
+        event.at,
+      )
     case 'riichi':
       return row('log.match.riichi', {})
     case 'call': {

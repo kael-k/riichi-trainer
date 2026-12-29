@@ -655,7 +655,8 @@
         "sanchahou": "Triplo ron: non modellato, la mano si ferma prima",
         "stopped": "Il motore rifiuta la prossima azione del log, quindi la mano si ferma qui",
         "pays": "Il motore liquida questa mano diversamente dal log (log → motore)"
-      }
+      },
+      "pass": "{{wind}} passa su {{offers}} da {{from}}: {{tile}}"
     },
     "stats": {
       "line": "{{label}}: {{facts}}",
@@ -714,7 +715,11 @@
       "policyPass": "passa",
       "policyCall": "{{kind}} con {{tiles}}",
       "policyNoCall": "nessuna chiamata ha superato il filtro",
-      "policyCallVsPass": "migliore chiamata {{call}} contro passare {{pass}}"
+      "policyCallVsPass": "migliore chiamata {{call}} contro passare {{pass}}",
+      "afterMeld": "Dopo la chiamata: {{shanten}} shanten, {{unseen}} copie utili non visibili",
+      "raisedShanten": "Nessuna stima: la chiamata aumenta lo shanten",
+      "screened": "Nessuna stima: nessun percorso a mano aperta supera il filtro",
+      "ronNotRated": "Ron era disponibile. Il confronto tra chiamare e passare non valuta la rinuncia a una vittoria."
     },
     "folding": {
       "safe": "Turno {{turn}}: scartato {{tile}} — {{tier}}, il più sicuro disponibile",
@@ -867,6 +872,10 @@
       "defense": "EV difensivo (pt)",
       "grade": "EV del criterio (pt)"
     },
-    "classicHints": "Nel metodo classico i migliori scarti sono a pari shanten e ukeire immediati. Il giudizio originale conserva i consigli su forma e chiamate."
+    "classicHints": "Nel metodo classico i migliori scarti sono a pari shanten e ukeire immediati. Il giudizio originale conserva i consigli su forma e chiamate.",
+    "defenseAgainst": "Difesa contro",
+    "allOpponents": "Tutti gli avversari",
+    "modeledWatch": "Incluso nella stima di tenpai",
+    "singleOpponent": "Valori e indicatori di sicurezza si riferiscono solo a {{wind}}, non a tutto il tavolo."
   }
 }
