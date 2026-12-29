@@ -297,17 +297,23 @@ test('linked deep closed hand prices the competing ordinary route and explains i
   await expect(choice(page, '9p')).toBeVisible()
   await choice(page, '9p').click()
   const log = await openLog(page)
-  await expect(log.getByText(/Heuristic reference.*push: discard/)).toBeVisible({ timeout: 45_000 })
+  // A native link now also contains ratings for earlier decisions in the prefix. Select
+  // the action sentence for the 9p we actually threw, not whichever policy priced first.
+  const row = log.getByRole('listitem').filter({
+    has: page.locator('p:has(use[href="#tile-9p"])').filter({ hasText: /discarded/ }),
+  })
+  const recommendation = row.getByText(/Heuristic reference.*push: discard/)
+  await expect(recommendation).toBeVisible({ timeout: 45_000 })
   // Placement recommendation is for Haku, not nine man; the inspector keeps
   // the minimum-shanten and ordinary projections distinct instead of adding them.
-  const recommendation = log.getByText(/Heuristic reference.*push: discard/)
   await expect(recommendation.locator('use[href="#tile-5z"]')).toHaveCount(1)
   await recommendation
     .locator('xpath=ancestor::li')
     .getByRole('button', { name: 'Show details', exact: true })
     .click()
   await expect(recommendation).toContainText('best push follows the ordinary-hand route')
-  const dialog = await openComparison(page)
+  await row.getByRole('button', { name: 'Compare discards', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Compare discards' })
   const nine = dialog.getByRole('button', { name: 'Inspect 9p', exact: true })
   await expect(nine).toBeVisible({ timeout: 45_000 })
   await nine.click()
