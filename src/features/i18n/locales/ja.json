@@ -548,7 +548,8 @@
         "sanchahou": "三家和は未対応のため、その直前で局を止めます",
         "stopped": "エンジンが牌譜の次の手を受け付けないため、ここで局を止めます",
         "pays": "エンジンの精算が牌譜と異なります（牌譜 → エンジン）"
-      }
+      },
+      "pass": "{{wind}}：{{from}}の {{tile}} を見送り（{{offers}}）"
     },
     "stats": {
       "line": "{{label}}：{{facts}}",
@@ -607,7 +608,11 @@
       "policyPass": "スルー",
       "policyCall": "{{tiles}} で{{kind}}",
       "policyNoCall": "評価対象の鳴きなし",
-      "policyCallVsPass": "最善の鳴き {{call}} ／ スルー {{pass}}"
+      "policyCallVsPass": "最善の鳴き {{call}} ／ スルー {{pass}}",
+      "afterMeld": "副露後：{{shanten}}シャンテン、見えていない有効牌{{unseen}}枚",
+      "raisedShanten": "評価なし：副露でシャンテン数が増える",
+      "screened": "評価なし：条件を満たす副露手の進行なし",
+      "ronNotRated": "ロンできる場面です。副露と見送りの評価では、和了を見送る判断は評価しません。"
     },
     "folding": {
       "safe": "{{turn}}巡目: {{tile}}を切った——{{tier}}、この局面で最も安全",
@@ -758,6 +763,10 @@
       "defense": "守備期待値（点）",
       "grade": "採点期待値（点）"
     },
-    "classicHints": "従来方式の最善表示は現在の向聴数と受入枚数を比較します。牌姿や鳴きの助言は元の判定に表示されます。"
+    "classicHints": "従来方式の最善表示は現在の向聴数と受入枚数を比較します。牌姿や鳴きの助言は元の判定に表示されます。",
+    "defenseAgainst": "守備の対象",
+    "allOpponents": "相手全員",
+    "modeledWatch": "聴牌推定に反映",
+    "singleOpponent": "数値と安全度は{{wind}}に対するものです。他家全員に対する評価ではありません。"
   }
 }

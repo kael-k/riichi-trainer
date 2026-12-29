@@ -1,3 +1,6 @@
+import { StrictMode } from 'react'
+import thirdRow from '../../core/testdata/native-third-row.json'
+import { actionStats } from '../../core/table'
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { HONOR, PIN, parseTenhou } from '../../core/tiles'
@@ -67,6 +70,60 @@ describe('linkedSeats', () => {
 })
 
 describe('useMatchRound', () => {
+  it('restores the native South log at its original decision boundaries without duplicating a rewind', () => {
+    useLog.getState().clear()
+    const situation = decodeSituation(new URLSearchParams(thirdRow))
+    const options = { ...BARE, aka: true, seats: linkedSeats(situation) }
+    const hook = renderHook((link: Situation) => useMatchRound(options, link), {
+      initialProps: situation,
+      wrapper: StrictMode,
+    })
+    const rows = useLog.getState().entries
+    expect(rows.filter((r) => r.key === 'log.dealt')).toHaveLength(1)
+    expect(rows.filter((r) => r.key === 'log.match.discard')).toHaveLength(51)
+    expect(rows.filter((r) => r.key === 'log.match.call').map((r) => [r.params, r.stats])).toEqual([
+      [{ wind: 'N', from: 'E', kind: 'pon', called: '2s', tiles: '2s 2s' }, undefined],
+      [{ wind: 'E', from: 'N', kind: 'chi', called: '7p', tiles: '8p 9p' }, undefined],
+    ])
+    const passes = rows.filter((r) => r.key === 'log.match.pass')
+    expect(passes.map((r) => [r.params?.from, r.params?.tile, r.params?.offers])).toEqual([
+      ['E', '5p', ['pon']],
+      ['W', '0p', ['pon']],
+      ['N', '5m', ['pon']],
+    ])
+    for (const r of passes) {
+      expect(r.tableAnnouncement).toBeUndefined()
+      const link = decodeSituation(new URLSearchParams(r.situation))
+      expect(link.log.length).toBe(r.stats!.at)
+      const stats = actionStats(r.stats!)
+      expect(stats).toMatchObject({
+        kind: 'call',
+        alternatives: [
+          {
+            call: { kind: 'pon' },
+            ev: null,
+            shape: { pass: { shanten: 1 }, bestAfter: { shanten: 2 } },
+          },
+        ],
+      })
+    }
+    const reviewed = rows.filter((r) => r.comparison)
+    expect(reviewed.length).toBeGreaterThan(5)
+    for (const r of reviewed) {
+      expect(r.seat).toBe(1)
+      expect(r.stats!.at).toBe(decodeSituation(new URLSearchParams(r.situation)).log.length)
+      const before = situation.log.slice(0, r.stats!.at)
+      expect(r.comparison!.snapshot.view.discardHistory).toHaveLength(
+        before.filter((e) => e.kind === 'discard').length,
+      )
+    }
+    expect(rows.filter((r) => r.seat !== 1).every((r) => !r.stats && !r.comparison)).toBe(true)
+    const before = useLog.getState().undoTargets.length
+    hook.rerender(decodeSituation(new URLSearchParams(passes.at(-1)!.situation)))
+    expect(hook.result.current.claim).toMatchObject({ kind: 'discard', seat: 1 })
+    expect(useLog.getState().entries).toHaveLength(rows.length)
+    expect(useLog.getState().undoTargets).toHaveLength(before)
+  })
   it.each([false, true])(
     'releases only the completed manual discard comparison (sanma=%s)',
     (sanma) => {
@@ -102,6 +159,42 @@ describe('useMatchRound', () => {
     },
   )
 
+  it.each([false, true])(
+    'restores a recorded manual pon pass without leaking opponent hands (sanma=%s)',
+    (sanma) => {
+      useLog.getState().clear()
+      const wall = wallWithHands(
+        ['119m2468p24689s1z', '19m135679p99s237z'].map(parseTenhou),
+        sanma,
+        false,
+        'native-pass',
+      )
+      const nine = parseTenhou('9s')[0]
+      const link = {
+        ...NO_LINK,
+        wall,
+        sanma,
+        seat: 'S' as const,
+        log: [
+          { kind: 'discard' as const, seat: 0, tile: nine, fromDrawn: false, riichi: false },
+          { kind: 'pass' as const, seat: 1 },
+        ],
+      }
+      renderHook(() => useMatchRound({ ...BARE, sanma, seats: linkedSeats(link) }, link))
+      const rows = useLog.getState().entries
+      expect(rows.filter((r) => r.key === 'log.match.pass')).toHaveLength(1)
+      const pass = rows.find((r) => r.key === 'log.match.pass')!
+      expect(pass).toMatchObject({ seat: 1, params: { offers: expect.arrayContaining(['pon']) } })
+      const stats = actionStats(pass.stats!)
+      expect(stats).toMatchObject({
+        kind: 'call',
+        alternatives: expect.arrayContaining([
+          expect.objectContaining({ call: { kind: 'pon', from: [nine.id, nine.id] } }),
+        ]),
+      })
+      expect(rows.filter((r) => r.seat !== 1).every((r) => !r.stats)).toBe(true)
+    },
+  )
   it.each(['chi', 'pon', 'minkan', 'pass'] as const)(
     'logs the awarded manual %s, not its offer, and restores the claim at its rewind',
     (kind) => {
@@ -135,6 +228,16 @@ describe('useMatchRound', () => {
       if (kind === 'pass') {
         act(() => result.current.answer({ kind }))
         expect(calls()).toHaveLength(0)
+        const skipped = useLog.getState().entries.filter((r) => r.key === 'log.match.pass')
+        expect(skipped).toHaveLength(1)
+        expect(skipped[0]).toMatchObject({ seat: 1, params: { wind: 'S', from: 'E', tile: '9s' } })
+        expect(skipped[0].tableAnnouncement).toBeUndefined()
+        expect(actionStats(skipped[0].stats!)).toMatchObject({
+          kind: 'call',
+          alternatives: expect.arrayContaining([
+            expect.objectContaining({ call: { kind: 'pon', from: [nine.id, nine.id] } }),
+          ]),
+        })
         return
       }
       const option = offer.options.find((op) => op.kind === kind)!

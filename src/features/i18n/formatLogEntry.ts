@@ -187,6 +187,20 @@ export function formatLogEntry(entry: LogEntry, t: TFunction): string {
   // *wind letter* rather than a seat index — a match rotates its dealer, so only the writer knows
   // which wind a seat was sitting — and the two-letter rows (`call`) name both. All that is left
   // here is turning those letters into words, plus the call's own kind.
+  if (entry.key === 'log.match.pass') {
+    const { wind, from, tile, offers } = entry.params as {
+      wind: Wind
+      from: Wind
+      tile: string
+      offers: string[]
+    }
+    return t('log.match.pass', {
+      wind: t('wind.' + wind),
+      from: t('wind.' + from),
+      tile,
+      offers: offers.map((kind) => t('seats.claim.' + kind)).join(' / '),
+    })
+  }
   if (entry.key === 'log.match.call') {
     const { wind, from, kind, tiles, called } = entry.params as unknown as {
       wind: Wind
@@ -299,7 +313,12 @@ export function formatStatsLines(
   sanma = false,
   summary?: MatchLogRating,
 ): string[] {
-  if ((summary === 'heuristic' && !stats.policy) || (summary === 'efficiency' && !stats.efficiency))
+  if (stats.kind === 'call' && stats.ronOffered) return [t('log.stats.ronNotRated')]
+  const passOptions = made.kind === 'pass' && stats.kind === 'call' ? stats.alternatives : undefined
+  if (
+    (summary === 'heuristic' && !stats.policy) ||
+    (summary === 'efficiency' && !stats.efficiency && !passOptions?.length)
+  )
     return [t('log.stats.noRating')]
   const points = new Intl.NumberFormat(locale, {
     signDisplay: 'exceptZero',
@@ -342,9 +361,13 @@ export function formatStatsLines(
           return line(label, facts)
         }
         const facts = [
-          price.call === null
-            ? t('log.stats.notPriced')
-            : t('log.stats.call', { ev: ev(price.call) }),
+          ...(made.kind === 'pass'
+            ? []
+            : [
+                price.call === null
+                  ? t('log.stats.notPriced')
+                  : t('log.stats.call', { ev: ev(price.call) }),
+              ]),
           t('log.stats.pass', { ev: ev(price.pass) }),
         ]
         const best = price.best.call
@@ -353,7 +376,7 @@ export function formatStatsLines(
           best !== null &&
           best.kind === made.call.kind &&
           best.from.join() === made.call.from.join()
-        if (!same) {
+        if (!same && !(made.kind === 'pass' && best === null)) {
           facts.push(
             best === null
               ? t('log.stats.bestPass')
@@ -368,6 +391,52 @@ export function formatStatsLines(
           facts.push(t('log.stats.noOpenRisk'))
         return line(label, facts)
       })
+  if (
+    stats.kind === 'call' &&
+    stats.alternatives?.length &&
+    (!summary || (made.kind === 'pass' && summary === 'efficiency'))
+  ) {
+    const raw = summary === 'efficiency'
+    const optionLines = stats.alternatives.map(({ call, ev: score, shape }) => {
+      const after = shape.bestAfter ?? shape.beforeReplacement
+      const label =
+        t('seats.claim.' + call.kind) + ' (' + call.from.map((id) => tileCode(id)).join(' ') + ')'
+      const facts = [
+        t('log.stats.shapePass', {
+          count: t('log.stats.shapeCount', {
+            shanten: shape.pass.shanten,
+            unseen: shape.pass.unseen,
+          }),
+        }),
+      ]
+      if (after)
+        facts.push(t('log.stats.afterMeld', { shanten: after.shanten, unseen: after.unseen }))
+      if (!raw)
+        facts.push(
+          score !== null
+            ? t('log.stats.ev', { ev: ev(score) })
+            : t(
+                after && after.shanten > shape.pass.shanten
+                  ? 'log.stats.raisedShanten'
+                  : 'log.stats.screened',
+              ),
+        )
+      return line(label, facts)
+    })
+    if (raw) {
+      if (optionLines.length === 1) return optionLines
+      // Several legal chi shapes are alternatives, not a tie broken by enumeration order.
+      const { pass } = stats.alternatives[0].shape
+      return [
+        line(t('log.stats.shapeLabel'), [
+          t('log.stats.shapePass', {
+            count: t('log.stats.shapeCount', { shanten: pass.shanten, unseen: pass.unseen }),
+          }),
+        ]),
+      ]
+    }
+    lines.push(...optionLines)
+  }
   if (!summary && stats.kind === 'discard' && stats.danger) {
     lines.push(
       line(t('log.stats.heuristic'), [

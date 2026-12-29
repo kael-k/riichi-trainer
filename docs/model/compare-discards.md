@@ -39,6 +39,19 @@ evidence, including the separately labeled points what-if. The two-column compar
 not their ratings or ordinary discards; **All seats** shows the full transcript. Live bot actions
 are reviewed only when opponent hands were visible at the time.
 
+Opening a native Match link restores the decisions already recorded in its wall and action log,
+not just the tiles on the felt. Actual calls include the caller, source and physical tiles. Your
+explicit pass on a legal offer is a separate decision: expand it to compare passing with the
+available melds. A call that increases shanten can be legal but unpriced. No pass or private
+rating is inferred for a concealed opponent.
+
+In **Compare discards → Defense**, choose a named opponent to compare every tile against the
+same seat. The table shows that seat’s public safety labels, estimated ron risk, conditional
+payment and immediate expected loss when available. If the full table is not priced, the view
+initially selects a recognized threat or open-hand watch when one exists. An open-hand watch is
+not confirmed tenpai. A dash means unknown, not safe; a zero against one opponent is not a
+table-wide zero. **All opponents** keeps the original full-table estimates.
+
 ## Which question is the trainer grading?
 
 | Trainer            | Default (no Heuristic grading)            | Optional grading objectives                                                       |

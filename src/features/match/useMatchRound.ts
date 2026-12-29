@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   createMatch,
   settleRound,
@@ -6,8 +6,15 @@ import {
   type MatchState,
   type Settlement,
 } from '../../core/match'
-import { roundResult, type LogEntry, type RoundOptions, type RoundState } from '../../core/round'
+import {
+  roundResult,
+  type RoundEvent,
+  type LogEntry,
+  type RoundOptions,
+  type RoundState,
+} from '../../core/round'
 import type { TenhouRoundInput } from '../../core/tenhouLog'
+import { encodeLog } from '../../core/actionLog'
 import { type ParsedTile } from '../../core/tiles'
 import { completeWall } from '../../core/wall'
 import { matchDefaultModes, resolveSeatConfig, type SeatConfig } from '../settings/tableSettings'
@@ -23,8 +30,15 @@ import {
 import { splitDrawn, type TableCore } from '../../core/table'
 import type { DiscardComparison } from '../analysis/comparison'
 import { type MatchResultParams } from '../i18n/formatLogEntry'
-import { useRound, type RoundEventContext } from '../table/useRound'
-import { actionRow, matchComparison, resultParams, resultRow, roundWinds } from './matchRows'
+import { roundSituation, useRound, type RoundEventContext } from '../table/useRound'
+import {
+  actionRow,
+  matchComparison,
+  resultParams,
+  resultRow,
+  roundWinds,
+  type MatchRow,
+} from './matchRows'
 
 /**
  * Sequences rounds into a match on top of `useRound` — the same layer every board trainer sits
@@ -161,7 +175,17 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
   }
 
   const log = useLog((s) => s.log)
-  const loggedWall = useRef<ParsedTile[] | undefined>(undefined)
+  // Rewinding keeps the previous attempt in the session log. Rebuild only missing historical
+  // entries; a newly played decision after rewinding still gets its own review and undo point.
+  const histories = useRef(new Map<string, Set<string>>())
+  const activeHistory = useRef(new Set<string>())
+  const rowKey = (event: RoundEvent, core: TableCore) => {
+    const kind = event.kind === 'riichi' ? 'discard' : event.kind
+    const at = core.round.log.findLastIndex(
+      (e) => e.kind === kind && 'seat' in event && e.seat === event.seat,
+    )
+    return event.kind + ':' + encodeLog(core.round.log.slice(0, at + 1))
+  }
   // Match never publishes candidate tiles from hidden live bot hands. Only the user's own
   // completed manual decision can release its pre-discard evidence.
   const pendingComparison = useRef<
@@ -186,6 +210,7 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
     // free play against bots — a manual seat is asked about every other seat's discard rather
     // than silently skipped
     claims: true,
+    reportPrivatePasses: true,
     // daiminkan/kakan — match-only ruleset, not a permission; `chooseCall` never sees the flag, so
     // no bot anywhere else ever takes a minkan regardless of this being on
     calledKan: true,
@@ -203,7 +228,8 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
   }
 
   function onEvent({ event, core, replaying, logLength }: RoundEventContext) {
-    if (replaying) return
+    if (replaying && event.kind !== 'win' && event.kind !== 'exhaustive' && event.kind !== 'abort')
+      return
     if (event.kind === 'win' || event.kind === 'exhaustive' || event.kind === 'abort') {
       if (settledFor.current === core.round) return
       settledFor.current = core.round
@@ -235,6 +261,9 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
         return [...rounds.filter((r) => roundKey(r.match) !== key), entry]
       })
 
+      const endKey = 'end:' + encodeLog(core.round.log)
+      if (replaying && activeHistory.current.has(endKey)) return
+      activeHistory.current.add(endKey)
       log(
         resultRow(
           core.round,
@@ -267,12 +296,21 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
       core,
       (seat, at) =>
         manualSeats.includes(seat)
-          ? situationQuery(core.round.log.slice(0, event.kind === 'call' ? at : logLength), seat)
+          ? situationQuery(
+              core.round.log.slice(
+                0,
+                event.kind === 'call' || event.kind === 'pass' ? at : logLength,
+              ),
+              seat,
+            )
           : undefined,
       comparison,
       options.showOpponentHands || ('seat' in event && manualSeats.includes(event.seat)),
     )
-    if (row) log(row)
+    if (row) {
+      activeHistory.current.add(rowKey(event, core))
+      log(row)
+    }
   }
 
   const table = useRound({
@@ -284,17 +322,54 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
     replay: wall === situation.wall ? situation.log : undefined,
     showReads: options.showSeatWaits || options.showOpponentHands,
     pace: options.pace,
+    collectReplay(core) {
+      const rows: { key: string; row: MatchRow }[] = []
+      const queryAt = (index: number, seat: number) =>
+        encodeSituation({
+          ...roundSituation(core.round.wall, core.round.log.slice(0, index), core.options, seat),
+          format: options.format,
+          kiriageMangan: options.kiriageMangan,
+        })
+      let comparison: DiscardComparison | undefined
+      return {
+        beforeDiscard(entry) {
+          comparison = manualSeats.includes(entry.seat)
+            ? matchComparison(core, entry.seat, entry.tile)
+            : undefined
+        },
+        event(event) {
+          const manual = 'seat' in event && manualSeats.includes(event.seat)
+          if (event.kind === 'pass' && !manual) return
+          const at = core.round.log.length - 1
+          const row = actionRow(
+            event,
+            core,
+            (seat, index) => (manual ? queryAt(index ?? at, seat) : undefined),
+            comparison,
+            manual || options.showOpponentHands,
+          )
+          if (event.kind === 'discard') comparison = undefined
+          if (row) rows.push({ key: rowKey(event, core), row })
+        },
+        commit() {
+          const deal = queryAt(0, seatIndex)
+          let known = histories.current.get(deal)
+          if (!known) {
+            known = new Set()
+            histories.current.set(deal, known)
+            log({ key: 'log.dealt', situation: deal })
+          }
+          activeHistory.current = known
+          for (const { key, row } of rows) {
+            if (known.has(key)) continue
+            known.add(key)
+            log(row)
+          }
+        },
+      }
+    },
     onEvent,
   })
-
-  /** The deal itself, as its own log row — one per board, keyed on wall identity (the round
-   *  build effect below runs more than once per mount, StrictMode included). */
-  useEffect(() => {
-    if (loggedWall.current === wall) return
-    loggedWall.current = wall
-    log({ key: 'log.dealt', situation: situationQuery([]) })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wall])
 
   /** Deals the next round: a fresh wall (new array identity — the trick `useRound` redeals on)
    *  and the match state `settleRound` already stepped to. Both land in the same commit, so the

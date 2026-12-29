@@ -106,6 +106,9 @@ export interface RoundOptions {
    *  trainer that interrupted every ponnable tile with a prompt would be grading a different
    *  skill. The free-play boards turn it on. Independent of `calls`, which is about the AI. */
   claims?: boolean
+  /** Opt in to private transcript events for explicitly recorded declines. Other consumers
+   * continue to receive only the public outcome when a pass is followed by an awarded meld. */
+  reportPrivatePasses?: boolean
   /** Called kan — daiminkan (kan on a discard, via `claimOptions`/`answerClaim`) and kakan (a
    *  seat's own added kan on a pon it already holds, via `callKakan`). **Ruleset, not permission**
    *  (a ruleset switch, not a permission): defaults `false`, set `true` only by the match trainer's own
@@ -257,6 +260,15 @@ export type RoundEvent =
   | { kind: 'draw'; seat: number; tile: ParsedTile }
   | { kind: 'discard'; seat: number; tile: RiverTile }
   | { kind: 'riichi'; seat: number }
+  /** Only an explicitly recorded decision, never an inferred replay pass. */
+  | {
+      kind: 'pass'
+      seat: number
+      from: number
+      tile: ParsedTile
+      offered: ClaimOption[]
+      at: number
+    }
   | { kind: 'call'; seat: number; from: number; meld: Meld }
   | { kind: 'win'; win: WinRecord }
   | { kind: 'exhaustive' }
@@ -1717,10 +1729,22 @@ export function answerClaim(
   }
   // logged *before* `resolveReactions` runs, so a declining seat's pass sits ahead of whatever
   // entry a later seat's ron/call appends on the same discard
-  if (record && answer.kind === 'pass') state.log.push({ kind: 'pass', seat: claim.seat })
+  const pass: RoundEvent[] = []
+  if (record && answer.kind === 'pass') {
+    const at = state.log.push({ kind: 'pass', seat: claim.seat }) - 1
+    if (options.reportPrivatePasses && claim.options.length)
+      pass.push({
+        kind: 'pass',
+        seat: claim.seat,
+        from: claim.from,
+        tile: claim.tile,
+        offered: claim.options,
+        at,
+      })
+  }
   claim.answers[claim.seat] = answer
   state.claim = undefined
-  return resolveReactions(state, options, claim.from, claim.tile, claim.answers)
+  return [...pass, ...resolveReactions(state, options, claim.from, claim.tile, claim.answers)]
 }
 
 /** Re-resolves the claim the board is waiting on from scratch, without adding an answer — for

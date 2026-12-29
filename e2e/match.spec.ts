@@ -11,6 +11,9 @@ import { expect, test, type Page } from '@playwright/test'
  */
 
 const FIXTURE = 'src/core/testdata/convlog.json'
+const nativeThirdRow = JSON.parse(
+  readFileSync('src/core/testdata/native-third-row.json', 'utf8'),
+) as Record<string, string>
 
 /** The HUD is in the DOM twice (the strip, and the float held sideways); one is `display: none`,
  *  which role queries already skip but a test id does not. */
@@ -246,4 +249,50 @@ test('a loaded kiriage mangan shows the recorded payment in the website log', as
   await result.getByRole('button', { name: 'Show detail' }).click()
   await expect(result.getByText('Mangan', { exact: true })).toBeVisible()
   await expect(result.getByText(/8,300/)).toHaveCount(2)
+})
+
+test('shared native Match restores calls and declined meld reviews; Defense separates each opponent', async ({
+  page,
+}) => {
+  test.setTimeout(100_000)
+  await page.goto('/match?' + new URLSearchParams(nativeThirdRow))
+  const log = page.getByTestId('session-panel').or(page.getByTestId('log-drawer'))
+  const open = async () => {
+    if (!(await log.count())) await nav(page, 'Show log').click()
+  }
+  await open()
+  const calls = log.getByRole('listitem').filter({ hasText: /(N: Pon|E: Chi)/ })
+  await expect(calls).toHaveCount(2)
+  const passes = log.getByRole('listitem').filter({ hasText: /S passed on Pon/ })
+  await expect(passes).toHaveCount(3)
+  await passes.first().scrollIntoViewIfNeeded()
+  await passes.first().getByRole('button', { name: 'Show details' }).click()
+  await expect(passes.first().getByText(/the meld increases shanten/)).toBeVisible({
+    timeout: 45_000,
+  })
+  await nav(page, 'All seats').click()
+  await expect(calls).toHaveCount(2)
+  await expect(calls.getByRole('button', { name: 'Show details' })).toHaveCount(0)
+  await expect(passes).toHaveCount(3)
+  await nav(page, 'This seat + calls').click()
+  if (await page.getByTestId('log-drawer').count()) await page.keyboard.press('Escape')
+  await page
+    .getByTestId('hand-strip')
+    .locator('button')
+    .filter({ has: page.locator('use[href="#tile-9p"]') })
+    .first()
+    .click()
+  await open()
+  await log.getByRole('button', { name: 'Compare discards' }).first().click()
+  const dlg = page.getByRole('dialog', { name: 'Compare discards' })
+  await dlg.getByRole('button', { name: 'Defense', exact: true }).click({ timeout: 45000 })
+  const target = dlg.getByRole('combobox', { name: 'Defense against' })
+  await expect(dlg.getByText(/Open-hand watch: East/)).toBeVisible()
+  await expect(dlg.getByText(/Open-hand watch: North/)).toBeVisible()
+  await target.selectOption({ label: 'East' })
+  await expect(dlg.getByText(/apply to East only/)).toBeVisible()
+  // East discarded honors; exact genbutsu is known even if the table has unpriced opponents.
+  await expect(dlg.getByText('Genbutsu', { exact: true }).first()).toBeVisible()
+  await target.selectOption({ label: 'All opponents' })
+  await expect(dlg.getByText(/apply to East only/)).toHaveCount(0)
 })

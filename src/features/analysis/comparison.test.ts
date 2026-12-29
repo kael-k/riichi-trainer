@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { ComparisonRow, Metric, Sort } from './comparison'
-import { sortedRows } from './comparison'
+import { comparisonDefense, sortedRows, type DiscardComparison } from './comparison'
 import { parseTenhou, tileCode } from '../../core/tiles'
 import type { DiscardEvidence } from '../../core/discardAnalysis'
 
@@ -36,4 +36,33 @@ it('ranks nonleaders by their complete grading vector, with stable ties and unpr
     sortedRows(ranked, 'objective', reversed).map((r) => tileCode(r.candidate.tile.id))
   expect(order(false)).toEqual(['4m', '6m', '3m', '5m', '2m', '1m'])
   expect(order(true)).toEqual(['2m', '3m', '5m', '6m', '4m', '1m'])
+})
+
+it('shows only the selected seat’s legal ron risk and cost, not the modeled subset or full table', () => {
+  const decision = {
+    mode: 'match',
+    tile: rows[0].candidate.tile,
+    snapshot: { view: { players: [{}, {}, {}, {}] } },
+  } as unknown as DiscardComparison
+  const c = {
+    defense: { anyRonRisk: { value: null }, immediateExpectedLoss: { value: null } },
+    opponents: [
+      { seat: 0, modeledLegalRonRisk: { value: 0.08 }, conditionalPointsLost: { value: 6000 } },
+      { seat: 2, modeledLegalRonRisk: { value: null }, conditionalPointsLost: { value: null } },
+      { seat: 3, modeledLegalRonRisk: { value: 0 }, conditionalPointsLost: { value: null } },
+    ],
+  } as DiscardEvidence
+  expect(comparisonDefense(c, decision)).toMatchObject({ risk: null, loss: null, scope: 'all' })
+  expect(comparisonDefense(c, decision, 0)).toMatchObject({
+    risk: 0.08,
+    loss: 480,
+    conditional: 6000,
+    scope: 'opponent',
+  })
+  expect(comparisonDefense(c, decision, 2)).toMatchObject({
+    risk: null,
+    loss: null,
+    conditional: null,
+  })
+  expect(comparisonDefense(c, decision, 3)).toMatchObject({ risk: 0, loss: 0, conditional: null })
 })
