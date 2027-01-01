@@ -1,2 +1,5 @@
 # third-party fixtures, kept byte-for-byte as published (see each NOTICE)
 src/core/testdata/
+
+# Regenerate these with ml/train.py to preserve model and manifest hashes
+ml/pilot/*.json

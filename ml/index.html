@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="./preview.css" />
+    <title>Balanced pilot · Riichi Trainer</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <img src="/favicon.svg" width="24" height="32" alt="" />
+          Riichi Trainer <span class="tag">Local pilot</span>
+        </div>
+        <a href="#guide">Reading the estimates ↓</a>
+      </header>
+      <div class="intro">
+        <div>
+          <h1>Balanced</h1>
+          <p>Compare discards in a four-player hanchan.</p>
+        </div>
+        <form id="controls">
+          <label
+            >Hand seed
+            <input
+              id="seed"
+              value="bamboo-26"
+              required
+              maxlength="64"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </label>
+          <label
+            >Table discards
+            <select id="stage">
+              <option value="0">Opening</option>
+              <option value="24" selected>After 24</option>
+              <option value="40">After 40</option>
+            </select>
+          </label>
+          <button class="primary" type="submit">Deal</button>
+          <button id="shuffle" type="button" title="Random seed" aria-label="Deal a random seed">
+            <svg
+              viewBox="0 0 24 24"
+              width="21"
+              height="21"
+              stroke="currentColor"
+              fill="none"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="3" width="18" height="18" rx="4" />
+              <path d="M8 8h.1M16 8h.1M8 16h.1M16 16h.1M12 12h.1" stroke-width="2.7" />
+            </svg>
+          </button>
+        </form>
+      </div>
+      <p id="notice" role="status">Loading the local pilot…</p>
+      <div id="workspace" hidden>
+        <section class="felt" aria-label="Generated position">
+          <div class="line">
+            <strong id="seat"></strong>
+            <div id="indicators">Dora indicator</div>
+          </div>
+          <div id="hand" aria-label="Choose a discard"></div>
+          <div class="line">
+            <span id="boardInfo"></span>
+            <details>
+              <summary>Public table</summary>
+              <div id="public"></div>
+            </details>
+          </div>
+        </section>
+        <p class="caution">
+          <strong>Uncalibrated pilot.</strong> These estimates reflect patterns in logged bot games.
+          They can’t tell us what would have happened after another discard.
+        </p>
+        <div class="analysis">
+          <section id="compare" class="card">
+            <div class="line">
+              <h2>Discards <span id="count"></span></h2>
+              <label
+                >Sort
+                <select id="order">
+                  <option value="policy">Policy</option>
+                  <option value="utility">Mean rank</option>
+                  <option value="net">Net points</option>
+                  <option value="speed">Ready in 2</option>
+                  <option value="win">Hand win</option>
+                  <option value="dealIn">Lowest risk</option>
+                </select>
+              </label>
+            </div>
+            <table aria-label="Compare legal discards">
+              <thead>
+                <tr>
+                  <th>Tile</th>
+                  <th>Policy</th>
+                  <th class="wide">Ready<br />in 2</th>
+                  <th>Win</th>
+                  <th>Deal-in</th>
+                  <th class="wide">Net pts</th>
+                  <th>Mean<br />rank</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+            <p class="hint">
+              Choose a tile to see its breakdown. Lower mean rank is better. A zero in the tile code
+              marks a red five.
+            </p>
+          </section>
+          <aside id="detail" class="card" tabindex="-1" aria-labelledby="selected">
+            <div class="line">
+              <div id="choice"></div>
+              <a href="#compare" class="back">All cuts ↑</a>
+            </div>
+            <dl id="overview"></dl>
+            <h3>Final placement</h3>
+            <div id="placement"></div>
+            <h3>Offense</h3>
+            <dl id="offense"></dl>
+            <h3>Immediate defense</h3>
+            <table aria-label="Immediate risk by seat">
+              <thead>
+                <tr>
+                  <th>Seat</th>
+                  <th>Can ron</th>
+                  <th>Deal-in</th>
+                  <th>Loss if<br />paid</th>
+                </tr>
+              </thead>
+              <tbody id="defense"></tbody>
+            </table>
+            <p class="hint">
+              A dash means the conditional estimate is unavailable. Opponents can overlap, so their
+              probabilities don’t add up to the table total.
+            </p>
+          </aside>
+        </div>
+      </div>
+      <section id="guide">
+        <h2>Reading the estimates</h2>
+        <div class="notes">
+          <p>
+            <strong>Policy</strong> estimates how often an outcome-weighted imitation model would
+            choose the tile. Balanced targets a better average finish. Its utility is the negative
+            mean final rank, from −4 to −1.
+          </p>
+          <p>
+            <strong>Ready in 2</strong> counts tenpai after the discard or reaching tenpai or
+            winning by your next two draws. The window closes earlier if the hand ends. Win covers
+            the rest of the hand. Gain is gross points conditional on winning.
+          </p>
+          <p>
+            <strong>Can ron</strong> means a legal immediate claim. Deal-in estimates paying a claim
+            on this discard. Loss is the amount conditional on paying. Net points cover all outcomes
+            from now through hand settlement, including deposits.
+          </p>
+          <p>
+            <strong>Scope</strong> is unlocked discards in red-five hanchan. The trainer generates
+            the table locally. Inference sees the acting hand and public information only. Native
+            settlement rules may differ from the training games.
+          </p>
+        </div>
+      </section>
+      <footer>
+        <span id="credit"></span>
+        <span>Tile art by FluffyStuff · CC0</span>
+      </footer>
+    </main>
+    <script type="module" src="./preview.ts"></script>
+  </body>
+</html>

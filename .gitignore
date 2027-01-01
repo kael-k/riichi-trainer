@@ -35,3 +35,8 @@ dist-ssr
 
 # VitePress
 docs/.vitepress/cache
+
+# Local replay and training scratch space
+__pycache__/
+.venv/
+ml/work/

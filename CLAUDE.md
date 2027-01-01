@@ -42,6 +42,10 @@ that order on pull requests too; only non-PR runs package the Pages artifact and
 **`src/assets/tiles/sprite.svg` and `src/core/hououPrior.ts` are generated and committed.** Edit the
 generator, never the output — including its comments, which the generator emits.
 
+**Local ML experiment.** See [ml/README.md](ml/README.md) for the offline pipeline and `/ml/` dev preview.
+Keep source logs outside Vite. The generated `ml/pilot/*.json` pair has its own hashes and data credit.
+The production app does not import it. Only a public `SeatView` goes into the Balanced adapter.
+
 ## Architecture
 
 Three layers: pure engine (`src/core/`), URL situation codec (`src/features/situation/urlCodec.ts`),
