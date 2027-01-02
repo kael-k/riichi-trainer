@@ -3,8 +3,8 @@ import type { SeatAlgorithm } from './policy'
 import type { Goal } from './learnedPolicy'
 import { inspectPilot, policyScores } from './learnedPolicy'
 import { learnedFeatures, learnedPosition } from './learnedFeatures'
-import balanced from '../../ml/pilot/model.json'
-import specialists from '../../ml/pilot/specialists/specialists.json'
+import balanced from '../../ml/pilot/model.json' with { type: 'json' }
+import specialists from '../../ml/pilot/specialists/specialists.json' with { type: 'json' }
 import type { ParsedTile } from './tiles'
 
 export type LearnedModel = Goal
