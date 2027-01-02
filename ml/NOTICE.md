@@ -6,12 +6,15 @@
 > licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 > Riichi Trainer filtered and sampled completed four-bot yonma hanchan from
 > 2026-12-13 UTC, replayed selected games, derived decision features and outcome
-> labels, and fitted the Balanced coefficients exported as JSON.
+> labels, and fitted the Balanced coefficients exported as JSON. The specialist follow-up
+> used the same eligible December 13 training split for an unweighted control and two
+> placement-policy fits, plus 256 sampled December 20, 2026 UTC games for evaluation only.
 
 The [RiichiLab terms](https://riichi.dev/terms) and [licensing announcement](https://github.com/smly/RiichiEnv/discussions/286)
 apply this license to games **finished on or after 2026-12-13 00:00 UTC**.
 They allow machine learning, redistribution and commercial use under the license.
-Earlier logs are outside the pilot. The pilot uses the December 13 UTC archive.
+Earlier logs are outside the pilot. The original pilot uses the December 13 UTC archive; specialist evaluation additionally
+uses the official December 20 ZIP pinned in [specialists.py](specialists.py).
 [archive.py](archive.py) pins its SHA-256, checks dates and reads the official
 [daily ZIP index](https://logs.riichi.dev/archives/mjai/v1/latest.json).
 Use the [daily downloads](https://github.com/smly/RiichiEnv/discussions/293),

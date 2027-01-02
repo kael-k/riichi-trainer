@@ -157,7 +157,7 @@ footer {
 }
 form {
   display: grid;
-  grid-template-columns: minmax(6rem, 13rem) auto auto auto;
+  grid-template-columns: auto minmax(6rem, 12rem) auto auto auto;
   align-items: end;
   gap: 9px;
 }
@@ -481,6 +481,9 @@ footer {
     width: 100%;
     grid-template-columns: minmax(0, 1fr) auto auto auto;
     gap: 6px;
+  }
+  form label:first-child {
+    grid-column: 1 / -1;
   }
   form input,
   form select {
