@@ -26,15 +26,13 @@ function nav(page: Page, name: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() =>
-    localStorage.setItem(
-      'riichi-trainer-settings',
-      JSON.stringify({
-        version: 3,
-        state: { match: { logRating: 'heuristic' } },
-      }),
-    ),
-  )
+  await page.addInitScript(() => {
+    if (localStorage.getItem('riichi-trainer-settings') === null)
+      localStorage.setItem(
+        'riichi-trainer-settings',
+        JSON.stringify({ version: 3, state: { match: { logRating: 'heuristic' } } }),
+      )
+  })
 })
 
 test('a loaded game steps forward, its log growing and priced', async ({ page }) => {

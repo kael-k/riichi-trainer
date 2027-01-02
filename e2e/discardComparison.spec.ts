@@ -10,15 +10,23 @@ function fixtureWall(hand: string, seats: number, sanma: boolean, aka: boolean, 
   return serializeTenhouOrdered(wallWithPinned(pinned, sanma, aka, 'comparison-ui'))
 }
 
-async function init(page: Page) {
-  await page.addInitScript(() =>
-    localStorage.setItem(
-      'riichi-trainer-settings',
-      JSON.stringify({
-        version: 3,
-        state: { locale: 'en', advanced: true, botDelay: 0, match: { logRating: 'heuristic' } },
-      }),
-    ),
+async function init(page: Page, classicFolding = false) {
+  await page.addInitScript(
+    (classic) =>
+      localStorage.setItem(
+        'riichi-trainer-settings',
+        JSON.stringify({
+          version: 3,
+          state: {
+            locale: 'en',
+            advanced: true,
+            botDelay: 0,
+            match: { logRating: 'heuristic' },
+            ...(classic && { folding: { model: 'classic' } }),
+          },
+        }),
+      ),
+    classicFolding,
   )
 }
 
@@ -184,7 +192,7 @@ test('table speed objective shares the same discard review and can sort alternat
 
 test('folding holds comparisons until the entire hand is over', async ({ page }) => {
   test.setTimeout(90_000)
-  await init(page)
+  await init(page, true)
   // A complete, verified worthwhile board with wins disabled. No random generation fallback.
   const wall =
     '1s75z9s8p4m1s6z4p6m2z30p9m4s2m1s8p1m2s8p4m2p163z7m0s4p1m4z6p2m2p6s4m799s3z8m7z2p63m9p' +
