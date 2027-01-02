@@ -299,30 +299,30 @@ export function EfficiencyPage() {
     resetLabel: t('common.resetHand'),
   }
 
-  // how the session is going — passed to BoardStage's `status`, which floats it as a HUD over the board
-  const scoreLines = (
-    <>
-      {round.judging && <span role="status">{t('objective.judging')}</span>}
-      {round.lastResult?.referenceUnavailable && <span>{t('models.referenceUnavailable')}</span>}
-      {round.policyScore ? (
-        <span>{t('models.referenceScore', round.policyScore)}</span>
-      ) : round.objectiveScore ? (
-        <span>{t('objective.score', round.objectiveScore)}</span>
-      ) : (
-        <span>
-          <Trans
-            i18nKey="efficiency.ukeireLost"
-            values={{
-              lost: round.cumulativeLost,
-              total: round.cumulativeTotal,
-              accuracy: accuracy(round.cumulativeLost, round.cumulativeTotal),
-            }}
-            components={{ term: <GlossaryTerm id="ukeire" /> }}
-          />
-        </span>
-      )}
-      <span>{t('efficiency.avgTime', { time: formatElapsedMs(round.averageTime) })}</span>
-    </>
+  // Keep the HUD's geometry independent of the selected/available model. On an
+  // upright phone the timer and average share a line, with a dedicated line for
+  // the score. A short learned agreement label must reserve the same slot as
+  // Classic ukeire (including the fallback when a shared Sanma wall loads).
+  // Asynchronous "judging" feedback replaces the score in that slot rather
+  // than adding another flex item and moving the centre of the felt.
+  const scoreLine = round.judging ? (
+    <span role="status">{t('objective.judging')}</span>
+  ) : round.policyScore ? (
+    <span>{t('models.referenceScore', round.policyScore)}</span>
+  ) : round.objectiveScore ? (
+    <span>{t('objective.score', round.objectiveScore)}</span>
+  ) : (
+    <span>
+      <Trans
+        i18nKey="efficiency.ukeireLost"
+        values={{
+          lost: round.cumulativeLost,
+          total: round.cumulativeTotal,
+          accuracy: accuracy(round.cumulativeLost, round.cumulativeTotal),
+        }}
+        components={{ term: <GlossaryTerm id="ukeire" /> }}
+      />
+    </span>
   )
 
   return (
@@ -343,10 +343,15 @@ export function EfficiencyPage() {
       settings={settingsRows}
       onLogOpen={round.setLogPaused}
       status={
-        <>
-          <Timer elapsedNow={round.elapsedNow} running={round.running} />
-          {scoreLines}
-        </>
+        <div className="grid w-full grid-cols-2 items-center gap-y-1 text-center sm:flex sm:justify-center sm:gap-x-6 short:flex short:flex-col short:items-start short:gap-y-0.5 short:text-left">
+          <span className="row-start-1">
+            <Timer elapsedNow={round.elapsedNow} running={round.running} />
+          </span>
+          <span className="col-span-2 row-start-2 min-h-4 min-w-0">{scoreLine}</span>
+          <span className="row-start-1">
+            {t('efficiency.avgTime', { time: formatElapsedMs(round.averageTime) })}
+          </span>
+        </div>
       }
       chrome={<TrainerToggles {...toggles} />}
       board={
@@ -384,10 +389,17 @@ export function EfficiencyPage() {
       noticeKey={round.lastResult ? round.cumulativeTotal : undefined}
       noticeCompact={
         round.lastResult && (
-          <Verdict
-            severity={efficiencyVerdictSeverity(round.lastResult)}
-            text={efficiencyVerdictText(round.lastResult, t)}
-          />
+          <div>
+            <Verdict
+              severity={efficiencyVerdictSeverity(round.lastResult)}
+              text={efficiencyVerdictText(round.lastResult, t)}
+            />
+            {round.lastResult.referenceUnavailable && (
+              <p className="text-xs text-neutral-600 dark:text-neutral-400">
+                {t('models.referenceUnavailable')}
+              </p>
+            )}
+          </div>
         )
       }
       end={
