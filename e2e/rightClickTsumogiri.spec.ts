@@ -118,9 +118,9 @@ test.describe('right mouse shortcut', () => {
     await page.goto('/folding')
     await enable(page)
     const hud = page.locator('[data-testid="stats-hud"]:visible')
-    await expect(hud).toContainText(/Safest:\s*0\s*\/\s*0/)
+    await expect(hud).toContainText(/Best choices:\s*0\s*\/\s*0/)
     await secondary(page, page.getByTestId('centre-panel'), true)
-    await expect(hud).toContainText(/Safest:\s*[01]\s*\/\s*1/)
+    await expect(hud).toContainText(/Best choices:\s*[01]\s*\/\s*1/)
   })
   test('native menu survives disabled shortcut, controls, armed riichi, and unrelated drills', async ({
     page,
