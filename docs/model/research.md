@@ -22,6 +22,8 @@ second model a learner can select today.
 
 ## Replay evidence and experiments
 
+- [Balanced learning pilot](./learned.md) covers an isolated learned model trained from licensed bot games and two proposed specialist objectives.
+
 - [Yonma open-hand discard rows](./heuristic-open-rows.md) and
   [closed damaten](./heuristic-damaten.md): what can be flagged for explanation versus priced as a
   threat.
