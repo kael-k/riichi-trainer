@@ -53,7 +53,7 @@ export function resolveSeatConfig(
     (_, seat): SeatAlgorithm =>
       config?.modes[seat] ??
       fallbackModes?.[seat] ??
-      (seat === defaultSeat ? 'manual' : 'efficiency'),
+      (seat === defaultSeat ? 'manual' : 'balanced'),
   )
   if (requireManual && !modes.includes('manual')) modes[defaultSeat] = 'manual'
   const ev: EvSeat[] = Array.from({ length: players }, (_, seat) => ({
@@ -84,7 +84,7 @@ export function withSeatMode(
  *  drift; paired with `requireManual: false` on both, which is what lets a reader who explicitly
  *  moves seat 0 off manual actually get the full-bot match they asked for. */
 export function matchDefaultModes(players: number): SeatAlgorithm[] {
-  return Array.from({ length: players }, (_, seat) => (seat === 0 ? 'manual' : 'ev'))
+  return Array.from({ length: players }, (_, seat) => (seat === 0 ? 'manual' : 'balanced'))
 }
 
 /** The same patch for one seat's EV settings, and the same rule: built off the raw array, and

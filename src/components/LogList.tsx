@@ -1,7 +1,8 @@
 import { Check, ChevronDown, Copy, RotateCcw, Share2 } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
+import { tileCode } from '../core/tiles'
 import type { ActionStats, StatsJob } from '../core/table'
 import {
   formatLogDetail,
@@ -9,6 +10,9 @@ import {
   formatStatsLines,
   splitTileCodes,
 } from '../features/i18n/formatLogEntry'
+import { isLearnedModel, learnedReview } from '../core/modelSelection'
+import type { DiscardComparison } from '../features/analysis/comparison'
+import { learnedChosen, learnedTile, recommended } from '../features/analysis/learnedComparisonData'
 import { CompareDiscardsButton } from '../features/analysis/DiscardComparisonDialog'
 import { requestStats, settledStats } from '../features/match/statsClient'
 import { useSettings, type MatchLogRating } from '../features/settings/settingsStore'
@@ -270,7 +274,15 @@ function LogSentence({ text }: { text: string }) {
  * seat's every discard, and each costs up to a couple of seconds — or on mount where there is no
  * `IntersectionObserver`. A row already priced draws its lines on its first render.
  */
-function StatsLines({ job, summary }: { job: StatsJob; summary?: MatchLogRating }) {
+function StatsLines({
+  job,
+  summary,
+  learnedRating,
+}: {
+  job: StatsJob
+  summary?: MatchLogRating
+  learnedRating?: MatchLogRating
+}) {
   const { t, i18n } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<{ stats: ActionStats | null } | 'pending' | 'failed'>(() => {
@@ -308,26 +320,71 @@ function StatsLines({ job, summary }: { job: StatsJob; summary?: MatchLogRating 
     }
   }, [job, pending])
 
+  const stats = typeof state === 'object' ? state.stats : null
+  const action = job.round.log[job.at]
+  const snapshot = stats?.kind === 'discard' ? stats.learnedSnapshot : undefined
+  const comparison = useMemo<DiscardComparison | undefined>(
+    () =>
+      snapshot && action.kind === 'discard'
+        ? { snapshot, tile: action.tile, mode: 'match' }
+        : undefined,
+    [snapshot, action],
+  )
+  const reviewModel = learnedRating ?? summary
+  const review = useMemo(
+    () =>
+      reviewModel && isLearnedModel(reviewModel) && comparison
+        ? learnedReview(comparison.snapshot.view, reviewModel)
+        : null,
+    [reviewModel, comparison],
+  )
+  const selected = review && comparison && learnedChosen(review, comparison)
   if (typeof state === 'object' && state.stats === null) return null
+  const learnedFallback = reviewModel && isLearnedModel(reviewModel)
+  const best = selected && review ? recommended(review.actions) : null
   return (
     <div ref={ref} className="flex flex-col text-xs leading-[2] text-neutral-500 tabular-nums">
       {state === 'pending' ? (
         <span className="text-neutral-400">{t('log.stats.pending')}</span>
       ) : state === 'failed' ? (
         <span className="text-neutral-400">{t('log.stats.failed')}</span>
-      ) : (
-        formatStatsLines(
-          state.stats!,
-          job.round.log[job.at],
-          t,
-          i18n.language,
-          job.rules.sanma,
-          summary,
-        ).map((text, i) => (
-          <p key={i}>
-            <LogSentence text={text} />
+      ) : selected && best && review && comparison ? (
+        <>
+          <p>
+            {t('models.' + review.objective)} · {t('models.policy')}:{' '}
+            {new Intl.NumberFormat(i18n.language, {
+              style: 'percent',
+              maximumFractionDigits: 2,
+            }).format(selected.policy)}{' '}
+            · {t('models.recommended')}:{' '}
+            <LogSentence text={tileCode(learnedTile(best.tile).id, learnedTile(best.tile).red)} />
           </p>
-        ))
+          <CompareDiscardsButton comparison={comparison} />
+          {!summary &&
+            formatStatsLines(state.stats!, action, t, i18n.language, job.rules.sanma).map(
+              (text, i) => (
+                <p key={i}>
+                  <LogSentence text={text} />
+                </p>
+              ),
+            )}
+        </>
+      ) : (
+        <>
+          {learnedFallback && <p>{t('models.fallback', { model: t('models.' + reviewModel) })}</p>}
+          {formatStatsLines(
+            state.stats!,
+            job.round.log[job.at],
+            t,
+            i18n.language,
+            job.rules.sanma,
+            learnedFallback && summary ? 'heuristic' : summary,
+          ).map((text, i) => (
+            <p key={i}>
+              <LogSentence text={text} />
+            </p>
+          ))}
+        </>
       )}
     </div>
   )
@@ -471,6 +528,18 @@ function LogRow({
   const detail = entry.detail
   const tiles = entry.tiles ?? []
   const stats = !actionOnly && entry.stats
+  const comparison = entry.comparison
+  const learned = useMemo(
+    () =>
+      !actionOnly && rating && isLearnedModel(rating) && comparison?.mode === 'match'
+        ? learnedReview(comparison.snapshot.view, rating)
+        : null,
+    [actionOnly, rating, comparison],
+  )
+  const chosen = learned && comparison && learnedChosen(learned, comparison)
+  const learnedLine = learned && chosen
+  const best = learnedLine ? recommended(learned.actions) : undefined
+  const pct = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 })
   return (
     <li
       className={
@@ -528,7 +597,28 @@ function LogRow({
         </div>
       </div>
       {!rating && entry.comparison && <CompareDiscardsButton comparison={entry.comparison} />}
-      {stats && <StatsLines job={stats} summary={expanded ? undefined : rating} />}
+      {learnedLine && best && (
+        <>
+          <p className="text-xs leading-[2] text-neutral-500">
+            {t('models.' + learned.objective)} · {t('models.policy')}: {pct.format(chosen.policy)} ·{' '}
+            {t('models.recommended')}:{' '}
+            <LogSentence text={tileCode(learnedTile(best.tile).id, learnedTile(best.tile).red)} />
+          </p>
+          {expanded && (
+            <p className="text-xs text-neutral-500">
+              {t('models.forecastNotice')} · {t('models.dealIn')}: {pct.format(chosen.dealIn)} ·{' '}
+              {t('models.netPoints')}: {Math.round(chosen.net)}
+            </p>
+          )}
+        </>
+      )}
+      {stats && (!learnedLine || expanded) && (
+        <StatsLines
+          job={stats}
+          summary={expanded ? undefined : rating}
+          learnedRating={!learnedLine ? rating : undefined}
+        />
+      )}
       {expanded && detail && (
         <div className="mt-1 flex flex-col gap-1">
           {detail.map((line, i) => (

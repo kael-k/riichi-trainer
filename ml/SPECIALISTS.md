@@ -1,7 +1,6 @@
 # Avoid Last and Play for First: discard-policy pilots
 
-**Research preview only.** Select one of the two specialists in the local `/ml/`
-preview. No production setting, seat bot, grade or default changes. Both models
+**Experimental, not validated strength.** The subsequent integration exposes the same fitted policies in supported app controls and the local `/ml/` preview; see [model selection and fallback guide](../docs/model/learned.md). The data and results in this card are from the original #98 experiment. Both models
 learn from the same source games. Avoid Last rewards any first, second or third
 finish equally. Play for First rewards only first. Neither objective assigns a
 bonus for hand points by itself. For one physical discard, the three models
@@ -133,10 +132,9 @@ opponent policy and an observed-data behavior anchor do not establish a
 specialist strength gain. See [all paired results](pilot/specialists/paired.json),
 including seed groups, mean ranks and all intervals.
 
-**Decision:** keep all three behind the local research preview. For an actual
+**Evidence from this experiment:** the results do not establish an intended specialist advantage. The subsequent integration exposes them as experimental options, not as a verified strength improvement. For an actual
 strength claim, test new days with identifiable independent bot families
 where possible; use a validated source-rule simulator, stronger varied
 opponents, many more independent walls and a separately frozen promotion
 threshold. Do not silently relax action support to manufacture larger
-differences. Sanma, call/riichi policies and production learner grading are
-outside this experiment.
+differences. Sanma and learned call/riichi policies remain unsupported; production policy agreement is advisory, not a validated grade of play.

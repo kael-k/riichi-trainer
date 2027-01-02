@@ -540,3 +540,25 @@ function hasWin(wall: ParsedTile[]): boolean {
   })
   return outcome.state.win !== undefined
 }
+
+describe('selected scoring generation policy', () => {
+  it('persists the effective learned generator in a wall link independently of the local preference', async () => {
+    const { replayScoringWall } = await import('./scoringDeal')
+    const rules = { ...FULL, model: 'avoid-last' as const }
+    const wall = Array.from({ length: 12 }, (_, i) =>
+      completeWall([], false, true, 'scoring-specialist-replay-' + i),
+    ).find((w) => replayScoringWall(w, rules))
+    expect(wall).toBeDefined()
+    const expected = replayScoringWall(wall!, rules)!
+    const first = await deal(
+      { situation: null, wall: wall!, model: rules.model },
+      { ...FULL, model: 'balanced' },
+    )
+    expect(first.current.round?.log).toEqual(expected.round.log)
+    const params = new URLSearchParams(first.current.situationQuery())
+    expect(params.get('model')).toBe('avoid-last')
+    const replay = await deal(decodeScoringUrl(params), { ...FULL, model: 'classic' })
+    expect(replay.current.round?.log).toEqual(first.current.round?.log)
+    expect(replay.current.actual).toEqual(first.current.actual)
+  })
+})

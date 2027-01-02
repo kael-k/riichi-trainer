@@ -1,10 +1,11 @@
 # Riichi Trainer
 
 Which discard keeps your hand moving? Which is least likely to deal in? Which costs the fewest
-points if you repeat this decision? These questions can have different answers. The trainer keeps
-the **original shanten/ukeire and safety-tier exercises as the defaults**. One optional quantitative
-model, **Heuristic**, helps you examine the trade-offs in both four-player (yonma) and three-player
-(sanma) games.
+points if you repeat this decision? These questions can have different answers. The trainer defaults to the experimental learned **Balanced** model on new
+installations. **Avoid Last** and **Play for First** are distinct experimental policies. They
+support free discard decisions in four-player red-five hanchan. **Heuristic** and **Classic**
+remain available, including sanma. See [model selection and explicit fallbacks](./model/learned.md)
+for unsupported rules and exact scoring drills.
 
 **[Start here: read a discard comparison](./model/compare-discards.md).** After a decision, compare
 every legal tile from the hand you actually held. Learn what the columns mean, why the best tile

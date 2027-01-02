@@ -6,6 +6,7 @@ import { seatWind } from '../situation/urlCodec'
 import { resolveSeatConfig, withSeatEv, withSeatMode, type SeatConfig } from './tableSettings'
 import { DEFAULT_EV_SEAT, type EvObjective } from '../../core/ev'
 import { type EvModelName } from '../../core/evModel'
+import { isLearnedModel } from '../../core/modelSelection'
 import type { SeatAlgorithm } from '../../core/policy'
 
 /** One flat list of choices: the four plain algorithms, the single public EV model as its own
@@ -16,6 +17,9 @@ import type { SeatAlgorithm } from '../../core/policy'
 export type SeatChoice = { mode: SeatAlgorithm; model?: EvModelName }
 // eslint-disable-next-line react-refresh/only-export-components
 export const SEAT_CHOICES: SeatChoice[] = [
+  { mode: 'balanced' },
+  { mode: 'avoid-last' },
+  { mode: 'play-for-first' },
   { mode: 'efficiency' },
   { mode: 'defense' },
   { mode: 'tsumogiri' },
@@ -206,7 +210,9 @@ export function SeatButton({
                         >
                           {choice.model
                             ? `${t(`seats.evChoice.${choice.model}`)} (${t('common.alpha')})`
-                            : t(`seats.mode.${choice.mode}`)}
+                            : isLearnedModel(choice.mode)
+                              ? t('models.' + choice.mode)
+                              : t(`seats.mode.${choice.mode}`)}
                         </option>
                       )
                     })}
@@ -214,7 +220,9 @@ export function SeatButton({
                   <p className="text-sm text-neutral-500">
                     {mode === 'ev'
                       ? `${t(`seats.evModelHint.${ev.model}`)} ${t('common.alphaNote')}`
-                      : t(`seats.modeHint.${mode}`)}
+                      : isLearnedModel(mode)
+                        ? t('models.seatHelp')
+                        : t(`seats.modeHint.${mode}`)}
                   </p>
                   {mode === 'ev' && players === 3 && (
                     <p className="text-sm text-amber-700 dark:text-amber-400">

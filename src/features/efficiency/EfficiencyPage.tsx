@@ -1,3 +1,5 @@
+import { ModelPicker } from '../settings/ModelPicker'
+import { isLearnedModel } from '../../core/modelSelection'
 import { ObjectivePicker } from '../analysis/ObjectivePicker'
 import { useMemo, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
@@ -37,6 +39,7 @@ export function EfficiencyPage() {
   const { aka, efficiencyEvGrading } = useAdvancedSettings()
   const advanced = useSettings((s) => s.advanced)
   const efficiencySettings = useSettings((s) => s.efficiency)
+  const model = efficiencySettings.model ?? 'balanced'
   const update = useSettings((s) => s.update)
   const { showOpponentHands, showSeatWaits, seatsEnabled } = useTableSettings('efficiency')
 
@@ -51,6 +54,7 @@ export function EfficiencyPage() {
       aka: situation.aka ?? aka,
       sanma: situation.sanma ?? sanma,
       seats: seatConfig,
+      model,
       showSeatWaits,
       showOpponentHands,
       pace,
@@ -58,13 +62,16 @@ export function EfficiencyPage() {
       // must not mean a live mode (`useAdvancedSettings.ts`), and it is table-only by construction:
       // solo's own options never carry this field at all
       objective:
+        model !== 'classic' &&
         efficiencyEvGrading &&
         (efficiencySettings.objective === 'speed' || efficiencySettings.objective === 'offense')
           ? efficiencySettings.objective
           : undefined,
       ev:
-        efficiencyEvGrading &&
-        (!efficiencySettings.objective || efficiencySettings.objective === 'push')
+        model !== 'classic' &&
+        ((model === 'heuristic' && !efficiencyEvGrading) ||
+          (efficiencyEvGrading &&
+            (!efficiencySettings.objective || efficiencySettings.objective === 'push')))
           ? {
               model: efficiencySettings.evModel,
               bands: efficiencySettings.evBands[efficiencySettings.evModel],
@@ -81,6 +88,7 @@ export function EfficiencyPage() {
       pace,
       efficiencyEvGrading,
       efficiencySettings,
+      model,
     ],
   )
 
@@ -89,79 +97,91 @@ export function EfficiencyPage() {
   // alpha: tiers/ukeire stay the permanent
   // default; this switches what a plain discard is graded *against*, table-only. All four rows
   // are gated on `advanced` — a hidden row must not mean a live mode either
-  const settingsRows = advanced && (
+  const settingsRows = (
     <>
-      <SettingRow
-        label={
-          <span className="flex items-center gap-1.5">
-            {t('efficiency.settings.evGrading')}
-            <Alpha />
-          </span>
-        }
-      >
-        <input
-          type="checkbox"
-          checked={efficiencySettings.evGrading}
-          onChange={(e) => update('efficiency', { evGrading: e.target.checked })}
-          className="size-5"
-        />
-      </SettingRow>
-      {efficiencySettings.evGrading && (
-        <>
-          <p className="text-xs text-neutral-500">{t('common.alphaNote')}</p>
-          <SettingRow label={t('evGrading.model')}>
-            <span>{t('seats.evModel.houou')}</span>
-          </SettingRow>
-          {options.sanma && (
-            <p className="text-sm text-amber-700 dark:text-amber-400">
-              {t('seats.evSanmaProvisional')}
-            </p>
+      <ModelPicker value={model} change={(model) => update('efficiency', { model })} />
+      {isLearnedModel(model) && (
+        <p className="text-xs text-neutral-500">
+          {t(
+            options.sanma || !options.aka
+              ? 'models.efficiencyFallback'
+              : 'models.efficiencyTransfer',
           )}
-          <ObjectivePicker
-            choices={['push', 'speed', 'offense'] as const}
-            value={efficiencySettings.objective ?? 'push'}
-            change={(objective) => update('efficiency', { objective })}
-          />
-          {!options.objective && (
+        </p>
+      )}
+      {advanced && model !== 'classic' && (
+        <>
+          <SettingRow
+            label={
+              <span className="flex items-center gap-1.5">
+                {t('efficiency.settings.evGrading')}
+                <Alpha />
+              </span>
+            }
+          >
+            <input
+              type="checkbox"
+              checked={efficiencySettings.evGrading}
+              onChange={(e) => update('efficiency', { evGrading: e.target.checked })}
+              className="size-5"
+            />
+          </SettingRow>
+          {efficiencySettings.evGrading && (
             <>
-              <SettingRow label={t('evGrading.near')}>
-                <input
-                  type="number"
-                  min={0}
-                  value={efficiencySettings.evBands[efficiencySettings.evModel].near}
-                  onChange={(e) =>
-                    update('efficiency', {
-                      evBands: {
-                        ...efficiencySettings.evBands,
-                        [efficiencySettings.evModel]: {
-                          ...efficiencySettings.evBands[efficiencySettings.evModel],
-                          near: Number(e.target.value),
-                        },
-                      },
-                    })
-                  }
-                  className="min-h-11 w-24 rounded border border-neutral-300 px-2 dark:border-neutral-700 dark:bg-neutral-900"
-                />
-              </SettingRow>
-              <SettingRow label={t('evGrading.wrong')}>
-                <input
-                  type="number"
-                  min={0}
-                  value={efficiencySettings.evBands[efficiencySettings.evModel].wrong}
-                  onChange={(e) =>
-                    update('efficiency', {
-                      evBands: {
-                        ...efficiencySettings.evBands,
-                        [efficiencySettings.evModel]: {
-                          ...efficiencySettings.evBands[efficiencySettings.evModel],
-                          wrong: Number(e.target.value),
-                        },
-                      },
-                    })
-                  }
-                  className="min-h-11 w-24 rounded border border-neutral-300 px-2 dark:border-neutral-700 dark:bg-neutral-900"
-                />
-              </SettingRow>
+              <p className="text-xs text-neutral-500">{t('common.alphaNote')}</p>
+              <p className="text-xs text-neutral-500">{t('seats.evModel.houou')}</p>
+              {options.sanma && (
+                <p className="text-sm text-amber-700 dark:text-amber-400">
+                  {t('seats.evSanmaProvisional')}
+                </p>
+              )}
+              <ObjectivePicker
+                choices={['push', 'speed', 'offense'] as const}
+                value={efficiencySettings.objective ?? 'push'}
+                change={(objective) => update('efficiency', { objective })}
+              />
+              {!options.objective && (
+                <>
+                  <SettingRow label={t('evGrading.near')}>
+                    <input
+                      type="number"
+                      min={0}
+                      value={efficiencySettings.evBands[efficiencySettings.evModel].near}
+                      onChange={(e) =>
+                        update('efficiency', {
+                          evBands: {
+                            ...efficiencySettings.evBands,
+                            [efficiencySettings.evModel]: {
+                              ...efficiencySettings.evBands[efficiencySettings.evModel],
+                              near: Number(e.target.value),
+                            },
+                          },
+                        })
+                      }
+                      className="min-h-11 w-24 rounded border border-neutral-300 px-2 dark:border-neutral-700 dark:bg-neutral-900"
+                    />
+                  </SettingRow>
+                  <SettingRow label={t('evGrading.wrong')}>
+                    <input
+                      type="number"
+                      min={0}
+                      value={efficiencySettings.evBands[efficiencySettings.evModel].wrong}
+                      onChange={(e) =>
+                        update('efficiency', {
+                          evBands: {
+                            ...efficiencySettings.evBands,
+                            [efficiencySettings.evModel]: {
+                              ...efficiencySettings.evBands[efficiencySettings.evModel],
+                              wrong: Number(e.target.value),
+                            },
+                          },
+                        })
+                      }
+                      className="min-h-11 w-24 rounded border border-neutral-300 px-2 dark:border-neutral-700 dark:bg-neutral-900"
+                    />
+                  </SettingRow>
+                </>
+              )}
             </>
           )}
         </>
@@ -283,7 +303,10 @@ export function EfficiencyPage() {
   const scoreLines = (
     <>
       {round.judging && <span role="status">{t('objective.judging')}</span>}
-      {round.objectiveScore ? (
+      {round.lastResult?.referenceUnavailable && <span>{t('models.referenceUnavailable')}</span>}
+      {round.policyScore ? (
+        <span>{t('models.referenceScore', round.policyScore)}</span>
+      ) : round.objectiveScore ? (
         <span>{t('objective.score', round.objectiveScore)}</span>
       ) : (
         <span>
@@ -376,15 +399,17 @@ export function EfficiencyPage() {
               {t(round.tenpai ? 'efficiency.tenpaiReached' : 'efficiency.roundComplete')}
             </p>
             <p className="text-sm text-neutral-600 dark:text-neutral-400">
-              {round.objectiveScore
-                ? t('objective.score', round.objectiveScore)
-                : t('efficiency.totalLost', {
-                    count: round.turn,
-                    turns: round.turn,
-                    lost: round.cumulativeLost,
-                    total: round.cumulativeTotal,
-                    accuracy: accuracy(round.cumulativeLost, round.cumulativeTotal),
-                  })}
+              {round.policyScore
+                ? t('models.referenceScore', round.policyScore)
+                : round.objectiveScore
+                  ? t('objective.score', round.objectiveScore)
+                  : t('efficiency.totalLost', {
+                      count: round.turn,
+                      turns: round.turn,
+                      lost: round.cumulativeLost,
+                      total: round.cumulativeTotal,
+                      accuracy: accuracy(round.cumulativeLost, round.cumulativeTotal),
+                    })}
             </p>
             <p className="text-sm text-neutral-600 dark:text-neutral-400">
               {t('efficiency.avgTime', { time: formatElapsedMs(round.roundAverageTime) })}

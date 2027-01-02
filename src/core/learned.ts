@@ -126,6 +126,7 @@ export function predictDiscards(p: LearnedPosition, artifact: unknown) {
       shanten,
       ukeire,
       policy: policy[index],
+      paidMasks: paid,
       speed: shanten === 0 ? 1 : future * classify(h.speed)[1],
       win,
       tsumo: future * tsumo,

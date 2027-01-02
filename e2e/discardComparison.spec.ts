@@ -14,7 +14,10 @@ async function init(page: Page) {
   await page.addInitScript(() =>
     localStorage.setItem(
       'riichi-trainer-settings',
-      JSON.stringify({ version: 3, state: { locale: 'en', advanced: true, botDelay: 0 } }),
+      JSON.stringify({
+        version: 3,
+        state: { locale: 'en', advanced: true, botDelay: 0, match: { logRating: 'heuristic' } },
+      }),
     ),
   )
 }
@@ -466,4 +469,40 @@ test('linked South hand orders every candidate by points push EV, or raw efficie
   const raw = await data()
   expect(raw.map((r) => r.code).sort()).toEqual(original.map((r) => r.code).sort())
   expect(raw).toEqual([...raw].sort((a, b) => a.shanten - b.shanten || b.ukeire - a.ukeire))
+})
+
+test('learned Match ratings default Balanced and compare each policy on the same unlocked cut', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'riichi-trainer-settings',
+      JSON.stringify({
+        version: 3,
+        state: { locale: 'en', botDelay: 0 },
+      }),
+    ),
+  )
+  const wall = fixtureWall('112334445566p99s', 4, false, true, '6p')
+  await page.goto('/match?wall=' + wall + '&log=D01p&aka=1&sanma=0&seat=E&format=hanchan')
+  for (const [model, label] of [
+    ['balanced', 'Balanced'],
+    ['avoid-last', 'Avoid Last'],
+    ['play-for-first', 'Play for First'],
+  ] as const) {
+    await closeLog(page)
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const settings = page.getByRole('dialog', { name: 'Settings' })
+    const selector = settings.getByRole('combobox', { name: 'Log rating algorithm' })
+    if (model === 'balanced') await expect(selector).toHaveValue(model)
+    else await selector.selectOption(model)
+    await settings.getByRole('button', { name: 'Close', exact: true }).click()
+    const dialog = await openComparison(page)
+    await expect(dialog.getByRole('heading', { name: label, exact: true })).toBeVisible()
+    await expect(dialog.getByText('Policy recommendation', { exact: true })).toBeVisible()
+    await expect(dialog.locator('summary').first()).toContainText('Policy:')
+    await dialog.locator('summary').first().click()
+    await expect(dialog.getByText('First place', { exact: true }).first()).toBeVisible()
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  }
 })

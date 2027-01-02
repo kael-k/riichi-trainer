@@ -1,3 +1,4 @@
+import type { EfficiencyReference } from './learnedReference'
 import { objectiveLog, type ObjectiveResult } from '../analysis/trainerObjectives'
 import type { TFunction } from 'i18next'
 import { evaluateKan, isBestDiscard, type DiscardOption } from '../../core/efficiency'
@@ -21,6 +22,9 @@ import { findShapeWarning, type ShapeWarning } from './shapeWarning'
 
 export interface TurnResult {
   objective?: ObjectiveResult
+  reference?: EfficiencyReference
+  referenceMode?: boolean
+  referenceUnavailable?: boolean
   turn: number
   yours: DiscardOption
   best: DiscardOption
@@ -87,6 +91,7 @@ export function applyEvGrade(
  *  `ev.quality` is the finer signal `gradeEv` already computed for exactly this, so it takes over
  *  the red/yellow split — the same banding folding's own `foldingVerdictSeverity` uses. */
 export function efficiencyVerdictSeverity(result: TurnResult): VerdictSeverity {
+  if (result.referenceMode && result.reference) return result.reference.matches ? 'ok' : 'warning'
   if (result.objective)
     return result.objective.status === 'ungraded'
       ? 'warning'
@@ -106,6 +111,15 @@ const EFFICIENCY_VERDICT_TEXT_KEY: Record<VerdictSeverity, string> = {
 }
 
 export function efficiencyVerdictText(result: TurnResult, t: TFunction): string {
+  if (result.referenceMode && result.reference)
+    return (
+      t(result.reference.matches ? 'models.referenceMatched' : 'models.referenceDiffers') +
+      ' · ' +
+      t('models.reference', {
+        tile: tileCode(result.reference.bestTiles[0].id, result.reference.bestTiles[0].red),
+        policy: Number((result.reference.policy * 100).toFixed(2)),
+      })
+    )
   if (result.objective) return t('objective.verdict.' + result.objective.status)
   if (!result.shape) return t(EFFICIENCY_VERDICT_TEXT_KEY[efficiencyVerdictSeverity(result)])
   return t(
@@ -283,9 +297,46 @@ export function efficiencyLogRows(
   tile: ParsedTile,
 ): LogRow[] {
   const { turn, yours, best, kind, grade, missed, shape } = result
+  const referenceDetail: LogDetail[] = result.reference
+    ? [
+        {
+          key: 'models.reference',
+          params: {
+            tile: tileCode(result.reference.bestTiles[0].id, result.reference.bestTiles[0].red),
+            policy: Number((result.reference.policy * 100).toFixed(2)),
+          },
+          tiles: result.reference.bestTiles,
+        },
+        { key: 'models.' + result.reference.model },
+        { key: 'models.efficiencyTransfer' },
+      ]
+    : result.referenceUnavailable
+      ? [{ key: 'models.referenceUnavailable' }]
+      : []
+  if (result.referenceMode && result.reference)
+    return [
+      {
+        key: result.reference.matches ? 'models.referenceMatched' : 'models.referenceDiffers',
+        tiles: [tile],
+        detail: referenceDetail,
+        severity: result.reference.matches ? 'ok' : 'warning',
+      },
+      ...(yours.shanten <= 0
+        ? [
+            {
+              key: 'log.efficiency.tenpai',
+              params: { turn },
+              tiles: yours.ukeireTiles.map((t) => ({ id: t.tile, red: false })),
+            },
+          ]
+        : []),
+    ]
   if (result.objective)
     return [
-      objectiveLog(result.objective, turn, tile),
+      {
+        ...objectiveLog(result.objective, turn, tile),
+        detail: [...(objectiveLog(result.objective, turn, tile).detail ?? []), ...referenceDetail],
+      },
       ...(yours.shanten <= 0
         ? [
             {
@@ -298,7 +349,7 @@ export function efficiencyLogRows(
     ]
   const rows: LogRow[] = []
   const severity = efficiencyVerdictSeverity(result)
-  const detail = discardDetail(result)
+  const detail = [...discardDetail(result), ...referenceDetail]
 
   if (kind === 'discard') {
     const drawnCode = drawn ? tileCode(drawn.id, drawn.red) : undefined

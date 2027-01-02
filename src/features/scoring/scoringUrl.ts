@@ -1,3 +1,4 @@
+import type { ModelSelection } from '../../core/modelSelection'
 import type { Meld, MeldKind } from '../../core/agari'
 import type { ScoringSituation } from '../../core/generateHand'
 import {
@@ -56,6 +57,8 @@ export interface ScoringUrl {
    *  match was simulated under come with it, so these travel alongside it. */
   sanma?: boolean
   aka?: boolean
+  /** Generator that played the wall. Missing means the historical Classic generator. */
+  model?: ModelSelection
   /** Missing on legacy links, which continue to use the reader's preference. */
   kiriageMangan?: boolean
 }
@@ -74,12 +77,13 @@ function encodeRules(params: URLSearchParams, rules: ScoringLinkRules) {
  *  played under — the receiver replays the whole hand, rivers included, from `playWall`. */
 export function encodeScoringWallUrl(
   wall: ParsedTile[],
-  options: ScoringLinkRules & { aka: boolean },
+  options: ScoringLinkRules & { aka: boolean; model?: ModelSelection },
 ): string {
   const params = new URLSearchParams()
   params.set('wall', serializeTenhouOrdered(wall))
   encodeRules(params, options)
   params.set('aka', options.aka ? '1' : '0')
+  if (options.model && options.model !== 'classic') params.set('model', options.model)
   return params.toString()
 }
 
@@ -94,12 +98,17 @@ export function decodeScoringUrl(params: URLSearchParams): ScoringUrl {
   }
   const board = decodeLinkedWall(params)
   const kiriageMangan = flag('kiriage')
+  const modelParam = params.get('model')
+  const model = (
+    ['classic', 'heuristic', 'balanced', 'avoid-last', 'play-for-first'] as const
+  ).find((choice) => choice === modelParam)
 
   if (!handParam) {
     return {
       ...board,
       situation: null,
       aka: flag('aka'),
+      ...(model && { model }),
       kiriageMangan,
     }
   }

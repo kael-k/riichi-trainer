@@ -45,6 +45,10 @@ export function learnedPosition(view: SeatView): LearnedPosition | null {
     view.sanma ||
     players.length !== 4 ||
     match.points.length !== 4 ||
+    match.prevalentWind < HONOR ||
+    match.prevalentWind > HONOR + 1 ||
+    match.round < 1 ||
+    match.round > 4 ||
     !players[seat] ||
     view.riichi ||
     players[seat].riichi ||

@@ -1,3 +1,4 @@
+import { isLearnedModel, modelAlgorithm, type ModelSelection } from '../../core/modelSelection'
 import { createMatch } from '../../core/match'
 import { mulberry32 } from '../../core/rng'
 import { playWall, type RoundOptions, type RoundState, type WinRecord } from '../../core/round'
@@ -6,7 +7,14 @@ import { completeWall } from '../../core/wall'
 import type { YakuName } from '../../core/yaku'
 import type { Settings } from '../settings/settingsStore'
 
-type Rules = { sanma: boolean; aka: boolean; kiriageMangan: boolean }
+type Rules = { sanma: boolean; aka: boolean; kiriageMangan: boolean; model?: ModelSelection }
+
+export function effectiveScoringModel(rules: Rules): ModelSelection {
+  const model = rules.model ?? 'classic'
+  return isLearnedModel(model) && (rules.sanma || !rules.aka || rules.kiriageMangan)
+    ? 'classic'
+    : model
+}
 type Options = Rules &
   Pick<Settings['scoring'], 'testHan' | 'testFu' | 'testPoints' | 'ignoreFuOnLimit'>
 
@@ -20,14 +28,26 @@ export interface ScoringDeal {
  * changes; a shared wall never goes through the lesson selector. */
 export function scoringRoundOptions(wall: ParsedTile[], rules: Rules): RoundOptions {
   const rng = mulberry32(`${serializeTenhouOrdered(wall)}:round`)
+  const model = effectiveScoringModel(rules)
+  const classic = model === 'classic'
   return {
     sanma: rules.sanma,
     aka: rules.aka,
     kiriageMangan: rules.kiriageMangan,
-    match: createMatch(rules.sanma, { prevalentWind: HONOR + Math.floor(rng() * 4) }),
+    match: createMatch(rules.sanma, {
+      prevalentWind: HONOR + Math.floor(rng() * (classic ? 4 : 2)),
+    }),
     calls: true,
     riichi: true,
     wins: true,
+    // Preserve the original wall-only replay exactly for Classic. The learned policies
+    // need an unlocked red-five yonma hanchan with no kuikae and called kans enabled.
+    ...(!classic && {
+      format: 'hanchan' as const,
+      calledKan: true,
+      noKuikae: true,
+      algorithms: Array.from({ length: rules.sanma ? 3 : 4 }, () => modelAlgorithm(model)),
+    }),
   }
 }
 

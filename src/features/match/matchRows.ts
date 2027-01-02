@@ -126,6 +126,11 @@ export function actionRow(
             kiriageMangan: options.kiriageMangan ?? false,
           },
           at,
+          // Authorized revealed live actor, with no pre-action comparison yet. The
+          // worker already replays this turn; it may project the actor-only view.
+          ...(!comparison && event.kind === 'discard' && options.format
+            ? { learnedFormat: options.format }
+            : {}),
           ...(round.players[seat].algorithm === 'ev' && round.players[seat].ev.model === 'houou'
             ? { hououObjective: round.players[seat].ev.objective }
             : {}),
@@ -249,6 +254,7 @@ export function replayRows(game: ImportedGame, rules: ReplayRules): ReplayRow[] 
   game.rounds.forEach((recorded, round) => {
     const options: RoundOptions = {
       ...rules,
+      format: game.rules.format,
       match: recorded.match,
       calls: true,
       riichi: true,
@@ -271,7 +277,12 @@ export function replayRows(game: ImportedGame, rules: ReplayRules): ReplayRow[] 
       (event) => {
         const row = actionRow(event, core, undefined, comparison)
         if (event.kind === 'discard') comparison = undefined
-        if (row?.stats) row.stats = { ...row.stats, importedReplay: true }
+        if (row?.stats) {
+          // Imported filler must never be interpreted as a known actor hand.
+          // Only pre-discard comparison snapshots already validated above are eligible.
+          const { learnedFormat: _unknown, ...stats } = row.stats
+          row.stats = { ...stats, importedReplay: true }
+        }
         if (row) push(row, round, state.log.length - 1)
       },
       (entry) => {

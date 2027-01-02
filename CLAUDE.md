@@ -42,9 +42,9 @@ that order on pull requests too; only non-PR runs package the Pages artifact and
 **`src/assets/tiles/sprite.svg` and `src/core/hououPrior.ts` are generated and committed.** Edit the
 generator, never the output — including its comments, which the generator emits.
 
-**Local ML experiment.** See [ml/README.md](ml/README.md) for the offline pipeline and `/ml/` dev preview.
+**Experimental learned models.** See [ml/README.md](ml/README.md) for the offline pipeline and `/ml/` dev preview.
 Keep source logs outside Vite. The generated `ml/pilot/*.json` pair has its own hashes and data credit.
-The production app does not import it. Only a public `SeatView` goes into the Balanced adapter.
+The production app bundles the same checked-in coefficients through `src/core/modelSelection.ts`. Only public `SeatView` data enters inference; learned turn policies are discard-only, falling back to Classic for other actions or unsupported rule contexts. Review and trainer transfers must label their respective fallbacks. See [the model guide](docs/model/learned.md).
 
 ## Architecture
 

@@ -62,17 +62,18 @@ for (const [route, mode, sanma] of [
     ).toBeVisible()
   })
 }
-test('Folding keeps classic tiers by default and only reveals a selected risk grade after a discard', async ({
+test('Folding keeps classic tiers selectable and only reveals a selected risk grade after a discard', async ({
   page,
 }) => {
   await init(page)
   await page.goto('/folding')
   const dialog = await settings(page)
-  const enable = dialog.getByRole('checkbox', { name: 'Use Heuristic grading (instead of tiers)' })
-  await expect(enable).not.toBeChecked()
-  await enable.check()
+  const model = dialog.getByRole('combobox', { name: 'Model', exact: true })
+  await expect(model).toHaveValue('balanced')
+  await model.selectOption('classic')
+  await expect(dialog.getByRole('combobox', { name: 'Grading objective' })).toHaveCount(0)
+  await model.selectOption('heuristic')
   const picker = dialog.getByRole('combobox', { name: 'Grading objective' })
-  await expect(picker).toHaveValue('fold')
   await picker.selectOption('loss')
   await expect(dialog.getByText(/Minimize estimated points paid/)).toBeVisible()
   await picker.selectOption('risk')

@@ -1,3 +1,5 @@
+import type { SeatAlgorithm } from '../../core/policy'
+import type { EvObjective } from '../../core/ev'
 import { decodeLog, encodeLog } from '../../core/actionLog'
 import {
   STARTING_POINTS_SANMA,
@@ -56,6 +58,9 @@ export interface Situation {
   /** Native Match rules. Absent on legacy links: use local kiriage and hanchan on open. */
   kiriageMangan?: boolean
   format?: MatchFormat
+  /** Bot choices for Match continuation; replay history itself remains entirely explicit. */
+  algorithms?: SeatAlgorithm[]
+  evObjectives?: EvObjective[]
   /** The match context a round starts from (`core/match.ts`) — carry-in only, nothing here steps
    *  it. Named apart from `round`/`seat` (the Wind letters above) since `MatchState.round` is a
    *  different thing (which kyoku within the prevalent wind), not a rename of either. Each is
@@ -99,6 +104,32 @@ export function decodeSituation(params: URLSearchParams): Situation {
   if (kiriage === '0' || kiriage === '1') s.kiriageMangan = kiriage === '1'
   const format = params.get('format')
   if (format === 'tonpuu' || format === 'hanchan') s.format = format
+  const algorithms = params.get('bots')?.split(',')
+  if (
+    algorithms &&
+    algorithms.length >= 3 &&
+    algorithms.length <= 4 &&
+    algorithms.every((a) =>
+      [
+        'manual',
+        'efficiency',
+        'defense',
+        'tsumogiri',
+        'ev',
+        'balanced',
+        'avoid-last',
+        'play-for-first',
+      ].includes(a),
+    )
+  )
+    s.algorithms = algorithms as SeatAlgorithm[]
+  const objectives = params.get('goals')?.split(',')
+  if (
+    objectives &&
+    objectives.length === algorithms?.length &&
+    objectives.every((a) => a === 'points' || a === 'placement')
+  )
+    s.evObjectives = objectives as EvObjective[]
   for (const key of ['kyoku', 'honba', 'dealerRepeat', 'dealer', 'riichiSticks'] as const) {
     const v = params.get(key.toLowerCase())
     if (v === null) continue
@@ -129,6 +160,8 @@ export function encodeSituation(s: Situation): string {
   }
   if (s.kiriageMangan !== undefined) params.set('kiriage', s.kiriageMangan ? '1' : '0')
   if (s.format) params.set('format', s.format)
+  if (s.algorithms) params.set('bots', s.algorithms.join(','))
+  if (s.evObjectives) params.set('goals', s.evObjectives.join(','))
   if (s.kyoku !== undefined && s.kyoku !== 1) params.set('kyoku', String(s.kyoku))
   if (s.honba) params.set('honba', String(s.honba))
   if (s.dealerRepeat) params.set('dealerrepeat', String(s.dealerRepeat))

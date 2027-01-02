@@ -321,6 +321,35 @@ describe('useFoldingRound', () => {
     },
   )
 
+  it.each(['worth-seed', 'repeat-seed', 'nowin-seed', 'ev-grade-seed'])(
+    'grades the selected loss model on seed %s or logs an explicit fallback',
+    async (seed) => {
+      const started = await deal(
+        { wall: wall(seed) },
+        {
+          ...OPTIONS,
+          evModel: 'houou',
+          model: 'balanced',
+          evGrading: true,
+          objective: 'loss',
+        },
+      )
+      const player = started.current
+      const before = useLog.getState().entries.length
+      act(() => started.current.discard(0))
+      await waitFor(() => expect(started.current.lastResult?.objective?.mode).toBe('loss'))
+      const row = useLog
+        .getState()
+        .entries.slice(before)
+        .find((e) => e.key.startsWith('objective.log.'))!
+      if (seed === 'worth-seed') expect(player.match.prevalentWind).toBeGreaterThan(28)
+      if (player.match.prevalentWind <= 28) {
+        expect(row.comparison?.learnedDefense?.model).toBe('balanced')
+        expect(row.detail?.some((d) => d.key === 'models.foldingForecast')).toBe(true)
+      } else expect(row.detail?.some((d) => d.key === 'models.foldingUnsupported')).toBe(true)
+    },
+  )
+
   it('with opponent wins off, the hand plays to the wall instead of ending on a win', async () => {
     const result = await deal({ wall: wall('nowin-seed') }, { ...OPTIONS, opponentWins: false })
     // deliberately the most dangerous tile every turn: with wins off nobody can collect

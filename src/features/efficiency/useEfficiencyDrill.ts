@@ -1,3 +1,5 @@
+import { isLearnedModel, type ModelSelection } from '../../core/modelSelection'
+import { efficiencyReference } from './learnedReference'
 import type { DiscardComparison } from '../analysis/comparison'
 import {
   bestEvKinds,
@@ -54,6 +56,7 @@ export interface EfficiencyDrillInput {
    *  nothing to wait for. */
   pace?: number
   /** New plain-discard objectives. Omitted for the original grading mode. */
+  model?: ModelSelection
   objective?: EfficiencyObjective
   /** Historical table-only push EV with the learner's saved point bands. */
   ev?: { model: EvModelName; bands: EvBands } | null
@@ -72,6 +75,7 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
 
   const emptyCounts = () => ({ speed: { correct: 0, total: 0 }, offense: { correct: 0, total: 0 } })
   const [objectiveCounts, setObjectiveCounts] = useState(emptyCounts)
+  const [policyScore, setPolicyScore] = useState({ correct: 0, total: 0 })
   const [cumulativeLost, setCumulativeLost] = useState(0)
   const [cumulativeTotal, setCumulativeTotal] = useState(0)
   const [lastResult, setLastResult] = useState<TurnResult | null>(null)
@@ -124,7 +128,13 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
       lastChoiceElapsed.current = elapsed
       return
     }
-    stats.record(result.grade !== 'error', elapsed - lastChoiceElapsed.current, result.ev?.quality)
+    stats.record(
+      result.referenceMode && result.reference
+        ? result.reference.matches
+        : result.grade !== 'error',
+      elapsed - lastChoiceElapsed.current,
+      result.ev?.quality,
+    )
     lastChoiceElapsed.current = elapsed
     roundActionCount.current++
   }
@@ -156,6 +166,12 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
     setCumulativeLost((n) => n + lostVs(result.yours, result.best))
     setCumulativeTotal((n) => n + result.best.ukeireCount)
     setLastResult(result)
+    if (result.referenceMode && result.reference) {
+      setPolicyScore((s) => ({
+        correct: s.correct + Number(result.reference!.matches),
+        total: s.total + 1,
+      }))
+    }
     const g = result.objective
     if (g && (g.mode === 'offense' || g.mode === 'speed') && g.status !== 'ungraded') {
       const mode = g.mode
@@ -262,6 +278,20 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
       }
     const publicSnapshot = comparisonSnapshot(selectedComparison.current, core, logLength, tile)
     selectedComparison.current = undefined
+    if (input.model && isLearnedModel(input.model) && publicSnapshot) {
+      const reference = efficiencyReference(publicSnapshot.view, input.model, tile)
+      if (reference) {
+        const referenceMode = !input.ev && !input.objective
+        result = {
+          ...result,
+          reference,
+          referenceMode,
+          ...(referenceMode
+            ? { grade: reference.matches ? 'ok' : 'warning', shape: undefined, missed: undefined }
+            : {}),
+        }
+      } else result = { ...result, referenceUnavailable: true }
+    }
     const comparison: DiscardComparison | undefined = publicSnapshot
       ? {
           snapshot: publicSnapshot,
@@ -269,6 +299,8 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
           mode:
             selected?.grade.mode ?? (ranking && input.ev ? 'legacyOffense' : 'classicEfficiency'),
           solo: players === 1,
+          learnedReference: result.reference?.review,
+          learnedReferenceGrading: result.referenceMode,
           ...(ranking && input.ev ? { legacyScores: legacyScores(publicSnapshot, ranking) } : {}),
           bestTiles:
             selected?.grade.bestTiles ??
@@ -366,6 +398,7 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
 
   useEffect(() => {
     setObjectiveCounts(emptyCounts())
+    setPolicyScore({ correct: 0, total: 0 })
     setCumulativeLost(0)
     setCumulativeTotal(0)
     setLastResult(null)
@@ -414,6 +447,16 @@ export function useEfficiencyDrill(input: EfficiencyDrillInput) {
   return {
     table,
     judging: objective.busy,
+    policyScore:
+      input.model &&
+      isLearnedModel(input.model) &&
+      players === 4 &&
+      !sanma &&
+      options.aka &&
+      !input.ev &&
+      !input.objective
+        ? policyScore
+        : undefined,
     objectiveScore: input.objective ? objectiveCounts[input.objective] : undefined,
     snapshot,
     seatIndex,

@@ -1,5 +1,5 @@
 import { ArrowDownUp, ChevronDown, Columns3, X } from 'lucide-react'
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Tile } from '../../components/tiles/Tile'
@@ -8,6 +8,8 @@ import type { DiscardAnalysis } from '../../core/discardAnalysis'
 import { openRowEvidence } from '../../core/reviewOpenRow'
 import { seatWind } from '../situation/urlCodec'
 import { tileCode } from '../../core/tiles'
+import { isLearnedModel, learnedReview } from '../../core/modelSelection'
+import { LearnedComparison, LearnedDefenseComparison } from './LearnedComparison'
 import { CandidateEvidence } from './CandidateEvidence'
 import {
   defaultSort,
@@ -61,7 +63,15 @@ function ComparisonDialog({
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   const rating = useSettings((s) => (comparison.mode === 'match' ? s.match.logRating : undefined))
-  const includePush = rating === 'heuristic'
+  const learned = useMemo(
+    () =>
+      rating && isLearnedModel(rating) ? learnedReview(comparison.snapshot.view, rating) : null,
+    [rating, comparison],
+  )
+  const [heuristicDetails, setHeuristicDetails] = useState(false)
+  const effectiveRating = rating && isLearnedModel(rating) ? 'heuristic' : rating
+  const showHeuristic = (!learned && !comparison.learnedDefense) || heuristicDetails
+  const includePush = effectiveRating === 'heuristic'
   const [data, setData] = useState<DiscardAnalysis | 'failed' | undefined>(() =>
     settledDiscardAnalysis(comparison.snapshot, includePush),
   )
@@ -79,6 +89,7 @@ function ComparisonDialog({
     }
   }, [])
   useEffect(() => {
+    if (!showHeuristic) return
     let current = true
     void requestDiscardAnalysis(comparison.snapshot, includePush).then(
       (r) => {
@@ -91,7 +102,7 @@ function ComparisonDialog({
     return () => {
       current = false
     }
-  }, [comparison, includePush, attempt])
+  }, [comparison, includePush, attempt, showHeuristic])
   const { view } = comparison.snapshot
   const analysis = data && data !== 'failed' ? data : undefined
   const rule = view.sanma ? 'Sanma' : 'Yonma'
@@ -171,7 +182,11 @@ function ComparisonDialog({
                 <span className="text-neutral-500 dark:text-neutral-400">
                   {t('comparison.gradeLabel')}:{' '}
                 </span>
-                {modeLabel}
+                {comparison.learnedReferenceGrading && comparison.learnedReference
+                  ? t('models.' + comparison.learnedReference.objective) +
+                    ' · ' +
+                    t('models.policy')
+                  : modeLabel}
               </>
             )}
           </p>
@@ -181,8 +196,56 @@ function ComparisonDialog({
             </span>
           )}
         </div>
-        {analysis ? (
-          <Review key={rating} analysis={analysis} comparison={comparison} rating={rating} />
+        {rating && isLearnedModel(rating) && !learned && (
+          <p className="mb-2 text-xs">{t('models.fallback', { model: t('models.' + rating) })}</p>
+        )}
+        {comparison.learnedReference && (
+          <LearnedComparison
+            review={comparison.learnedReference}
+            comparison={comparison}
+            advisory
+          />
+        )}
+        {(learned || comparison.learnedDefense) && (
+          <>
+            {learned ? (
+              <LearnedComparison review={learned} comparison={comparison} />
+            ) : (
+              <LearnedDefenseComparison comparison={comparison} />
+            )}
+            <button
+              type="button"
+              className="my-3 min-h-11 rounded border px-3 text-sm"
+              aria-expanded={heuristicDetails}
+              onClick={() => setHeuristicDetails(!heuristicDetails)}
+            >
+              {t('seats.evModel.houou')} · {t('common.showDetail')}
+            </button>
+          </>
+        )}
+        {comparison.learnedReferenceGrading && (
+          <h3 className="mt-4 mb-2 text-sm font-semibold">
+            {t('log.stats.shapeLabel')} · {t('seats.evModel.houou')}
+          </h3>
+        )}
+        {!showHeuristic ? null : analysis ? (
+          <Review
+            key={effectiveRating}
+            analysis={analysis}
+            comparison={
+              comparison.learnedDefense
+                ? {
+                    ...comparison,
+                    bestTiles: undefined,
+                    learnedDefense: undefined,
+                    mode: 'classicDefense',
+                  }
+                : comparison.learnedReferenceGrading
+                  ? { ...comparison, bestTiles: undefined }
+                  : comparison
+            }
+            rating={effectiveRating}
+          />
         ) : data === 'failed' ? (
           <p role="status">
             {t('comparison.failed')}{' '}

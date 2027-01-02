@@ -84,3 +84,49 @@ describe('fresh scoring deals', () => {
     expect(dealWall).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('scoring generator selection', () => {
+  it.each(['balanced', 'avoid-last', 'play-for-first'] as const)(
+    'uses %s for all seats, with the required learned-discard rules',
+    async (model) => {
+      const { scoringRoundOptions } = await import('./scoringDeal')
+      const rules = scoringRoundOptions(wall(1), { ...OPTIONS, model })
+      expect(rules.algorithms).toHaveLength(4)
+      expect(rules.algorithms).toEqual(Array(4).fill(model))
+      expect(rules).toMatchObject({ format: 'hanchan', calledKan: true, noKuikae: true })
+      expect(rules.match.prevalentWind).toBeLessThan(29)
+      // A complete generated wall replays deterministically, win or exhaustive draw.
+      const deal = replayScoringWall(wall(1), { ...OPTIONS, model })
+      expect(replayScoringWall(wall(1), { ...OPTIONS, model })?.round.log).toEqual(deal?.round.log)
+      expect(replayScoringWall(wall(1), { ...OPTIONS, model })?.win.score).toEqual(deal?.win.score)
+    },
+  )
+  it.each([{ sanma: true }, { aka: false }, { kiriageMangan: true }])(
+    'uses the exact original generator when unsupported: %j',
+    async (overrides) => {
+      const { scoringRoundOptions, effectiveScoringModel } = await import('./scoringDeal')
+      const rules = { ...OPTIONS, ...overrides }
+      const w = completeWall([], rules.sanma, rules.aka, 'scoring-unsupported')
+      expect(effectiveScoringModel({ ...rules, model: 'balanced' })).toBe('classic')
+      expect(scoringRoundOptions(w, { ...rules, model: 'balanced' })).toEqual(
+        scoringRoundOptions(w, rules),
+      )
+    },
+  )
+  it('routes the Heuristic option to the existing EV player', async () => {
+    const { scoringRoundOptions } = await import('./scoringDeal')
+    expect(scoringRoundOptions(wall(1), { ...OPTIONS, model: 'heuristic' }).algorithms).toEqual(
+      Array(4).fill('ev'),
+    )
+  })
+})
+
+it('changes the native trajectory with the chosen learned generator, not the scorer', () => {
+  const w = completeWall([], false, true, 'score-benchmark-v1-14')
+  const deals = (['balanced', 'avoid-last', 'play-for-first'] as const).map((model) =>
+    replayScoringWall(w, { ...OPTIONS, model }),
+  )
+  expect(deals.every(Boolean)).toBe(true)
+  expect(new Set(deals.map((deal) => JSON.stringify(deal?.round.log))).size).toBe(3)
+  expect(deals.map((deal) => deal?.win.score.payments.total)).toEqual([5800, 5800, 2600])
+})
