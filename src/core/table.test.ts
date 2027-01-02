@@ -765,6 +765,42 @@ describe('actionStats', () => {
     }
   })
 
+  it('projects a revealed native actor only when requested; never an imported filler view', () => {
+    const options = {
+      ...YONMA,
+      format: 'hanchan' as const,
+      calledKan: true,
+      noKuikae: true,
+      riichi: true,
+      wins: true,
+    }
+    const state = playRound(
+      'learned-worker-view',
+      4,
+      options,
+      (event) => event.kind === 'discard',
+    ).state
+    const round = { match: options.match, wall: state.wall, log: state.log }
+    const at = state.log.findIndex((entry) => entry.kind === 'discard')
+    const job = {
+      round,
+      rules: { sanma: false, aka: true, kiriageMangan: false },
+      at,
+      learnedFormat: 'hanchan' as const,
+    }
+    const revealed = actionStats(job)
+    expect(revealed?.kind).toBe('discard')
+    if (!revealed || revealed.kind !== 'discard') throw new Error('expected discard')
+    expect(revealed.learnedSnapshot?.view.format).toBe('hanchan')
+    expect(revealed.learnedSnapshot?.view.concealed).toHaveLength(14)
+    for (const seat of revealed.learnedSnapshot!.view.players)
+      expect(seat).not.toHaveProperty('concealed')
+    expect(revealed.learnedSnapshot).not.toHaveProperty('wall')
+    expect(actionStats({ ...job, learnedFormat: undefined })).not.toHaveProperty('learnedSnapshot')
+    expect(actionStats({ ...job, importedReplay: true })).not.toHaveProperty('learnedSnapshot')
+    expect(actionStats({ ...job, learnedFormat: 'tonpuu' })).not.toHaveProperty('learnedSnapshot')
+  })
+
   it('reads deal-in and a tier into a riichi', () => {
     // seat 0's first throw into seat 2's riichi (declared at 37) that is not genbutsu
     expect(rounds[0].log[43]).toMatchObject({ kind: 'discard', seat: 0 })

@@ -25,6 +25,16 @@ function nav(page: Page, name: string) {
   return page.getByRole('button', { name, exact: true })
 }
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('riichi-trainer-settings') === null)
+      localStorage.setItem(
+        'riichi-trainer-settings',
+        JSON.stringify({ version: 3, state: { match: { logRating: 'heuristic' } } }),
+      )
+  })
+})
+
 test('a loaded game steps forward, its log growing and priced', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(String(error)))
@@ -137,7 +147,7 @@ for (const reveal of [false, true]) {
     await page.addInitScript(() => {
       localStorage.setItem(
         'riichi-trainer-settings',
-        JSON.stringify({ version: 3, state: { botDelay: 0 } }),
+        JSON.stringify({ version: 3, state: { botDelay: 0, match: { logRating: 'heuristic' } } }),
       )
     })
     const wall = wallWithHands(
@@ -173,7 +183,7 @@ for (const reveal of [false, true]) {
     for (const action of [call, discard]) {
       await expect(action.getByRole('button', { name: 'Compare discards' })).toHaveCount(0)
       if (reveal) {
-        await expect(action.getByText(/^Heuristic bot/)).toBeVisible({ timeout: 45000 })
+        await expect(action.getByText(/^Heuristic reference/)).toBeVisible({ timeout: 45000 })
         await expect(action.getByRole('button', { name: 'Show details' })).toBeVisible()
       } else {
         await expect(action.getByText(/Heuristic|shanten|what-if|Pricing/)).toHaveCount(0)

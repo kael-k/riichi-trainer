@@ -81,10 +81,10 @@ describe('resolveSeatConfig', () => {
 
   it('puts every seat on efficiency but the default seat, with no configuration at all', () => {
     expect(resolveSeatConfig(null, 4, 2).modes).toEqual([
-      'efficiency',
-      'efficiency',
+      'balanced',
+      'balanced',
       'manual',
-      'efficiency',
+      'balanced',
     ])
   })
 

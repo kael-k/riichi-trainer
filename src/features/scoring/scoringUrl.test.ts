@@ -90,3 +90,20 @@ describe('scoringUrl', () => {
     expect(decoded.wall).toEqual(prefix)
   })
 })
+
+describe('scoring model URL', () => {
+  it.each(['balanced', 'avoid-last', 'play-for-first', 'heuristic'] as const)(
+    'preserves the %s generator across a share link',
+    (model) => {
+      const wall = completeWall([], false, true, 'model-scoring-url')
+      const query = encodeScoringWallUrl(wall, { ...WALL_OPTIONS, model })
+      expect(decodeScoringUrl(new URLSearchParams(query))).toMatchObject({ model, wall })
+    },
+  )
+  it('keeps legacy wall links and ignores unknown generator names', () => {
+    const wall = completeWall([], false, true, 'model-scoring-url')
+    const query = encodeScoringWallUrl(wall, WALL_OPTIONS)
+    expect(decodeScoringUrl(new URLSearchParams(query)).model).toBeUndefined()
+    expect(decodeScoringUrl(new URLSearchParams(query + '&model=unknown')).model).toBeUndefined()
+  })
+})

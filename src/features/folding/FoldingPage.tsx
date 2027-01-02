@@ -1,7 +1,8 @@
+import { ModelPicker } from '../settings/ModelPicker'
+import { isLearnedModel } from '../../core/modelSelection'
 import { ObjectivePicker } from '../analysis/ObjectivePicker'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Alpha } from '../../components/Alpha'
 import { BoardStage } from '../../components/tiles/BoardStage'
 import { Table, type SeatView } from '../../components/tiles/Table'
 import { HandDisplay, Tile, WallDetails } from '../../components/tiles/Tile'
@@ -73,8 +74,8 @@ export function FoldingPage() {
   const rawTable = useSettings((s) => s.table)
   const update = useSettings((s) => s.update)
   const sanma = useSettings((s) => s.sanma)
-  const advanced = useSettings((s) => s.advanced)
   const { evGrading } = useAdvancedSettings()
+  const selectedModel = settings.model ?? (evGrading ? 'heuristic' : 'classic')
   const pace = useBotDelay()
   // folding always shows the board (reading it is the drill); the reveal gate below
   // withholds real tile ids until `round.finished` or `showOpponentHands`
@@ -97,7 +98,9 @@ export function FoldingPage() {
       ...settings,
       // the advanced-resolved value, not `settings.evGrading` straight — a hidden row must not
       // mean a live mode (`useAdvancedSettings.ts`, same rule `exactFu` already follows)
-      evGrading,
+      model: selectedModel,
+      evGrading: selectedModel !== 'classic',
+      objective: settings.objective ?? (isLearnedModel(selectedModel) ? 'loss' : 'fold'),
       sanma: isSanma,
       opponentWins: urlData.wins ?? opponentWins,
       // one seat has to be left to fold; a link can pin a count this table cannot seat
@@ -111,7 +114,7 @@ export function FoldingPage() {
     urlData,
     sanma,
     settings,
-    evGrading,
+    selectedModel,
     threats,
     opponentWins,
     showOpponentHands,
@@ -174,85 +177,76 @@ export function FoldingPage() {
           ))}
         </select>
       </SettingRow>
-      {/* alpha: tiers stay the permanent default grading, this only
-          switches what a turn is graded *against* — and it is read through `useAdvancedSettings`
-          (`evGrading` above), so hiding this row when Advanced is off actually turns the mode off
-          rather than leaving it running unseen */}
-      {advanced && (
+      <SettingRow label={t('models.label')}>
+        <ModelPicker
+          value={selectedModel}
+          change={(model) =>
+            update('folding', {
+              model,
+              evGrading: model !== 'classic',
+              objective: isLearnedModel(model) && !settings.objective ? 'loss' : settings.objective,
+            })
+          }
+        />
+      </SettingRow>
+      {isLearnedModel(selectedModel) && (
+        <p className="text-xs text-neutral-500">{t('models.foldingScope')}</p>
+      )}
+      {selectedModel !== 'classic' && (
         <>
-          <SettingRow
-            label={
-              <span className="flex items-center gap-1.5">
-                {t('folding.settings.evGrading')}
-                <Alpha />
-              </span>
-            }
-          >
-            <input
-              type="checkbox"
-              checked={settings.evGrading}
-              onChange={(e) => update('folding', { evGrading: e.target.checked })}
-              className="size-5"
-            />
-          </SettingRow>
-          {settings.evGrading && (
+          {options.sanma && (
+            <p className="text-sm text-amber-700 dark:text-amber-400">
+              {t('seats.evSanmaProvisional')}
+            </p>
+          )}
+          {isLearnedModel(selectedModel) && options.objective === 'fold' && (
+            <p className="text-xs text-neutral-500">{t('models.foldingFoldFallback')}</p>
+          )}
+          <ObjectivePicker
+            choices={['fold', 'risk', 'loss'] as const}
+            value={options.objective ?? 'fold'}
+            change={(objective) => update('folding', { objective })}
+          />
+          {options.objective === 'fold' && (
             <>
-              <p className="text-xs text-neutral-500">{t('common.alphaNote')}</p>
-              <SettingRow label={t('evGrading.model')}>
-                <span>{t('seats.evModel.houou')}</span>
+              <SettingRow label={t('evGrading.near')}>
+                <input
+                  type="number"
+                  min={0}
+                  value={settings.evBands[settings.evModel].near}
+                  onChange={(e) =>
+                    update('folding', {
+                      evBands: {
+                        ...settings.evBands,
+                        [settings.evModel]: {
+                          ...settings.evBands[settings.evModel],
+                          near: Number(e.target.value),
+                        },
+                      },
+                    })
+                  }
+                  className="min-h-11 w-24 rounded border border-neutral-300 px-2 dark:border-neutral-700 dark:bg-neutral-900"
+                />
               </SettingRow>
-              {options.sanma && (
-                <p className="text-sm text-amber-700 dark:text-amber-400">
-                  {t('seats.evSanmaProvisional')}
-                </p>
-              )}
-              <ObjectivePicker
-                choices={['fold', 'risk', 'loss'] as const}
-                value={settings.objective ?? 'fold'}
-                change={(objective) => update('folding', { objective })}
-              />
-              {(!settings.objective || settings.objective === 'fold') && (
-                <>
-                  <SettingRow label={t('evGrading.near')}>
-                    <input
-                      type="number"
-                      min={0}
-                      value={settings.evBands[settings.evModel].near}
-                      onChange={(e) =>
-                        update('folding', {
-                          evBands: {
-                            ...settings.evBands,
-                            [settings.evModel]: {
-                              ...settings.evBands[settings.evModel],
-                              near: Number(e.target.value),
-                            },
-                          },
-                        })
-                      }
-                      className="min-h-11 w-24 rounded border border-neutral-300 px-2 dark:border-neutral-700 dark:bg-neutral-900"
-                    />
-                  </SettingRow>
-                  <SettingRow label={t('evGrading.wrong')}>
-                    <input
-                      type="number"
-                      min={0}
-                      value={settings.evBands[settings.evModel].wrong}
-                      onChange={(e) =>
-                        update('folding', {
-                          evBands: {
-                            ...settings.evBands,
-                            [settings.evModel]: {
-                              ...settings.evBands[settings.evModel],
-                              wrong: Number(e.target.value),
-                            },
-                          },
-                        })
-                      }
-                      className="min-h-11 w-24 rounded border border-neutral-300 px-2 dark:border-neutral-700 dark:bg-neutral-900"
-                    />
-                  </SettingRow>
-                </>
-              )}
+              <SettingRow label={t('evGrading.wrong')}>
+                <input
+                  type="number"
+                  min={0}
+                  value={settings.evBands[settings.evModel].wrong}
+                  onChange={(e) =>
+                    update('folding', {
+                      evBands: {
+                        ...settings.evBands,
+                        [settings.evModel]: {
+                          ...settings.evBands[settings.evModel],
+                          wrong: Number(e.target.value),
+                        },
+                      },
+                    })
+                  }
+                  className="min-h-11 w-24 rounded border border-neutral-300 px-2 dark:border-neutral-700 dark:bg-neutral-900"
+                />
+              </SettingRow>
             </>
           )}
         </>

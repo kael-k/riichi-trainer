@@ -1258,14 +1258,18 @@ function takeTurn(
   seat: number,
   algorithm: AIAlgorithm,
   events: RoundEvent[],
-): TileId | undefined {
+): ParsedTile | undefined {
   const player = state.players[seat]
   for (let guard = 0; guard < MAX_TURN_ACTIONS; guard++) {
     const view = seatView(state, options, seat)
     const action = ALGORITHMS[algorithm].turn(view)
     if (action.kind === 'discard') {
       if (view.forbiddenDiscards?.includes(action.tile)) break
-      return action.tile
+      if (action.red !== undefined) {
+        const exact = player.concealed.find((t) => t.id === action.tile && t.red === action.red)
+        if (exact) return exact
+      }
+      return pickTile(player, action.tile)
     }
     if (player.riichiAt !== undefined && action.kind === 'kakan') break
     const applied =
@@ -1286,12 +1290,15 @@ function takeTurn(
   // the loop stopped without a discard — an action the engine refused, a dead wall that ran out,
   // or the bound. The seat still owes a tile, so it borrows `'efficiency'`'s, exactly as a manual
   // seat caught by the branch below does.
-  return chooseDiscard(
-    player.hand,
-    seenBy(state, player),
-    options.sanma,
-    forbiddenDiscards(state, options, seat),
-  ).discard
+  return pickTile(
+    player,
+    chooseDiscard(
+      player.hand,
+      seenBy(state, player),
+      options.sanma,
+      forbiddenDiscards(state, options, seat),
+    ).discard,
+  )
 }
 
 /**
@@ -1357,9 +1364,12 @@ export function finishTurn(
     // discard to keep the simulation moving, so it borrows 'efficiency''s — and only its
     // discard: the turn loop is not run for it, since a manual seat is never auto-kita'd or
     // auto-kanned.
-    const picked =
-      decided ?? chooseDiscard(player.hand, seenBy(state, player), options.sanma, forbidden).discard
-    tile = pickTile(player, picked)
+    tile =
+      decided ??
+      pickTile(
+        player,
+        chooseDiscard(player.hand, seenBy(state, player), options.sanma, forbidden).discard,
+      )
     // not `picked.fromDrawn` — an algorithm decides at the kind level (`chooseDiscard` never sees
     // redness) and `pickTile` above always keeps a held red five over a duplicate plain one, which
     // can silently swap *which* physical copy leaves even when the kind matches the drawn one (draw

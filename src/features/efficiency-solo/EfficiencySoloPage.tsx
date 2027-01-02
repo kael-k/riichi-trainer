@@ -1,3 +1,5 @@
+import { ModelPicker } from '../settings/ModelPicker'
+import { isLearnedModel } from '../../core/modelSelection'
 import { ObjectivePicker } from '../analysis/ObjectivePicker'
 import { useMemo, type CSSProperties } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
@@ -28,6 +30,7 @@ export function EfficiencySoloPage() {
   const sanma = useSettings((s) => s.sanma)
   const advanced = useSettings((s) => s.advanced)
   const selected = useSettings((s) => s.efficiency.soloObjective) ?? 'classic'
+  const model = useSettings((s) => s.efficiency.soloModel) ?? 'balanced'
   const update = useSettings((s) => s.update)
   const { aka } = useAdvancedSettings()
 
@@ -36,9 +39,16 @@ export function EfficiencySoloPage() {
     () => ({
       aka: situation.aka ?? aka,
       sanma: situation.sanma ?? sanma,
-      objective: advanced && selected !== 'classic' ? selected : undefined,
+      objective:
+        model === 'heuristic'
+          ? selected === 'offense'
+            ? 'offense'
+            : 'speed'
+          : isLearnedModel(model) && advanced && selected !== 'classic'
+            ? selected
+            : undefined,
     }),
-    [situation, aka, sanma, advanced, selected],
+    [situation, aka, sanma, advanced, selected, model],
   )
 
   const round = useEfficiencySoloRound(situation, options)
@@ -99,16 +109,26 @@ export function EfficiencySoloPage() {
           : undefined
       }
       settings={
-        advanced && (
-          <>
-            <ObjectivePicker
-              choices={['classic', 'speed', 'offense'] as const}
-              value={selected}
-              change={(soloObjective) => update('efficiency', { soloObjective })}
-            />
-            {selected !== 'classic' && options.sanma && <p>{t('seats.evSanmaProvisional')}</p>}
-          </>
-        )
+        <>
+          <ModelPicker value={model} change={(soloModel) => update('efficiency', { soloModel })} />
+          {isLearnedModel(model) && (
+            <p className="text-xs text-neutral-500">{t('models.efficiencySoloFallback')}</p>
+          )}
+          {(model === 'heuristic' || (advanced && model !== 'classic')) && (
+            <>
+              <ObjectivePicker
+                choices={
+                  model === 'heuristic'
+                    ? (['speed', 'offense'] as const)
+                    : (['classic', 'speed', 'offense'] as const)
+                }
+                value={model === 'heuristic' && selected === 'classic' ? 'speed' : selected}
+                change={(soloObjective) => update('efficiency', { soloObjective })}
+              />
+              {selected !== 'classic' && options.sanma && <p>{t('seats.evSanmaProvisional')}</p>}
+            </>
+          )}
+        </>
       }
       onLogOpen={round.setLogPaused}
       intro={{ text: t('trainer.efficiencySolo.intro'), wikiUrl: TRAINER_WIKI.efficiencySolo }}

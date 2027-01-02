@@ -7,6 +7,42 @@ describe('settingsStore table section', () => {
     vi.resetModules()
   })
 
+  it('defaults every model selector to Balanced in a clean install', async () => {
+    const { useSettings } = await import('./settingsStore')
+    const s = useSettings.getState()
+    expect([
+      s.match.logRating,
+      s.scoring.model,
+      s.efficiency.model,
+      s.efficiency.soloModel,
+      s.folding.model,
+    ]).toEqual(Array(5).fill('balanced'))
+    expect(s.folding.objective).toBe('loss')
+  })
+
+  it('retains explicit saved models and old grading preferences', async () => {
+    localStorage.setItem(
+      'riichi-trainer-settings',
+      JSON.stringify({
+        version: 3,
+        state: {
+          match: { logRating: 'play-for-first' },
+          efficiency: { evGrading: false, soloObjective: 'offense' },
+          folding: { evGrading: true, objective: 'risk' },
+          scoring: { model: 'avoid-last' },
+        },
+      }),
+    )
+    const { useSettings } = await import('./settingsStore')
+    const s = useSettings.getState()
+    expect(s.match.logRating).toBe('play-for-first')
+    expect(s.efficiency.model).toBe('classic')
+    expect(s.efficiency.soloModel).toBe('heuristic')
+    expect(s.folding.model).toBe('heuristic')
+    expect(s.folding.objective).toBe('risk')
+    expect(s.scoring.model).toBe('avoid-last')
+  })
+
   it('defaults table to empty global/apps layers on a fresh install', async () => {
     const { useSettings } = await import('./settingsStore')
     expect(useSettings.getState().table).toEqual({ global: {}, apps: {} })
@@ -65,7 +101,7 @@ describe('settingsStore table section', () => {
     expect(state.chinitsu).toEqual({ suit: 'p', hands: 'both', noten: false })
   })
 
-  it.each([undefined, 'statistical', 'unknown', 'efficiency'])(
+  it.each([undefined, 'statistical', 'unknown', 'efficiency', 'heuristic', 'avoid-last'])(
     'hydrates Match review without changing any seat or trainer: %s',
     async (logRating) => {
       localStorage.setItem(
@@ -81,7 +117,11 @@ describe('settingsStore table section', () => {
       )
       const { useSettings } = await import('./settingsStore')
       const s = useSettings.getState()
-      expect(s.match.logRating).toBe(logRating === 'efficiency' ? 'efficiency' : 'heuristic')
+      expect(s.match.logRating).toBe(
+        logRating === 'efficiency' || logRating === 'heuristic' || logRating === 'avoid-last'
+          ? logRating
+          : 'balanced',
+      )
       expect(s.folding.feedbackAtEnd).toBe(true)
       expect(s.theme).toBe('dark')
       s.update('match', { logRating: 'efficiency' })
@@ -154,7 +194,7 @@ describe('settingsStore table section', () => {
     const { useSettings } = await import('./settingsStore')
     const { FOLD_EV_BANDS } = await import('../table/evGrade')
     const folding = useSettings.getState().folding
-    expect(folding.objective).toBe('fold')
+    expect(folding.objective).toBe('loss')
     expect(folding.feedbackAtEnd).toBe(true)
     expect(folding.evGrading).toBe(false)
     expect(folding.evModel).toBe('houou')

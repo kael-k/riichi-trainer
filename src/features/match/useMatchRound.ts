@@ -106,7 +106,21 @@ function roundKey(m: Pick<MatchState, 'prevalentWind' | 'round' | 'honba'>): num
 export function linkedSeats(situation: Situation): SeatConfig {
   const players = situation.sanma ? 3 : 4
   const seat = Math.max(0, WINDS.indexOf(situation.seat))
-  return { modes: Array.from({ length: players }, (_, i) => (i === seat ? 'manual' : 'ev')) }
+  return {
+    modes: Array.from({ length: players }, (_, i) =>
+      i === seat
+        ? 'manual'
+        : situation.algorithms?.[i] && situation.algorithms[i] !== 'manual'
+          ? situation.algorithms[i]
+          : 'balanced',
+    ),
+    ...(situation.evObjectives && {
+      ev: Array.from({ length: players }, (_, i) => ({
+        model: 'houou' as const,
+        objective: situation.evObjectives![i] ?? 'placement',
+      })),
+    }),
+  }
 }
 
 export function useMatchRound(options: MatchOptions, situation: Situation) {
@@ -224,6 +238,8 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
       ...table.situation(seat, log),
       format: options.format,
       kiriageMangan: options.kiriageMangan,
+      algorithms,
+      evObjectives: seats.ev.map((e) => e?.objective ?? 'placement'),
     })
   }
 
@@ -329,6 +345,8 @@ export function useMatchRound(options: MatchOptions, situation: Situation) {
           ...roundSituation(core.round.wall, core.round.log.slice(0, index), core.options, seat),
           format: options.format,
           kiriageMangan: options.kiriageMangan,
+          algorithms,
+          evObjectives: seats.ev.map((e) => e?.objective ?? 'placement'),
         })
       let comparison: DiscardComparison | undefined
       return {

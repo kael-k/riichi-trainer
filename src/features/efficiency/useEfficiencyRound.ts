@@ -1,3 +1,4 @@
+import type { ModelSelection } from '../../core/modelSelection'
 import type { EfficiencyObjective } from '../analysis/trainerObjectives'
 import type { EvModelName } from '../../core/evModel'
 import { createMatch } from '../../core/match'
@@ -13,6 +14,7 @@ export type { TurnResult } from './grade'
 /** Options that change how a round plays out; resolved from settings with per-situation
  *  overrides so shared links reproduce exactly. */
 export interface EfficiencyOptions {
+  model?: ModelSelection
   aka: boolean
   /** Three-player rules: 108-tile wall (no 2m-8m), 3 seats. */
   sanma: boolean
@@ -84,6 +86,7 @@ export function useEfficiencyRound(situation: Situation, options: EfficiencyOpti
     pace: options.pace,
     ev: options.ev,
     objective: options.objective,
+    model: options.model,
   })
   const { table, snapshot } = drill
 

@@ -3,7 +3,7 @@
 **Research only.** This is an unlocked discard policy and a set of outcome
 estimators for four-player red-five hanchan. The [local preview](README.md)
 uses them for comparison. Classic, Heuristic, deterministic scoring, settings
-and production recommendations remain unchanged. There is no claim of
+remain unchanged. The subsequent selection integration exposes these same experimental coefficients in production; see [supported surfaces and fallbacks](../docs/model/learned.md). The historical results below are unchanged. There is no claim of
 competitive strength, causal treatment effects or calibrated human risk.
 
 ## Provenance and split

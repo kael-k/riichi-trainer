@@ -14,6 +14,8 @@ import { formatElapsedMs } from '../../lib/formatElapsed'
 import { useLogBack } from '../../lib/useLogBack'
 import { TRAINER_WIKI } from '../i18n/trainerLinks'
 import { useTermName } from '../i18n/useTermName'
+import { ModelPicker } from '../settings/ModelPicker'
+import { effectiveScoringModel } from './scoringDeal'
 import { SettingRow } from '../settings/SettingsDialog'
 import { useAdvancedSettings } from '../settings/useAdvancedSettings'
 import { useSettings } from '../settings/settingsStore'
@@ -147,9 +149,59 @@ export function ScoringPage() {
   // a hook, so called unconditionally ahead of the loading early return below
   const { canBack, back } = useLogBack()
 
+  const testsEnabled = [settings.testHan, settings.testFu, settings.testPoints].filter(
+    Boolean,
+  ).length
+  const toggle = (
+    key: Exclude<keyof typeof settings, 'model'>,
+    labelKey: string,
+    disableWhenLast = false,
+  ) => (
+    <SettingRow label={t(labelKey)}>
+      <input
+        type="checkbox"
+        checked={settings[key] as boolean}
+        disabled={disableWhenLast && (settings[key] as boolean) && testsEnabled === 1}
+        onChange={(e) => update('scoring', { [key]: e.target.checked })}
+        className="size-5"
+      />
+    </SettingRow>
+  )
+
+  const settingsRows = (
+    <>
+      <SettingRow label={t('models.generator')}>
+        <ModelPicker
+          value={settings.model ?? 'balanced'}
+          change={(model) => {
+            update('scoring', { model })
+            // A pending search is not a visible question. Cancel it rather than waiting
+            // for an expensive model to finish before the new preference takes effect.
+            if (round.loading) round.next()
+          }}
+        />
+      </SettingRow>
+      <p className="text-xs text-neutral-500">{t('models.scoringHelp')}</p>
+      {options.model && effectiveScoringModel(options) !== options.model && (
+        <p className="text-xs text-amber-700 dark:text-amber-400">{t('models.scoringFallback')}</p>
+      )}
+      {toggle('testHan', 'scoring.settings.testHan', true)}
+      {toggle('testFu', 'scoring.settings.testFu', true)}
+      {toggle('testPoints', 'scoring.settings.testPoints', true)}
+      {toggle('table', 'scoring.settings.table')}
+      {advanced && toggle('exactFu', 'scoring.settings.exactFu')}
+      {toggle('ignoreFuOnLimit', 'scoring.settings.ignoreFuOnLimit')}
+    </>
+  )
+
   if (round.loading || !round.situation || !round.actual) {
     return (
-      <BoardStage title={t('trainer.scoring.title')} app="scoring" onLogOpen={round.setLogPaused}>
+      <BoardStage
+        title={t('trainer.scoring.title')}
+        app="scoring"
+        onLogOpen={round.setLogPaused}
+        settings={settingsRows}
+      >
         <p className="p-8 text-center text-neutral-500">{t('scoring.dealing')}</p>
       </BoardStage>
     )
@@ -258,32 +310,6 @@ export function ScoringPage() {
         ...(seat === tableSeatIndex && { riichi: ctx.riichi || ctx.doubleRiichi }),
       }))
 
-  const testsEnabled = [settings.testHan, settings.testFu, settings.testPoints].filter(
-    Boolean,
-  ).length
-  const toggle = (key: keyof typeof settings, labelKey: string, disableWhenLast = false) => (
-    <SettingRow label={t(labelKey)}>
-      <input
-        type="checkbox"
-        checked={settings[key] as boolean}
-        disabled={disableWhenLast && (settings[key] as boolean) && testsEnabled === 1}
-        onChange={(e) => update('scoring', { [key]: e.target.checked })}
-        className="size-5"
-      />
-    </SettingRow>
-  )
-
-  const settingsRows = (
-    <>
-      {toggle('testHan', 'scoring.settings.testHan', true)}
-      {toggle('testFu', 'scoring.settings.testFu', true)}
-      {toggle('testPoints', 'scoring.settings.testPoints', true)}
-      {toggle('table', 'scoring.settings.table')}
-      {advanced && toggle('exactFu', 'scoring.settings.exactFu')}
-      {toggle('ignoreFuOnLimit', 'scoring.settings.ignoreFuOnLimit')}
-    </>
-  )
-
   const toggles = {
     paused: round.paused,
     onToggle: round.togglePause,
@@ -311,11 +337,17 @@ export function ScoringPage() {
   // hand, three fields and the submit — and on a phone the answer fell out of its 35svh cap while
   // ~500px of board area sat empty above it. Off, the question stands in that empty area and the
   // strip keeps only the answer.
-  const invalidLinkNotice = round.invalidLink && (
+  const invalidLinkNotice = (round.invalidLink ||
+    round.modelFallback ||
+    round.constructiveFallback) && (
     // the link named a hand that could not be rebuilt, so this one is a fresh deal — said beside
     // the question rather than in the panel, which can be shut
     <p className="rounded-lg border border-amber-400 p-3 text-sm text-amber-700 dark:text-amber-400">
-      {t('scoring.invalidLink')}
+      {round.invalidLink && <span className="block">{t('scoring.invalidLink')}</span>}
+      {round.modelFallback && <span className="block">{t('models.scoringFallback')}</span>}
+      {round.constructiveFallback && (
+        <span className="block">{t('models.scoringConstructive')}</span>
+      )}
     </p>
   )
 

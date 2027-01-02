@@ -171,3 +171,26 @@ describe('physical winning five', () => {
     },
   )
 })
+
+it('offers every model in the generator settings and preserves the displayed scoring question', async () => {
+  useSettings.getState().update('scoring', { model: 'balanced' })
+  await openScoring('hand=123456m234789p55s&win=4p&seat=S')
+  fireEvent.click(screen.getByRole('button', { name: /^Settings$/ }))
+  const picker = screen.getByRole('combobox', { name: 'Model' })
+  expect(picker).toHaveValue('balanced')
+  expect(
+    within(picker)
+      .getAllByRole('option')
+      .map((item) => item.textContent),
+  ).toEqual(['Balanced', 'Avoid Last', 'Play for First', 'Heuristic', 'Classic'])
+  fireEvent.change(picker, { target: { value: 'play-for-first' } })
+  expect(useSettings.getState().scoring.model).toBe('play-for-first')
+  fireEvent.click(screen.getByRole('button', { name: /^Close$/ }))
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Han' }), { target: { value: '1' } })
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Fu' }), { target: { value: '30' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Check answer' }))
+  expect(
+    useLog.getState().entries.find((e) => e.key === 'log.scoring.result')?.params,
+  ).toMatchObject({ correct: true })
+  act(() => useSettings.getState().update('scoring', { model: 'balanced' }))
+})

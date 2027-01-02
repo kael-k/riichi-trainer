@@ -28,6 +28,22 @@ const BARE: EfficiencyOptions = {
 }
 
 describe('useEfficiencyRound', () => {
+  it('records policy agreement for supported table turns and keeps the classic comparator', () => {
+    const situation = emptySituation()
+    situation.wall = completeWall([], false, true, 'learned-reference-hook')
+    const { result } = renderHook(() =>
+      useEfficiencyRound(situation, { ...BARE, aka: true, model: 'balanced' }),
+    )
+    act(() => result.current.discard(0))
+    expect(result.current.lastResult?.reference?.model).toBe('balanced')
+    expect(result.current.lastResult?.referenceMode).toBe(true)
+    expect(result.current.policyScore?.total).toBe(1)
+    const row = useLog.getState().entries.findLast((e) => e.comparison)
+    expect(row?.comparison?.mode).toBe('classicEfficiency')
+    expect(row?.comparison?.learnedReference?.objective).toBe('balanced')
+    expect(row?.comparison?.learnedReferenceGrading).toBe(true)
+  })
+
   it('deals 13 tiles plus a separated drawn tile and evaluates discards', () => {
     const situation = emptySituation()
     // fillSeed-backed rather than a bare prefix: nine gates is tenpai on every tile, so an

@@ -6,7 +6,12 @@ import { describe, expect, it } from 'vitest'
 import { HONOR, PIN, parseTenhou } from '../../core/tiles'
 import { dealtIndices, wallWithHands, wallWithHand } from '../../core/wall'
 import { useLog } from '../../store/log'
-import { decodeSituation, emptySituation, type Situation } from '../situation/urlCodec'
+import {
+  encodeSituation,
+  decodeSituation,
+  emptySituation,
+  type Situation,
+} from '../situation/urlCodec'
 import { linkedSeats, useMatchRound, type MatchOptions } from './useMatchRound'
 
 // no `?wall=` link behind these tests — every round comes from ordinary local play, never a
@@ -59,13 +64,31 @@ describe('linkedSeats', () => {
   // reader to a different seat than the one the link was shared from
   it("plays the link's own seat and leaves the rest to the bots", () => {
     expect(linkedSeats({ ...emptySituation(), seat: 'W' })).toEqual({
-      modes: ['ev', 'ev', 'manual', 'ev'],
+      modes: ['balanced', 'balanced', 'manual', 'balanced'],
     })
     expect(linkedSeats({ ...emptySituation(), seat: 'S', sanma: true })).toEqual({
-      modes: ['ev', 'manual', 'ev'],
+      modes: ['balanced', 'manual', 'balanced'],
     })
     // an absent or unparseable `?seat=` decodes to 'E', which is seat 0 either way
     expect(linkedSeats(emptySituation()).modes[0]).toBe('manual')
+  })
+
+  it('pins bot policies and explicit Heuristic objectives in a shared continuation', () => {
+    const data = {
+      ...emptySituation(),
+      seat: 'S' as const,
+      algorithms: ['play-for-first', 'manual', 'avoid-last', 'ev'] as const,
+    }
+    const params = new URLSearchParams(
+      encodeSituation({
+        ...data,
+        algorithms: [...data.algorithms],
+        evObjectives: ['points', 'placement', 'placement', 'points'],
+      }),
+    )
+    const config = linkedSeats(decodeSituation(params))
+    expect(config.modes).toEqual([...data.algorithms])
+    expect(config.ev?.[3]?.objective).toBe('points')
   })
 })
 
@@ -325,7 +348,7 @@ describe('useMatchRound', () => {
     },
   )
 
-  // the three bot seats default to 'ev' now (`matchDefaultModes`), not 'efficiency' — an EV
+  // the three bot seats now default to Balanced (previously 'ev') (`matchDefaultModes`), not 'efficiency' — an EV
   // decision runs a real push/fold search, so a full round comfortably clears the default 5s.
   // These two are the only tests in the suite that play a whole hand through React and they lose
   // most of their wall clock to the other 45 files running beside them: ~1.7s in isolation against

@@ -1,9 +1,24 @@
 # Learned discard pilots
 
-Balanced, Avoid Last and Play for First are local research pilots for four-player East–South games with red
-fives. The preview compares legal discards from a free turn. **Classic and the playing
-Heuristic are unchanged.** There is no production selector, change to existing
-grades or requirement to download a model to play.
+Balanced, Avoid Last and Play for First are experimental models for four-player East–South games with red fives. Balanced is the default selection on new installations. Classic and Heuristic remain selectable, and their algorithms and the deterministic game/scoring rules are unchanged. These small learned policies are not proven stronger than the existing models.
+
+## Where to select a model
+
+| Surface                     | What the selection controls                                                                                                                                                                   | Fallback                                                                                                                                                                             |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Match setup and seat menu   | Free discard recommendation followed by the bot; exact plain/red tile variant. The policy (not the estimated rank utility) determines the cut.                                                | Classic for non-discard decisions, locked discards and rules outside East/South red-five yonma hanchan without kiriage; rules for calls, declarations and wins remain authoritative. |
+| Match log and replay review | Learned choice distribution and shared public outcome estimates; selected independently of the playing bot. Hidden live hands are not priced; an actor whose hand is visible can be reviewed. | Heuristic review where learned evidence is unavailable; no fabricated call or declaration forecasts.                                                                                 |
+| Efficiency table            | Learned advisory choice agreement, or explicit speed/offense/push objective plus distinct advisory policy.                                                                                    | Classic for unsupported advisory positions; explicit speed/EV goals use Heuristic.                                                                                                   |
+| Efficiency solo             | Separate saved selection; one-player practice has no learned full-table state.                                                                                                                | Classic tile efficiency, or existing explicit Heuristic speed/offensive goals.                                                                                                       |
+| Folding                     | Joint immediate deal-in risk and expected loss against declared riichi; default loss. All three learned models share these outcome heads.                                                     | Heuristic on unsupported positions and for the whole-hand fold EV goal; Classic for ordinal tier grading.                                                                            |
+| Scoring                     | Changes the simulated situation generator, never correct han/fu/points or exact legality.                                                                                                     | Classic where learned rule conditions are not met; bounded constructive fallback if a simulated winning hand cannot be found.                                                        |
+
+Efficiency and Folding are drills, not full matches. Their compatible public positions may be used as explicitly hypothetical source-rule references; their scores, locked turns and round endings are not predictions from those models. The speed estimate covers two own draws; net hand points and ranking forecasts are observational rather than counterfactual.
+Shanten and waits exercises have deterministic answers and no model selector.
+
+The Match seat default is Balanced, except the reader's manual seat. The selected policy does not replace Classic decisions for calls, riichi, legal wins, kans or abortive draws: #98's native trial used these same Classic decisions. A controlled comparison using other non-discard policies (e.g. Heuristic for all contenders) measures a different player configuration. Match links preserve recorded actions and explicitly selected bot policies for continuation; legacy links replay recorded actions independently of the model. Existing stored trainer preferences retain their previous explicit modes; a setting section that has never selected a model uses Balanced. Where legacy storage did not distinguish an intentional value from a former default, stored legacy modes are preserved.
+
+The bundled model coefficients are local and work without a training server. Source: [RiichiLab](https://riichi.dev/games/downloads), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); see the [attribution and modification history](https://github.com/kael-k/riichi-trainer/blob/main/ml/NOTICE.md).
 
 ## What is learned
 
@@ -89,11 +104,11 @@ cannot identify the change in win rate or points caused by switching moves.
 
 ## Three objectives
 
-| Objective      | Utility shown for a discard        | Training emphasis                       | Status      |
-| -------------- | ---------------------------------- | --------------------------------------- | ----------- |
-| Balanced       | Negative mean finish               | Gradual preference from fourth to first | Local pilot |
-| Avoid Last     | One minus fourth-place probability | Any non-last finish                     | Local pilot |
-| Play for First | First-place probability            | Winning the match                       | Local pilot |
+| Objective      | Utility shown for a discard        | Training emphasis                       | Status       |
+| -------------- | ---------------------------------- | --------------------------------------- | ------------ |
+| Balanced       | Negative mean finish               | Gradual preference from fourth to first | Experimental |
+| Avoid Last     | One minus fourth-place probability | Any non-last finish                     | Experimental |
+| Play for First | First-place probability            | Winning the match                       | Experimental |
 
 Balanced learns an outcome-weighted imitation policy. The other two start from the same
 unweighted imitation control and each learns its own change to the odds of supported discards:
@@ -101,14 +116,14 @@ one rewards a non-fourth finish, the other a first. Fitting accounts for how lik
 already was given the public position. This still cannot tell whether a recorded discard
 caused that result. A rare discard is not promoted just because the placement forecast likes it.
 
-In the local **/ml/** preview the model selector changes the **Policy** column and the objective
+In Match review or the local **/ml/** preview the model selector changes the **Policy** column and the objective
 in the detail pane. The score distribution, mean rank, offense and defense forecasts are held
 fixed when switching policies. Those estimates describe play in the logs, not continuation
 under a newly fitted specialist. Rank and net points can disagree with the policy.
 See the [specialist evaluation](https://github.com/kael-k/riichi-trainer/blob/main/ml/SPECIALISTS.md)
 for unseen-day results and paired native matches.
 
-Before learner-facing grading, test more dates and opponent families, calibrate on
+Before treating policy agreement as proof of good play, test more dates and opponent families, calibrate on
 separate games, assess rare threats and compare matched games with rotated
 seats and identical walls. Improvement in actual source-game placement remains unverified; a rule-matched simulator is the next gate. Sanma needs separate replay validation, encodings, payouts,
 three-rank targets, training and evaluation.

@@ -7,7 +7,8 @@ import { HONOR, serializeTenhou, serializeTenhouOrdered, type ParsedTile } from 
 import { useSessionStats } from '../../lib/useSessionStats'
 import { useLog, type LogDetail } from '../../store/log'
 import type { Settings } from '../settings/settingsStore'
-import { findScoringDeal, replayScoringWall } from './scoringDeal'
+import { requestScoringDeal } from './scoringDealClient'
+import { effectiveScoringModel, replayScoringWall } from './scoringDeal'
 import { useLinkedHand } from '../situation/useLinkedHand'
 import { encodeScoringUrl, encodeScoringWallUrl, type ScoringUrl } from './scoringUrl'
 
@@ -15,7 +16,8 @@ import { encodeScoringUrl, encodeScoringWallUrl, type ScoringUrl } from './scori
  *  link can pin, so it isn't a plain setting), the global red-fives toggle, and kiriage mangan —
  *  a match-wide rule now (`settingsStore.ts`), not a scoring-trainer field, so it rides in beside
  *  `sanma`/`aka` rather than inside the `scoring` section. */
-export type ScoringOptions = Settings['scoring'] & {
+export type ScoringOptions = Omit<Settings['scoring'], 'model'> & {
+  model?: import('../../core/modelSelection').ModelSelection
   sanma: boolean
   aka: boolean
   kiriageMangan: boolean
@@ -58,6 +60,8 @@ interface State {
   /** The URL pinned a hand (or wall) with no legal win — a generated hand is shown instead, and
    *  the page says so rather than silently swapping it. */
   invalidLink: boolean
+  modelFallback?: boolean
+  constructiveFallback?: boolean
 }
 
 function scoreSituation(situation: ScoringSituation, options: ScoringOptions): ScoreResult | null {
@@ -259,6 +263,7 @@ export function useScoringRound(urlData: ScoringUrl, options: ScoringOptions) {
       lastResult: null,
       loading: false,
       invalidLink,
+      constructiveFallback: true,
     }
   }
 
@@ -269,7 +274,8 @@ export function useScoringRound(urlData: ScoringUrl, options: ScoringOptions) {
   const onAgariCall = (win: WinRecord, rules: ScoringOptions) => {
     const { wall, round, invalidLink } = pending.current
     const situation = situationFromWin(win, wall)
-    const query = encodeScoringWallUrl(wall, rules)
+    const effective = effectiveScoringModel(rules)
+    const query = encodeScoringWallUrl(wall, { ...rules, model: effective })
     setState((prev) => ({
       situation,
       round,
@@ -280,6 +286,7 @@ export function useScoringRound(urlData: ScoringUrl, options: ScoringOptions) {
       lastResult: prev?.lastResult ?? null,
       loading: false,
       invalidLink,
+      modelFallback: !!rules.model && rules.model !== effective,
     }))
     logDealt(query)
   }
@@ -291,7 +298,11 @@ export function useScoringRound(urlData: ScoringUrl, options: ScoringOptions) {
     const pinned = fromLink ? urlData.situation : null
     // A linked question keeps its own price, but a fresh deal (including a failed link's
     // fallback) uses the local rule. Do not copy the override into the settings store.
-    const linked = { ...options, kiriageMangan: urlData.kiriageMangan ?? options.kiriageMangan }
+    const linked: ScoringOptions = {
+      ...options,
+      model: urlData.model ?? 'classic',
+      kiriageMangan: urlData.kiriageMangan ?? options.kiriageMangan,
+    }
     const pinnedScore = pinned ? scoreSituation(pinned, linked) : null
     if (pinned && pinnedScore) {
       const query = encodeScoringUrl(pinned, linked)
@@ -331,7 +342,7 @@ export function useScoringRound(urlData: ScoringUrl, options: ScoringOptions) {
 
     setState((prev) => (prev ? { ...prev, loading: true } : prev))
     const controller = new AbortController()
-    void findScoringDeal(options, { signal: controller.signal }).then((found) => {
+    void requestScoringDeal(options, controller.signal).then((found) => {
       if (controller.signal.aborted || id !== request.current) return
       stats.startClock()
       if (!found) {
@@ -423,6 +434,8 @@ export function useScoringRound(urlData: ScoringUrl, options: ScoringOptions) {
     checked: state?.checked ?? false,
     lastResult: state?.lastResult ?? null,
     invalidLink: state?.invalidLink ?? false,
+    modelFallback: state?.modelFallback ?? false,
+    constructiveFallback: state?.constructiveFallback ?? false,
     loading: state === null || state.loading,
     correctCount: stats.correctCount,
     totalCount: stats.totalCount,

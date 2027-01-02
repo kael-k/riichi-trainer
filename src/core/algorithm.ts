@@ -1,3 +1,4 @@
+import { learnedDiscard, type LearnedModel } from './modelSelection'
 import type { Meld } from './agari'
 import type { ThreatView } from './danger'
 import { evaluateDiscards, isBestDiscard } from './efficiency'
@@ -145,7 +146,9 @@ export interface SeatView {
  * `'kita'` carries no tile — north is the only one there is (`round.ts#NORTH`).
  */
 export type TurnAction =
-  { kind: 'discard'; tile: TileId; fromDrawn: boolean } | { kind: 'kita' } | KanOption
+  | { kind: 'discard'; tile: TileId; fromDrawn: boolean; red?: boolean }
+  | { kind: 'kita' }
+  | KanOption
 
 /** A win offered to `win()`: the tile, the discarder on a ron (absent on a tsumo), and how much
  *  it scores. `tryWin` (`round.ts`) has already computed all three by the time it asks — an
@@ -427,6 +430,25 @@ function bestKan(view: SeatView, best: DiscardEv | undefined): KanOption | undef
   return options.find((o) => o.kind === 'kakan') ?? options[0]
 }
 
+// No trained call, win, declaration, kan or abort policy. Match the deterministic
+// Classic non-discard policy used in the frozen paired experiment, even when supported.
+function learned(goal: LearnedModel): Algorithm {
+  return {
+    ...efficiency,
+    turn(view) {
+      const picked = learnedDiscard(view, goal)
+      return picked
+        ? {
+            kind: 'discard',
+            tile: picked.id,
+            red: picked.red,
+            fromDrawn: picked.id === view.drawn?.id && picked.red === view.drawn.red,
+          }
+        : efficiency.turn(view)
+    },
+  }
+}
+
 /** One object per AI algorithm. Adding a new one is this object plus its own `AIAlgorithm` member
  *  — nothing in `round.ts` changes. */
 export const ALGORITHMS: Record<AIAlgorithm, Algorithm> = {
@@ -434,4 +456,7 @@ export const ALGORITHMS: Record<AIAlgorithm, Algorithm> = {
   defense,
   tsumogiri,
   ev,
+  balanced: learned('balanced'),
+  'avoid-last': learned('avoid-last'),
+  'play-for-first': learned('play-for-first'),
 }

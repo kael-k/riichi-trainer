@@ -1,4 +1,11 @@
 import { create } from 'zustand'
+import {
+  DEFAULT_MODEL,
+  isLearnedModel,
+  isModelSelection,
+  type LearnedModel,
+  type ModelSelection,
+} from '../../core/modelSelection'
 import { persist } from 'zustand/middleware'
 import type { EfficiencyObjective, DefenseObjective } from '../analysis/trainerObjectives'
 import type { EvModelName } from '../../core/evModel'
@@ -12,12 +19,13 @@ export type Theme = 'system' | 'light' | 'dark'
 export const LOCALES = ['en', 'ja', 'zh', 'it'] as const
 export type Locale = 'auto' | (typeof LOCALES)[number]
 
-export type MatchLogRating = 'heuristic' | 'efficiency'
+export type MatchLogRating = 'heuristic' | 'efficiency' | LearnedModel
 
 export interface Settings {
   /** Match review only. This never chooses a seat's playing algorithm or objective. */
   match: { logRating: MatchLogRating }
   scoring: {
+    model?: ModelSelection
     /** Show the round context as a table (winds in position, melds on your side) instead of
      *  a flat text bar. */
     table: boolean
@@ -32,6 +40,7 @@ export interface Settings {
     ignoreFuOnLimit: boolean
   }
   folding: {
+    model?: ModelSelection
     /** Hold every graded turn back until the hand is over — feedback, running score and the log
      *  rows alike — and show them together at the end. Off by default, since immediate feedback
      *  is how the trainer teaches; on, it stops the panel naming safe tiles that are still safe
@@ -50,6 +59,8 @@ export interface Settings {
     evBands: Record<EvModelName, EvBands>
   }
   efficiency: {
+    model?: ModelSelection
+    soloModel?: ModelSelection
     /** Grade plain discards on the EV model's push branch instead of ukeire — Advanced only, table
      *  app only (`useEfficiencyRound.ts` is the only reader; solo never builds this field at all,
      *  so the mode is structurally unreachable there rather than merely defaulted off). Read as
@@ -188,8 +199,9 @@ interface SettingsState extends Settings {
 export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
-      match: { logRating: 'heuristic' },
+      match: { logRating: 'balanced' },
       scoring: {
+        model: DEFAULT_MODEL,
         table: true,
         testHan: true,
         testFu: true,
@@ -198,12 +210,16 @@ export const useSettings = create<SettingsState>()(
         ignoreFuOnLimit: true,
       },
       folding: {
+        model: DEFAULT_MODEL,
+        objective: 'loss',
         feedbackAtEnd: false,
         evGrading: false,
         evModel: 'houou',
         evBands: FOLD_EV_BANDS,
       },
       efficiency: {
+        model: DEFAULT_MODEL,
+        soloModel: DEFAULT_MODEL,
         evGrading: false,
         evModel: 'houou',
         evBands: PUSH_EV_BANDS,
@@ -280,21 +296,57 @@ export const useSettings = create<SettingsState>()(
         return {
           ...current,
           ...p,
-          match: { logRating: p.match?.logRating === 'efficiency' ? 'efficiency' : 'heuristic' },
-          scoring: { ...current.scoring, ...p.scoring },
+          match: {
+            logRating:
+              p.match?.logRating === 'efficiency' ||
+              p.match?.logRating === 'heuristic' ||
+              isLearnedModel(p.match?.logRating)
+                ? p.match.logRating
+                : 'balanced',
+          },
+          scoring: {
+            ...current.scoring,
+            ...p.scoring,
+            model: isModelSelection(p.scoring?.model) ? p.scoring.model : DEFAULT_MODEL,
+          },
           folding: {
             ...current.folding,
             ...p.folding,
+            model: isModelSelection(p.folding?.model)
+              ? p.folding.model
+              : p.folding?.evGrading === true
+                ? 'heuristic'
+                : p.folding?.evGrading === false
+                  ? 'classic'
+                  : DEFAULT_MODEL,
             objective:
-              p.folding?.objective === 'risk' || p.folding?.objective === 'loss'
+              p.folding?.objective === 'risk' ||
+              p.folding?.objective === 'loss' ||
+              p.folding?.objective === 'fold'
                 ? p.folding.objective
-                : 'fold',
+                : p.folding?.evGrading !== undefined && !isModelSelection(p.folding?.model)
+                  ? 'fold'
+                  : 'loss',
             evModel: 'houou',
             evBands: { ...current.folding.evBands, ...p.folding?.evBands },
           },
           efficiency: {
             ...current.efficiency,
             ...p.efficiency,
+            model: isModelSelection(p.efficiency?.model)
+              ? p.efficiency.model
+              : p.efficiency?.evGrading === true
+                ? 'heuristic'
+                : p.efficiency?.evGrading === false
+                  ? 'classic'
+                  : DEFAULT_MODEL,
+            soloModel: isModelSelection(p.efficiency?.soloModel)
+              ? p.efficiency.soloModel
+              : p.efficiency?.soloObjective === 'speed' || p.efficiency?.soloObjective === 'offense'
+                ? 'heuristic'
+                : p.efficiency?.soloObjective === 'classic'
+                  ? 'classic'
+                  : DEFAULT_MODEL,
             objective:
               p.efficiency?.objective === 'speed' || p.efficiency?.objective === 'offense'
                 ? p.efficiency.objective

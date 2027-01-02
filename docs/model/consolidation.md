@@ -1,6 +1,6 @@
 # Decision: one teaching model
 
-**Accepted and implemented.** One public quantitative model (Heuristic) serves both rulesets. The classic grading paths remain the defaults; the Statistical baseline is internal. See [the learner guide](./compare-discards.md) for shipped objectives and review, and [the evidence contract](./discard-analysis.md) for the distinction from the playing policy.
+**Accepted and implemented as the historical consolidation decision.** Heuristic replaced the independent Statistical baseline, which remains internal. The original decision was not to expose raw random-allocation statistics as a second grading authority. The subsequent [learned-model integration](./learned.md) adds separately trained observational policies and uses Balanced as the new default selection while retaining Classic and Heuristic. See [the learner guide](./compare-discards.md) for current objectives and review.
 
 ## What the trainer should teach
 

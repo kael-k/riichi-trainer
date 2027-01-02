@@ -5,7 +5,7 @@ and run `npm ci`, then `npm run dev`. Open **/ml/** on the printed local origin.
 The standalone page deals a native table, compares unlocked discards and can sort
 by policy, mean rank, hand points, speed, win or immediate risk. Use
 `node ml/check.cjs` for all the fields of its initial position as JSON.
-Classic, Heuristic and the production PWA have no dependency on the pilot.
+Classic and Heuristic do not rely on learned coefficients. The experimental models are also bundled locally in the PWA; see the [model selection and fallback guide](../docs/model/learned.md).
 
 ## Data boundary
 

@@ -20,7 +20,15 @@ import { HONOR, isDragon, isTerminalOrHonor, suitOf, type RiverTile, type TileId
  *  the trigger for moving it
  *  off the union, and the placement objective is that trigger: two models times two objectives is a
  *  cross product, and a cross product is a record, not four names. */
-export type SeatAlgorithm = 'efficiency' | 'defense' | 'tsumogiri' | 'manual' | 'ev'
+export type SeatAlgorithm =
+  | 'efficiency'
+  | 'defense'
+  | 'tsumogiri'
+  | 'manual'
+  | 'ev'
+  | 'balanced'
+  | 'avoid-last'
+  | 'play-for-first'
 
 /**
  * The moves `core/algorithm.ts`'s `AIAlgorithm`s are written in terms of. Every function here

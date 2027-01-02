@@ -26,6 +26,15 @@ export interface DiscardComparison {
   solo?: boolean
   /** Fixed declared-riichi cohort for Folding; undefined means the full table. */
   threats?: number[]
+  learnedReferenceGrading?: boolean
+  learnedReference?: NonNullable<
+    ReturnType<typeof import('../../core/modelSelection').learnedReview>
+  >
+  /** Exact released learned-defense grade inputs, not re-estimated on later review. */
+  learnedDefense?: {
+    model: 'balanced' | 'avoid-last' | 'play-for-first'
+    rows: { tile: ParsedTile; risk: number; loss: number }[]
+  }
 }
 
 export const sameVariant = (a: ParsedTile, b: ParsedTile) => a.id === b.id && a.red === b.red

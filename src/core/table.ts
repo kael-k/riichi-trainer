@@ -7,6 +7,7 @@ import { yakumanClues, type YakumanClue } from './reviewYakuman'
 import type { Meld } from './agari'
 import { assessDiscards, type SafetyTier, type TileDanger } from './danger'
 import { evaluateDiscards, type DiscardOption } from './efficiency'
+import { learnedPosition } from './learnedFeatures'
 import { captureDiscardAnalysis, type DiscardAnalysisSnapshot } from './discardAnalysis'
 import {
   choosePricedCall,
@@ -483,6 +484,8 @@ export interface StatsJob {
   round: RecordedRound
   rules: ReplayRules
   at: number
+  /** Only for revealed native actors; the worker projects the pre-action public view. */
+  learnedFormat?: import('./match').MatchFormat
   /** Captured from a live Houou seat. Imported games and other players have no Houou
    * configuration; the policy is then a counterfactual under the explicitly labelled default. */
   hououObjective?: EvObjective
@@ -560,6 +563,8 @@ export type HououPolicy = PolicyHead &
 export type ActionStats =
   | {
       kind: 'discard'
+      /** Known revealed native actor's public-only snapshot, never imported filler. */
+      learnedSnapshot?: DiscardAnalysisSnapshot
       efficiency?: DiscardShape
       yakumanClues?: YakumanClue[]
       models: (DiscardPrice | UnsupportedPrice)[]
@@ -691,8 +696,17 @@ export function actionStats(job: StatsJob): ActionStats | null {
       ? daisangenFeeds(view, entry.tile.id)
       : []
     const clues = job.importedReplay ? yakumanClues(view, entry.tile.id, dragonFeeds) : []
+    const learnedView =
+      job.learnedFormat && !job.importedReplay ? { ...view, format: job.learnedFormat } : undefined
+    const learnedSnapshot =
+      learnedView &&
+      learnedPosition(learnedView) &&
+      learnedView.concealed.some((t) => t.id === entry.tile.id && t.red === entry.tile.red)
+        ? captureDiscardAnalysis(learnedView)
+        : undefined
     const stats = {
       kind: 'discard' as const,
+      ...(learnedSnapshot ? { learnedSnapshot } : {}),
       models,
       policy,
       efficiency,

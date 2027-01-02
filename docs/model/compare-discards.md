@@ -27,9 +27,11 @@ can restore the board, but it doesn't rewrite the earlier review.
 In Match, eligible completed manual discards and known acting hands in an imported replay can be
 inspected after the action. Forced or hidden native bot decisions are not a source of answers;
 unknown filler hands in imported records cannot be analyzed. Match records the choice but does not
-award a trainer grade. In **Match settings → Log rating algorithm**, choose **Heuristic** (the
-default) for a push, fold or call recommendation, or **Raw tile efficiency** for shanten and unseen
-improving copies. The comparison follows this setting: **Heuristic** starts with **Push EV (pt)**,
+award a trainer grade. In **Match settings → Log rating algorithm**, Balanced is the fresh
+default. Choose Balanced, Avoid Last or Play for First for the learned discard recommendation
+and shared observational outcome estimates. **Heuristic** handles calls and unsupported review.
+You can select it directly for a push, fold or call recommendation, or **Raw tile efficiency** for
+shanten and unseen improving copies. The comparison follows this setting: **Heuristic** starts with **Push EV (pt)**,
 the exhaustive points what-if for each discard, not the live push/fold or placement decision and
 not the separate solo **Offensive EV**. When both plain and red fives are held, that policy prices
 the plain discard; the unpriced red alternative stays visible with a dash. **Raw tile efficiency**
@@ -54,16 +56,20 @@ table-wide zero. **All opponents** keeps the original full-table estimates.
 
 ## Which question is the trainer grading?
 
-| Trainer            | Default (no Heuristic grading)            | Optional grading objectives                                                       |
-| ------------------ | ----------------------------------------- | --------------------------------------------------------------------------------- |
-| Efficiency Solo    | Shanten and ukeire, with shape feedback   | Speed to tenpai; offensive expected points                                        |
-| Efficiency (table) | Shanten and ukeire, with shape feedback   | Speed to tenpai; offensive expected points; legacy push EV                        |
-| Folding            | Ordinal safety against the riichi threats | Lowest immediate deal-in risk; lowest immediate expected loss; whole-hand fold EV |
-| Match              | No grade                                  | Review only                                                                       |
+| Trainer            | Default with Balanced selected                                                   | Other grading questions                                             |
+| ------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Efficiency Solo    | Classic fallback (shanten and ukeire)                                            | Speed to tenpai; offensive expected points                          |
+| Efficiency (table) | Advisory learned policy agreement in compatible public positions                 | Classic; speed to tenpai; offensive expected points; legacy push EV |
+| Folding            | Expected immediate loss to declared riichi (shared learned head where supported) | Classic tiers; immediate deal-in risk; whole-hand fold EV           |
+| Match              | Review only                                                                      | Learned policy, Heuristic or raw tile efficiency                    |
 
-The objectives are opt-in in Advanced settings; Solo has its own preference. Turning Advanced off
-restores the original grading without erasing the saved choices. The alternatives compare
-**discards**, not whether you should kan, call or extract North.
+The settings model selector is independent of deterministic legality. Speed/offense goals in
+Efficiency use the Heuristic forecasts; Folding's three learned model choices deliberately share
+the learned immediate-defense estimates. Whole-hand fold EV uses Heuristic. Solo cannot infer
+from a one-seat context; its separate objective preference is preserved. Advanced still controls
+the explicit Efficiency EV goals. Classic remains a selectable exercise without experimental
+grading. See [model scopes and fallbacks](./learned.md). These objectives compare **discards**,
+not whether you should kan, call or extract North.
 
 **Speed** first minimizes shanten, then maximizes unaccounted improving copies. Only remaining ties
 use the modeled chance of reaching tenpai within **up to two own draws**. **Offensive expected
@@ -147,5 +153,4 @@ each discard opportunity.
 
 For the mechanics, see [danger and conditional loss](./danger.md),
 [the solo projection](./win-probability.md), and the
-[discard evidence contract](./discard-analysis.md). For why one public quantitative model replaced
-two, see [the decision record](./consolidation.md).
+[discard evidence contract](./discard-analysis.md). For the historical Statistical-model removal, see [the decision record](./consolidation.md).

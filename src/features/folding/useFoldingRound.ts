@@ -9,9 +9,11 @@ import {
   selectedDiscard,
   type TrainerDiscard,
 } from '../analysis/trainerComparison'
+import { learnedDefense } from './learnedDefense'
+import { isLearnedModel } from '../../core/modelSelection'
 import { useObjectiveDiscard } from '../analysis/useObjectiveDiscard'
 import { objectiveLog, type ObjectiveResult } from '../analysis/trainerObjectives'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { decodeLog, encodeLog } from '../../core/actionLog'
 import { dangerScore, type TileDanger } from '../../core/danger'
 import type { DiscardEv } from '../../core/ev'
@@ -609,9 +611,15 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
         loss: { correct: 0, total: 0, time: 0 },
       })
   }, [hasLog])
-  const selectedObjective = useRef<{ grade: ObjectiveResult; elapsed: number } | undefined>(
-    undefined,
-  )
+  const selectedObjective = useRef<
+    | {
+        grade: ObjectiveResult
+        elapsed: number
+        learned?: DiscardComparison['learnedDefense']
+        fallback?: boolean
+      }
+    | undefined
+  >(undefined)
   const selectedComparison = useRef<TrainerDiscard | undefined>(undefined)
   const evRanking = useRef<DiscardEv[] | null>(null)
 
@@ -752,6 +760,7 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
       ? {
           snapshot: publicSnapshot,
           tile: { id: tile.id, red: tile.red },
+          learnedDefense: selected?.learned,
           mode: selected?.grade.mode ?? (ranking ? 'wholeHandFold' : 'classicDefense'),
           threats: declaredThreats(publicSnapshot),
           ...(!selected &&
@@ -766,13 +775,21 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
         }
       : undefined
 
-    if (selected)
+    if (selected) {
+      const row = objectiveLog(selected.grade, core.round.turn, tile)
       writeLog({
-        ...objectiveLog(selected.grade, core.round.turn, tile),
+        ...row,
+        detail: [
+          ...(row.detail ?? []),
+          ...(selected.learned
+            ? [{ key: 'models.foldingForecast', params: { model: selected.learned.model } }]
+            : []),
+          ...(selected.fallback ? [{ key: 'models.foldingUnsupported' }] : []),
+        ],
         comparison,
         situation: situationBefore,
       })
-    else
+    } else
       writeLog({
         key: 'log.folding.discard',
         params: {
@@ -790,6 +807,9 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
         // why — evidence, not a second grading
         detail: [
           ...(evDetail ? [evDetail, { key: 'log.detail.evLegend' }] : []),
+          ...(ranking && isLearnedModel(options.model)
+            ? [{ key: 'models.foldingFoldFallback' }]
+            : []),
           ...foldingDetail(result, riichiSeats(core.round)),
         ],
       })
@@ -853,7 +873,14 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
     options.evGrading && (options.objective === 'risk' || options.objective === 'loss')
       ? options.objective
       : undefined
-  const objective = useObjectiveDiscard(table.core, mode, urlData, handIndex, table.isCurrentCore)
+  const gradingKey = useMemo(() => ({ urlData, model: options.model }), [urlData, options.model])
+  const objective = useObjectiveDiscard(
+    table.core,
+    mode,
+    gradingKey,
+    handIndex,
+    table.isCurrentCore,
+  )
   const snapshot = round ? table.snapshot : undefined
   const live = round ? table.core : undefined
   const match = live?.round
@@ -997,9 +1024,26 @@ export function useFoldingRound(urlData: FoldingUrl, options: FoldingOptions) {
       // here would be wasted work nothing reads
       if (mode && acting === seatIndex && table.core) {
         const elapsed = stats.elapsedNow()
+        const model = options.model
+        if (isLearnedModel(model)) {
+          const publicSnapshot = captureManualDiscard(table.core, acting, tile)
+          const prediction =
+            publicSnapshot &&
+            learnedDefense(publicSnapshot.view, model, mode, declaredThreats(publicSnapshot), tile)
+          if (prediction && publicSnapshot) {
+            selectedComparison.current = selectedDiscard(table.core, tile, publicSnapshot)
+            selectedObjective.current = {
+              grade: prediction.grade,
+              elapsed,
+              learned: { model, rows: prediction.rows },
+            }
+            table.discard(tile, fromDrawn, declareRiichi)
+            return
+          }
+        }
         objective.choose(acting, tile, (grade, publicSnapshot) => {
           selectedComparison.current = selectedDiscard(table.core!, tile, publicSnapshot)
-          selectedObjective.current = { grade, elapsed }
+          selectedObjective.current = { grade, elapsed, fallback: isLearnedModel(model) }
           table.discard(tile, fromDrawn, declareRiichi)
         })
         return

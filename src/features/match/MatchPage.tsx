@@ -29,6 +29,7 @@ import { formatMatchResult, type MatchResultParams } from '../i18n/formatLogEntr
 import { TRAINER_WIKI } from '../i18n/trainerLinks'
 import { useBotDelay, useSettings } from '../settings/settingsStore'
 import { RulesetSettings, SegmentedButton } from '../settings/SettingsDialog'
+import { isLearnedModel } from '../../core/modelSelection'
 import { choiceValue, SEAT_CHOICES, SELECT_CLASS } from '../settings/SeatPanel'
 import {
   matchDefaultModes,
@@ -62,7 +63,9 @@ function exportNames(t: TFunction, seatConfig: SeatConfig | null, players: numbe
       ? t('match.export.you')
       : mode === 'ev'
         ? t('seats.modeBadge.ev', { model: t(`seats.evModel.${resolved.ev[seat].model}`) })
-        : t(`seats.mode.${mode}`),
+        : isLearnedModel(mode)
+          ? t('models.' + mode)
+          : t(`seats.mode.${mode}`),
   )
 }
 
@@ -174,6 +177,13 @@ function MatchSetup({
             {t('match.setup.chooseSeats')}
           </label>
         </div>
+        {resolved.modes.some(isLearnedModel) && (
+          <p className="text-sm text-neutral-500">
+            {t('models.seatHelp')}
+            {(sanma || !aka || kiriageMangan || format !== 'hanchan') &&
+              ' ' + t('models.seatFallback')}
+          </p>
+        )}
         {sanma && resolved.modes.includes('ev') && (
           <p className="text-sm text-amber-700 dark:text-amber-400">
             {t('seats.evSanmaProvisional')}
@@ -211,7 +221,9 @@ function MatchSetup({
                     <option key={choiceValue(choice)} value={choiceValue(choice)}>
                       {choice.model
                         ? `${t(`seats.evChoice.${choice.model}`)} (${t('common.alpha')})`
-                        : t(`seats.mode.${choice.mode}`)}
+                        : isLearnedModel(choice.mode)
+                          ? t('models.' + choice.mode)
+                          : t(`seats.mode.${choice.mode}`)}
                     </option>
                   )
                 })}

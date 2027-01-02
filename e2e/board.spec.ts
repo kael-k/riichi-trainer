@@ -1115,6 +1115,7 @@ test('a kita and a kan appearing and disappearing never resize the board or move
  * `HandDisplay`'s `--hand-slots` an open meld would.
  */
 test('the felt never resizes across a turn, a kita or a kan', async ({ page, context }) => {
+  test.setTimeout(45_000)
   await paced(context)
   await page.goto('/efficiency')
   await waitForStage(page)
@@ -1152,6 +1153,19 @@ test('the felt never resizes across a turn, a kita or a kan', async ({ page, con
 
   await page.getByRole('button', { name: 'Kan' }).click()
   expectSameBox(await felt.boundingBox(), baseline, 'the felt, holding a kita and a kan')
+
+  // The fresh Sanma wall cannot be rated by Balanced. On its first normal
+  // discard the learner must still see why they received a Classic grade,
+  // but this transient notice must not take another line out of the felt.
+  await handTiles(handStrip).first().click()
+  await expect(
+    page
+      .getByTestId('board-area')
+      .getByText('Learned policy reference unavailable; using the ordinary drill grade.', {
+        exact: true,
+      }),
+  ).toBeVisible()
+  expectSameBox(await felt.boundingBox(), baseline, 'the felt, with the model fallback notice')
 })
 
 test('desktop Match grows the felt, not the selected tiles, with or without the log', async ({

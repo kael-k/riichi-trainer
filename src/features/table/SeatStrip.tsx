@@ -7,12 +7,16 @@ import type { SeatAlgorithm } from '../../core/policy'
 import type { SeatRead } from '../../core/table'
 import { GLOSSARY } from '../i18n/glossary'
 import { SeatButton, type SeatButtonProps } from '../settings/SeatPanel'
+import { isLearnedModel } from '../../core/modelSelection'
 import { resolveSeatConfig } from '../settings/tableSettings'
 
 /** One colour per algorithm, always shown (no gating setting — reading who is running what is
  *  basic table awareness, same reasoning as `showOpponentHands`) so the badge is a fast visual
  *  read of "who's doing what" across the felt. */
 const ALGO_COLOR: Record<SeatAlgorithm, string> = {
+  balanced: 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300',
+  'avoid-last': 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300',
+  'play-for-first': 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300',
   efficiency: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
   defense: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
   tsumogiri: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300',
@@ -81,7 +85,9 @@ export function SeatStrip({
     name ??
     (mode === 'ev'
       ? t('seats.modeBadge.ev', { model: t(`seats.evModel.${resolved.ev[seat].model}`) })
-      : t(`seats.mode.${mode}`))
+      : isLearnedModel(mode)
+        ? t('models.' + mode)
+        : t(`seats.mode.${mode}`))
   const yours = seat === viewSeat
 
   return (
