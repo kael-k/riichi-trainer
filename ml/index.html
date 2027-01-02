@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex,nofollow" />
     <link rel="icon" href="/favicon.svg" />
     <link rel="stylesheet" href="./preview.css" />
-    <title>Balanced pilot · Riichi Trainer</title>
+    <title>Placement pilots · Riichi Trainer</title>
   </head>
   <body>
     <main>
@@ -19,10 +19,18 @@
       </header>
       <div class="intro">
         <div>
-          <h1>Balanced</h1>
+          <h1>Placement pilots</h1>
           <p>Compare discards in a four-player hanchan.</p>
         </div>
         <form id="controls">
+          <label
+            >Model
+            <select id="model">
+              <option value="balanced">Balanced</option>
+              <option value="avoid-last">Avoid Last</option>
+              <option value="play-for-first">Play for First</option>
+            </select>
+          </label>
           <label
             >Hand seed
             <input
@@ -89,7 +97,8 @@
                 >Sort
                 <select id="order">
                   <option value="policy">Policy</option>
-                  <option value="utility">Mean rank</option>
+                  <option value="meanRank">Mean rank</option>
+                  <option value="utility">Placement utility</option>
                   <option value="net">Net points</option>
                   <option value="speed">Ready in 2</option>
                   <option value="win">Hand win</option>
@@ -149,9 +158,11 @@
         <h2>Reading the estimates</h2>
         <div class="notes">
           <p>
-            <strong>Policy</strong> estimates how often an outcome-weighted imitation model would
-            choose the tile. Balanced targets a better average finish. Its utility is the negative
-            mean final rank, from −4 to −1.
+            <strong>Policy</strong> is a fitted choice distribution, not a win probability. Balanced
+            weights logged choices by mean finish. The specialists learn small changes to common
+            choices from first-place or non-last finishes. Utility is a separate forecast: negative
+            mean rank for Balanced, probability of avoiding fourth for Avoid Last, or probability of
+            first for Play for First. Forecasts are shared across all three.
           </p>
           <p>
             <strong>Ready in 2</strong> counts tenpai after the discard or reaching tenpai or

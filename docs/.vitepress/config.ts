@@ -42,7 +42,7 @@ export default defineConfig({
           { text: 'Heuristic: provisional sanma', link: '/model/sanma-draft' },
           { text: 'Discard evidence contract', link: '/model/discard-analysis' },
           { text: 'Decision: one teaching model', link: '/model/consolidation' },
-          { text: 'Balanced learning pilot', link: '/model/learned' },
+          { text: 'Learned discard pilots', link: '/model/learned' },
           { text: 'Research and replay notes', link: '/model/research' },
         ],
       },

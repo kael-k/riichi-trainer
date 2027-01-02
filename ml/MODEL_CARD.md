@@ -46,7 +46,7 @@ existing Heuristic retains its separate [historical data](../docs/model/heuristi
 
 The input uses 79 shared, bounded columns. The policy learns a conditional
 choice over each legal set, weighted by eventual finish. It is trained only
-on recorded choices. See [the objective definitions](README.md#specialist-handoff).
+on recorded choices. See [the training guide](README.md) for the related specialist fits.
 All other heads use unweighted supervision. Their predictions are associations
 under observed play. The paired defense and survival design was informed by
 [Nyckelfågeln](https://github.com/edgy-raven/nyckelfageln/blob/main/model/ARCHITECTURE.md).
@@ -166,15 +166,10 @@ single-day loader to freeze training and calibration before that evaluation.
    intervals by match, meaningful incremental value over public-state and
    constant baselines and sufficient support for claims before grading.
    In particular, don't use close net or rank differences to mark errors.
-3. The [two planned training commands](README.md#specialist-handoff) refit
-   separate outcome-weighted imitation policies. Neither specialist was
-   trained. Rank rescoring alone cannot optimize a policy. Unobserved alternatives
-   lack factual returns. No logged propensities support unbiased importance
-   weighting here. For policy improvement use a validated rule-matched
-   simulator or conservative offline learning with action-support checks.
-   Compare against frozen baselines with duplicate walls, rotated seats and
-   paired match uncertainty for mean rank, fourth rate and first rate.
-   No paired strength experiment or third-party comparator was used here.
+3. **Follow-up:** [two fitted specialists](SPECIALISTS.md) now share the original
+   outcome forecasts, but learn separate constrained discard policies. The follow-up
+   includes fresh-day and paired native evidence. The figures above are still the
+   original Balanced run; they do not measure the strength of either specialist.
 4. Before integration, benchmark real mobile browsers, cold load, offline
    storage and fallback behavior. Sanma needs independent data gates,
    rule validation, feature masks, payout definitions, training and test results.

@@ -30,7 +30,7 @@ def digest(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def load(directory, manifest):
+def load(directory, manifest, *, whole_day=False):
     """Keep each action set intact. Labels, grouping and identity flags stay outside X."""
     source = directory / "decisions.jsonl"
     if digest(source) != manifest["decisionsSha256"] or manifest["credit"] != CREDIT:
@@ -43,18 +43,21 @@ def load(directory, manifest):
     splits = manifest["splits"]
     train = splits["train"]["matches"]
     valid = train + splits["validation"]["matches"]
+    partitions = (("train", train), ("validation", valid - train), ("test", splits["test"]["matches"]))
+    if whole_day:
+        partitions = (("holdout", sum(n for _, n in partitions)),)
     cursor = 0
     with source.open() as f:
-        for label, count in (("train", train), ("validation", valid - train),
-                             ("test", splits["test"]["matches"])):
+        for label, count in partitions:
             rows, chunks = [], []
-            for _ in range(count):
+            for game_index in range(count):
                 game = json.loads(next(f))
                 n = sum(len(r["masks"]) for r in game["rows"])
                 if label != "train" or not game["reserved"]:
                     chunks.append(matrix[cursor:cursor+n])
                     for r in game["rows"]:
                         r["last"] = r.pop("p")["wallLeft"] == 0
+                        r["group"] = game_index
                         rows.append(r)
                 cursor += n
             yield label, Batch(names, rows, np.concatenate(chunks))
@@ -72,7 +75,7 @@ class Batch:
         self.widths = np.array([len(r["masks"]) for r in rows])
         self.start = np.cumsum(self.widths) - self.widths
         self.chosen = self.start + np.array([r["index"] for r in rows])
-        for key in ("rank", "speed", "gain", "method", "net", "losses", "held", "last", "ready"):
+        for key in ("rank", "speed", "gain", "method", "net", "losses", "held", "last", "ready", "group"):
             setattr(self, key, np.array([r[key] for r in rows]))
         self.paid = (self.losses > 0) @ (1 << np.arange(3))
 
@@ -92,9 +95,13 @@ def grouped(z, batch):
 
 def policy(batch, utility):
     """Outcome-weighted conditional logit over legal alternatives in each position."""
-    returns = np.asarray(utility, float)
-    weight = np.exp((returns[batch.rank - 1] - returns.min()) / np.ptp(returns))
-    weight /= weight.mean()
+    weight = np.ones(len(batch.rank))
+    if utility is not None:
+        returns = np.asarray(utility, float)
+        if not np.ptp(returns):
+            raise ValueError("use None for unweighted imitation")
+        weight = np.exp((returns[batch.rank - 1] - returns.min()) / np.ptp(returns))
+        weight /= weight.mean()
     repeated = np.repeat(weight, batch.widths)
     x = batch.x
 

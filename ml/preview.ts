@@ -1,12 +1,14 @@
-import { inspectBalanced } from '../src/core/learned'
+import { inspectPilot, meanRank, type Goal } from './specialist'
+import specialists from './pilot/specialists/specialists.json'
 import { createMatch } from '../src/core/match'
 import { beginTurn, createRound, playRound, seatView, type RoundOptions } from '../src/core/round'
 import { HONOR, tileCode, type ParsedTile } from '../src/core/tiles'
 import model from './pilot/model.json'
 
-type Action = NonNullable<ReturnType<typeof inspectBalanced>>['actions'][number]
+type Action = NonNullable<ReturnType<typeof inspectPilot>>['actions'][number]
 type View = ReturnType<typeof seatView>
 const get = (id: string) => document.getElementById(id)!
+const selector = get('model') as HTMLSelectElement
 const seed = get('seed') as HTMLInputElement
 const stage = get('stage') as HTMLSelectElement
 const order = get('order') as HTMLSelectElement
@@ -144,8 +146,15 @@ function details(view: View, action: Action) {
   numbers('overview', [
     ['Policy', pct(action.policy)],
     ['Net points', signed.format(action.net)],
-    ['Mean rank', (-action.utility).toFixed(3)],
-    ['Utility', action.utility.toFixed(3)],
+    ['Mean rank', meanRank(action.placement).toFixed(3)],
+    [
+      selector.value === 'avoid-last'
+        ? 'Avoid fourth'
+        : selector.value === 'play-for-first'
+          ? 'Finish first'
+          : 'Utility',
+      selector.value === 'balanced' ? action.utility.toFixed(3) : pct(action.utility),
+    ],
   ])
   get('placement').replaceChildren(
     ...action.placement.map((probability, i) => {
@@ -194,9 +203,15 @@ function compare(view: View, actions: Action[]) {
     }
   }
   function sort() {
-    const key = order.value as 'policy' | 'utility' | 'net' | 'speed' | 'win' | 'dealIn'
+    const key = order.value as
+      'meanRank' | 'policy' | 'utility' | 'net' | 'speed' | 'win' | 'dealIn'
     const sign = key === 'dealIn' ? 1 : -1
-    const sorted = [...actions].sort((a, b) => sign * (a[key] - b[key]) || a.tile - b.tile)
+    const sorted = [...actions].sort(
+      (a, b) =>
+        (key === 'meanRank'
+          ? meanRank(a.placement) - meanRank(b.placement)
+          : sign * (a[key] - b[key])) || a.tile - b.tile,
+    )
     rows.replaceChildren(
       ...sorted.map((action) => {
         const row = element('tr')
@@ -212,7 +227,7 @@ function compare(view: View, actions: Action[]) {
           element('td', pct(action.win)),
           element('td', pct(action.dealIn)),
           net,
-          element('td', (-action.utility).toFixed(3)),
+          element('td', meanRank(action.placement).toFixed(3)),
         )
         row.onclick = () => choose(action, true)
         return row
@@ -245,7 +260,7 @@ function deal() {
     notice.textContent = 'No free discard for this deal. Try a different seed.'
     return
   }
-  const result = inspectBalanced(view, model)
+  const result = inspectPilot(view, model, specialists, selector.value as Goal)
   if (!result?.actions.length) {
     notice.textContent = 'This position or model file is unsupported. Check the pilot version.'
     return
@@ -260,6 +275,7 @@ function deal() {
   get('workspace').hidden = false
 }
 
+selector.onchange = deal
 get('controls').onsubmit = (event) => {
   event.preventDefault()
   deal()

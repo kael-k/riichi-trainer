@@ -1,4 +1,4 @@
-# Reproducing the Balanced discard pilot
+# Reproducing the learned discard pilots
 
 This is an offline experiment. To inspect the included coefficients, use Node 26
 and run `npm ci`, then `npm run dev`. Open **/ml/** on the printed local origin.
@@ -12,7 +12,7 @@ Classic, Heuristic and the production PWA have no dependency on the pilot.
 Ranked game logs from [RiichiLab (riichi.dev)](https://riichi.dev/games/downloads),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We filtered and sampled
 the December 13, 2026 UTC partition, validated replays, derived features and
-labels and fitted new coefficients. Retain the attribution and modification
+labels and fitted new coefficients. The specialist holdout uses December 20 for evaluation only. Retain the attribution and modification
 history in [NOTICE.md](NOTICE.md), the model and any downstream exports.
 See [the model card](MODEL_CARD.md) for support, metrics and limitations.
 
@@ -79,29 +79,34 @@ memory-mapped matrix there.
    rounded exported coefficients. Validation and test are chronological whole
    matches. Tests compare TypeScript and Python predictions on a native table.
 
-## Specialist handoff
+## Placement specialists
 
-Only Balanced has been run. Future runs can reuse the **same prepared directory**
-sequentially. Save to separate paths.
+The local model selector also offers **Avoid Last** and **Play for First**. They use
+separately fitted policy adjustments, not the single placement forecast to reorder tiles.
+Raw outcome-weighted imitation remains available in `train.py` as an experiment; the
+checked specialists use `specialists.py`. Balanced and the shared factual outcome heads
+remain byte-for-byte the #97 export.
+
+To reproduce, first follow the Balanced archive and preparation steps above using the
+specified 1,000 matches. Then reserve Dec 20 strictly for measurement (all 256 sampled
+whole games), fit the two policies together and run the paired native audit:
 
 ```sh
-python ml/train.py ../balanced-data/run ../balanced-data/avoid-last --objective avoid-last
-python ml/train.py ../balanced-data/run ../balanced-data/play-for-first --objective play-for-first
+python ml/archive.py ../balanced-data --date 2026-12-20
+python ml/prepare.py ../balanced-data ../balanced-data/later --date 2026-12-20 --matches 256 --stride 4 --workers 4
+python ml/specialists.py ../balanced-data/run ../balanced-data/later ../balanced-data/specialists
 ```
 
-The three rank utility vectors are `[-1,-2,-3,-4]`, `[1,1,1,0]` and
-`[1,0,0,0]`. In each run, the legal-action softmax policy is freshly fitted
-by minimizing weighted negative log likelihood of the recorded discard plus
-half the squared coefficient norm. Each decision gets weight
-`exp((utility[finish] - min) / (max - min))`, normalized to mean one.
-Thus a best finish receives about 2.72 times the weight of a worst finish.
-Repeated states from a long game contribute more total weight.
+Compare/check the exported specialist and holdout JSON against `ml/pilot/specialists/`.
+The native experiment deliberately reads the checked-in coefficients. To evaluate a
+different fit, explicitly replace the local research artifacts first. No raw data are
+needed to repeat that experiment or use the preview.
 
-Changing the objective changes the policy fit. Distribution and payment heads
-are objective-independent and may be identical. The expectation of the utility
-under the rank distribution is a separate diagnostic. Switching that function
-alone cannot create another trained policy. `predictDiscards` understands the
-three schemas. The native preview deliberately accepts only Balanced. No
-specialist artifact or switch ships. Do not present weighted imitation as
-optimal play. See the model card for the evidence needed before selecting or
-deploying a policy.
+```sh
+python ml/paired.py ../balanced-data/paired ../balanced-data/paired.json --workers 4
+node ml/check.cjs avoid-last
+node ml/check.cjs play-for-first
+```
+
+See the [specialist card](SPECIALISTS.md) for the objective, support checks,
+frozen protocol, measured effects, intervals and limitations.

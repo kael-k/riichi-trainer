@@ -1,7 +1,7 @@
-# Balanced learning pilot
+# Learned discard pilots
 
-Balanced is a local research preview for four-player East–South games with red
-fives. It compares legal discards from a free turn. **Classic and the playing
+Balanced, Avoid Last and Play for First are local research pilots for four-player East–South games with red
+fives. The preview compares legal discards from a free turn. **Classic and the playing
 Heuristic are unchanged.** There is no production selector, change to existing
 grades or requirement to download a model to play.
 
@@ -92,21 +92,25 @@ cannot identify the change in win rate or points caused by switching moves.
 | Objective      | Utility shown for a discard        | Training emphasis                       | Status      |
 | -------------- | ---------------------------------- | --------------------------------------- | ----------- |
 | Balanced       | Negative mean finish               | Gradual preference from fourth to first | Local pilot |
-| Avoid Last     | One minus fourth-place probability | Any non-last finish                     | Planned     |
-| Play for First | First-place probability            | Winning the match                       | Planned     |
+| Avoid Last     | One minus fourth-place probability | Any non-last finish                     | Local pilot |
+| Play for First | First-place probability            | Winning the match                       | Local pilot |
 
-Each policy can be fitted separately by weighting the recorded choices
-according to the eventual result. The ranking and expected points may
-disagree with the policy. An imitation model can learn an action often chosen
-in successful games without learning which action made them successful.
-Reusing the placement distribution to change the utility display is useful
-for teaching but does not train a specialist.
+Balanced learns an outcome-weighted imitation policy. The other two start from the same
+unweighted imitation control and each learns its own change to the odds of supported discards:
+one rewards a non-fourth finish, the other a first. Fitting accounts for how likely the result
+already was given the public position. This still cannot tell whether a recorded discard
+caused that result. A rare discard is not promoted just because the placement forecast likes it.
 
-Before learner-facing grading, test new dates and opponents, calibrate on
+In the local **/ml/** preview the model selector changes the **Policy** column and the objective
+in the detail pane. The score distribution, mean rank, offense and defense forecasts are held
+fixed when switching policies. Those estimates describe play in the logs, not continuation
+under a newly fitted specialist. Rank and net points can disagree with the policy.
+See the [specialist evaluation](https://github.com/kael-k/riichi-trainer/blob/main/ml/SPECIALISTS.md)
+for unseen-day results and paired native matches.
+
+Before learner-facing grading, test more dates and opponent families, calibrate on
 separate games, assess rare threats and compare matched games with rotated
-seats and identical walls. A stronger specialist needs supported alternatives
-and objective-specific policy improvement, for example in a rule-matched
-simulator. Sanma needs separate replay validation, encodings, payouts,
+seats and identical walls. Improvement in actual source-game placement remains unverified; a rule-matched simulator is the next gate. Sanma needs separate replay validation, encodings, payouts,
 three-rank targets, training and evaluation.
 
 See the [reproduction guide](https://github.com/kael-k/riichi-trainer/tree/main/ml)
